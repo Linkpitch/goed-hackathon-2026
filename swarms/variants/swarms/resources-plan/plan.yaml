@@ -1,0 +1,2253 @@
+specs:
+  # ============================================================
+  # 1. /hackathon/resources — canonical Resources Navigator
+  # ============================================================
+  - artifactControllerUri: /alera/swarms
+    uri: /hackathon/resources
+    name: Resources
+    description: |
+      Canonical, production-shape Resources Navigator. Identity-by-posture
+      chips above the fold, deterministic results below, no chat. The
+      promoted shape from the resources-posture variant family.
+    mode: create
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/the-plan.md
+      - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/discovery-problem.md
+      - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/personas-what-they-want.md
+      - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/data-shape-and-mapping.md
+    spec: |
+      # Swarm: /hackathon/resources
+
+      Container swarm for the canonical Resources Navigator product. Lives
+      directly under `/hackathon` as a first-class sibling of `/hackathon/api`,
+      `/hackathon/admin`, and `/hackathon/ui-shared`. **Not** another variant —
+      this is the production shape that the `resources-posture` variant
+      explored toward. The variants under `/hackathon/variants/*` continue
+      to exist as design exploration; this swarm is the real thing.
+
+      ## Purpose
+
+      Founders land on the page cold. Within two minutes, every persona
+      (Jordan, Maria, Marcus, Priya, David, Amir) sees a curated shortlist
+      that fits their posture, without filter archaeology and without a
+      quiz funnel.
+
+      ## Shape
+
+      - **Above the fold:** five tall, breathable identity-by-posture
+        chips — Just Starting / Growing / Raising / Scaling / Just
+        Exploring. Single-select. "Just Exploring" is a peer chip and
+        the implicit default before any chip is tapped.
+      - **Below the fold:** results re-render deterministically from the
+        active posture's hand-curated bundle. No loading screen, no
+        empty state — Just Exploring is always a valid result set.
+      - **No chat.** The chip-mutation chat lane that appeared in earlier
+        thinking is intentionally dropped from the canonical product.
+        The two existing variants (`resources-posture` and
+        `resources-posture-chat`) under `/hackathon/variants` keep their
+        own scope; this swarm does not depend on or modify either.
+
+      ## Members (created in parallel as child specs)
+
+      - `index` — web page hosting the chip state and result list
+      - `posture-chip-grid` — five-chip web component
+      - `resource-result-list` — deterministic bundle-driven list,
+        consumes the shared `<hackathon-resource-card>` from
+        `/hackathon/ui-shared` (created elsewhere in this plan)
+      - `posture-bundles` — concept defining the five posture →
+        filter mappings, plus the Just Exploring curated browse rules
+      - `resources-overview` — concept describing the product, the
+        chips-only contract, what was cut, and how it relates to the
+        variants under `/hackathon/variants`
+
+      Note: there is no swarm-private resource card. The visual
+      identity for resource cards lives in `/hackathon/ui-shared` as
+      `hackathon-resource-card` and is consumed directly by
+      `<resource-result-list>`.
+
+      ## Dependencies (informational)
+
+      - `/hackathon/ui-shared` for theme + page shell + state components
+      - `/hackathon/api` for `list-resources` (no API extensions needed
+        for the resources side — the existing routine carries every
+        filter the posture bundles require)
+      - `/hackathon/ui-shared/hackathon-resource-card` (created in this
+        plan under the ui-shared tree) for the shared card visual
+
+      ## Out of scope
+
+      - Chat / structured-state chat (cut)
+      - Map view of resources (cut — `regions_served` is a set, not a
+        coordinate)
+      - Persona cards ("I am a..." cards — cut)
+      - Faceted filter sidebar as primary UI (cut)
+      - Multi-step quiz funnel (cut)
+    children:
+      # --- /hackathon/resources/index — the page itself ---
+      - artifactControllerUri: /alera/web-pages
+        uri: /hackathon/resources/index
+        name: Resources Navigator
+        description: |
+          Canonical Resources Navigator page. Chips above the fold, results
+          below, no chat. Persists active posture to localStorage.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/the-plan.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/discovery-problem.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/personas-what-they-want.md
+        spec: |
+          # Page: /hackathon/resources/index
+
+          Served at `/resources` on the hackathon project. The canonical,
+          production Resources Navigator.
+
+          ## Layout (top to bottom)
+
+          1. `<hackathon-page-shell>` from `/hackathon/ui-shared` —
+             site header + content slot + site footer + brand background.
+          2. **Above the fold (full-screen-tall section):**
+             - Headline: "Find what's right for your business"
+             - Subhead prompt: "Where are you?"
+             - `<posture-chip-grid>` — five tall single-select chips with
+               label + one-line subhead. "Just Exploring" appears after
+               an "or" divider as a peer chip.
+          3. **Below the fold (always present, scroll-revealed):**
+             - `<resource-result-list>` rendering the active posture's
+               bundle. Default posture is `just-exploring`.
+
+          ## State
+
+          - Single piece of page-owned state: `activePosture` (one of
+            `just-starting | growing | raising | scaling | just-exploring`).
+          - Default: `just-exploring`. Read from `localStorage` on mount;
+            fall back to default if absent or invalid.
+          - On `posture-change` event from `<posture-chip-grid>`: update
+            `activePosture`, write to `localStorage`, pass new bundle
+            filter to `<resource-result-list>`.
+          - Scroll-past-chips-without-tapping: equivalent to leaving
+            `just-exploring` selected. Do not auto-clear posture on scroll.
+
+          ## Bundle resolution
+
+          - Import the posture-bundles JS object documented in the
+            `/hackathon/resources/posture-bundles` concept (hand-config,
+            shipped as a JS module alongside this page or under
+            `/hackathon/resources` as a small JS file).
+          - Look up `bundles[activePosture]` to get the filter object;
+            pass it as the `filter` prop to `<resource-result-list>`.
+
+          ## URL state (light)
+
+          - On posture change, update the URL with `?posture=<key>` so the
+            page is shareable. On mount, prefer `?posture=` over
+            `localStorage` if both are present and the param is a valid
+            key.
+
+          ## Accessibility
+
+          - Chip grid is a single-select group with proper ARIA roles
+            (`radiogroup` / `radio`) and keyboard navigation.
+          - Results region has `aria-live="polite"` so screen readers
+            announce when the result set changes.
+
+          ## What this page does NOT do
+
+          - No chat input, sticky or otherwise.
+          - No additional secondary chip rails (region/industry/
+            demographics) on first ship — bundles already encode those
+            filters editorially. Secondary rails can be added later if a
+            bundle's results feel undifferentiated.
+          - No faceted sidebar.
+          - No quiz / wizard funnel.
+      # --- /hackathon/resources/posture-chip-grid ---
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/resources/posture-chip-grid
+        name: posture-chip-grid
+        description: |
+          Five tall, breathable, single-select identity-by-posture chips.
+          Canonical version for /hackathon/resources. "Just Exploring"
+          rendered as a peer chip after an "or" divider.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/the-plan.md
+        spec: |
+          # Web component: posture-chip-grid
+
+          ## Purpose
+
+          The above-the-fold decision UI for the canonical Resources
+          Navigator. Five identity-by-posture chips, single-select,
+          designed to give every persona a one-tap answer to
+          "Where are you?" without filter archaeology.
+
+          ## Reference implementations
+
+          - `/hackathon/variants/resources-posture/posture-chip-grid` —
+            chips-only variant. Closest to the canonical shape; reuse
+            visual treatment and ARIA patterns where they fit.
+          - `/hackathon/variants/resources-posture-chat/posture-chip-grid`
+            — adds a `pulseChip(key)` method for animated LLM-driven
+            changes. Drop the pulse method here (no chat).
+
+          Read both before writing. The canonical version should be the
+          best of the two minus chat-specific affordances.
+
+          ## API
+
+          ### Props
+          - `value` (string, optional) — the currently selected posture
+            key. Falls back to `just-exploring` semantically when null.
+
+          ### Events
+          - `posture-change` (CustomEvent<{ posture: string }>) — emitted
+            when the user selects a chip. Detail.posture is one of:
+            `just-starting | growing | raising | scaling | just-exploring`.
+
+          ### Slots
+          - None.
+
+          ## Chip content (hard-coded — these are not data, they're product)
+
+          | Key | Label | Subhead |
+          |---|---|---|
+          | `just-starting` | Just Starting | Idea-stage, entity formation, business basics |
+          | `growing` | Growing | Customers, hiring, working capital |
+          | `raising` | Raising | Equity, investors, accelerators |
+          | `scaling` | Scaling | Late-stage, exports, growth capital |
+          | `just-exploring` | Just Exploring | Show me what's out there |
+
+          Render the first four, then a centered "or" divider, then
+          `just-exploring` as a peer chip below the divider.
+
+          ## Visual
+
+          - Each chip is at minimum ~120px tall — breathing room is
+            non-negotiable for the "deciding posture" feel.
+          - Single-select; selected state has clear visual prominence
+            (filled background or strong border).
+          - Stack vertically on mobile; allow 2-up grid above ~600px if
+            it reads well, otherwise stay vertical.
+          - Pull design tokens from `/hackathon/ui-shared/theme`.
+
+          ## Accessibility
+
+          - Container `role="radiogroup"`, each chip `role="radio"`.
+          - `aria-checked` reflects selection state.
+          - Arrow keys move selection within the group; Enter/Space
+            commit. Tab moves to/from the group as a single tab stop.
+          - Visible focus ring.
+
+          ## What this component does NOT do
+
+          - No `pulseChip()` public method (chat-specific affordance — out
+            of scope for canonical).
+          - No multi-select.
+          - No persistence — that's the page's job.
+      # --- /hackathon/resources/resource-result-list ---
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/resources/resource-result-list
+        name: resource-result-list
+        description: |
+          Deterministic bundle-driven list of resource cards. Accepts a
+          filter object, calls /hackathon/api list-resources, renders
+          one <hackathon-resource-card> per match, handles loading /
+          empty / error states.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/the-plan.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/data-shape-and-mapping.md
+        spec: |
+          # Web component: resource-result-list
+
+          Deterministic, posture-driven result list for the canonical
+          Resources Navigator. Wraps a `list-resources` call, renders
+          a grid/stack of resource cards.
+
+          ## Reference implementations
+
+          - `/hackathon/variants/resources-posture/resource-result-list`
+          - `/hackathon/variants/resources-posture-chat/resource-result-list`
+
+          Both already do most of this work. Read both, take the cleaner
+          structure, and adapt to use the shared
+          `<hackathon-resource-card>` from `/hackathon/ui-shared`
+          (created in this plan) instead of an inline card.
+
+          ## API
+
+          ### Props
+          - `filter` (object) — API-shaped filter for `list-resources`.
+            On change, refetch and re-render. Must handle the empty
+            object `{}` (Just Exploring).
+
+          ### Events
+          - `resource-select` (CustomEvent<{ resource_id: string, slug: string }>)
+            — emitted when a card is tapped. The host page owns
+            navigation.
+
+          ## Behavior
+
+          - On `filter` prop change: call `api.resources.list(filter)`
+            via `/hackathon/api/api`.
+          - Show `<hackathon-loading-state>` while fetching.
+          - On error: show `<hackathon-error-state>` with retry.
+          - On empty result: show `<hackathon-empty-state>` with copy
+            tuned to the posture context ("No resources match this
+            posture yet — try Just Exploring").
+          - On success: render one `<hackathon-resource-card>` per
+            result.
+
+          ## Just Exploring rules (passed through filter)
+
+          When the page passes the Just Exploring filter (typically a
+          minimal `{}` plus a small set of editorial constraints from
+          the bundles concept), this component does NOT do additional
+          curation. The bundles concept defines what "spread across
+          demographics and regions" means; the page resolves it; this
+          component just renders.
+
+          ## Layout
+
+          - Card grid: 1 column mobile, 2 columns tablet, 3 columns
+            desktop. Cards are equal-height.
+          - Pagination: simple "Show more" button or infinite scroll —
+            choose one and document. Default to "Show more" to avoid
+            the chat-style infinite-scroll feel.
+
+          ## Out of scope
+
+          - No "Why matched" pills — this is a posture-driven list, not
+            a quiz-result list. Bundles encode the match.
+          - No inline filtering UI — chips own that.
+      # --- /hackathon/resources/resource-card ---
+      # NOTE: this is the resources-only card. The shared visual identity
+      # for resource cards lives in /hackathon/ui-shared as
+      # hackathon-resource-card. This swarm-private wrapper exists only
+      # if the resources page wants posture-specific framing on top of
+      # the shared visual. Default: don't create a wrapper, just have
+      # resource-result-list use <hackathon-resource-card> directly.
+      # Removing this child to keep the surface lean.
+
+      # --- /hackathon/resources/posture-bundles concept ---
+      - artifactControllerUri: /alera/concepts
+        uri: /hackathon/resources/posture-bundles
+        name: posture-bundles
+        description: |
+          The five posture → filter mappings that drive the canonical
+          Resources Navigator. Hand-curated editorial config, not a
+          taxonomy. Includes the Just Exploring curated-browse rules.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/the-plan.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/data-shape-and-mapping.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/discovery-problem.md
+        spec: |
+          # Concept: posture-bundles
+
+          The editorial heart of the Resources Navigator. Defines the
+          five posture → filter mappings that the page uses to render
+          its result list, plus the Just Exploring curated-browse rules.
+
+          ## Format
+
+          The concept body documents each bundle in prose AND publishes
+          a JS object the page imports. The JS lives inline in this
+          concept's body as a fenced code block AND is duplicated as a
+          small `.js` file under `/hackathon/resources/` (TBD by the
+          page creator — the spec leaves placement flexible). When they
+          drift, the concept body is the source of truth.
+
+          ## Bundle shape
+
+          Each bundle is an API-shaped filter object compatible with
+          `/hackathon/api/list-resources`. Filters use the closed-enum
+          values from the `/hackathon/resource` data model:
+          `target_stage`, `goals_served`, `target_demographics`,
+          `industry_focus`, `regions_served`, `service_type`,
+          `funding_type`, `is_free`, plus free-text `q`.
+
+          ## The five bundles
+
+          Document each in its own `## <Posture>` section. For each
+          bundle, include:
+
+          - One paragraph framing — what kind of founder this is, why
+            this bundle is what they need.
+          - The filter object as a YAML or JSON code block.
+          - A short rationale list explaining why each filter dimension
+            is set the way it is.
+          - 2–3 example resources from the live data that this bundle
+            should surface (sanity-check against the
+            `data-shape-and-mapping.md` brainstorming).
+
+          The five postures are:
+
+          1. **Just Starting** — idea-stage, entity formation,
+             validate-idea, learn-business-basics. `target_stage` heavy
+             on `idea` and `pre-seed`. `goals_served` heavy on
+             validate-idea, legal-and-ip, learn-business-basics.
+          2. **Growing** — customers, hiring, working capital.
+             `target_stage` `early`/`growth`. `goals_served` find-
+             customers, hire-and-train, get-loan, scale-operations.
+          3. **Raising** — equity, investors, accelerators.
+             `target_stage` `seed`/`early`. `funding_type` `equity`.
+             `service_type` `accelerator` / `incubator` /
+             `funding-equity`. (Note: `target_stage` enum on
+             `/hackathon/resource` is `[idea, pre-seed, seed, early,
+             growth, late, any]` — no `series-*` values. The startup
+             stage enum and the resource target_stage enum are
+             intentionally different vocabularies; the bundle filters
+             `target_stage` against the *resource* enum. Same applies
+             to every other bundle below.)
+          4. **Scaling** — late-stage, exports, growth capital.
+             `target_stage` `growth`/`late`. `goals_served`
+             export-international, scale-operations.
+          5. **Just Exploring** — the default. Curated-browse, not a
+             single filter. See the Just Exploring section.
+
+          The exact filter assignments are an editorial decision —
+          document the picks here and treat the concept as the place
+          they get refined over time.
+
+          ## Just Exploring — curated browse rules
+
+          Just Exploring is the default state and must surface a
+          breadth-of-Utah list, not a "no results" empty state. Define
+          a deterministic algorithm:
+
+          - Pull a fixed-size sample (e.g. ~20 resources) that hits
+            ranges across `target_stage`, `regions_served`, and
+            `target_demographics`.
+          - Document the algorithm here — the page implements it by
+            either constructing a representative `list-resources` call
+            (e.g. multiple OR'd filters) or by post-filtering a wider
+            call.
+          - Suggested approach: a hand-picked list of ~20 resource IDs
+            curated for breadth. This is editorial debt; refresh
+            quarterly. Document the list inline.
+
+          ## Editorial debt
+
+          - Each posture's bundle: review quarterly, refine after looking
+            at what posture chips users actually tap (logging not yet in
+            scope but worth flagging).
+          - Just Exploring curated list: refresh quarterly, no more
+            than 30 minutes of work.
+          - Total ongoing maintenance for bundles: ~1 hour/quarter.
+
+          ## Out of scope
+
+          - No admin UI for editing bundles in v1 (hand-config in code).
+          - No analytics on bundle effectiveness in v1.
+          - No A/B test scaffolding here — that's the variants harness's
+            job.
+      # --- /hackathon/resources/resources-overview concept ---
+      - artifactControllerUri: /alera/concepts
+        uri: /hackathon/resources/resources-overview
+        name: resources-overview
+        description: |
+          Overview concept for the canonical Resources Navigator —
+          what this product is, the chips-only contract, what was cut,
+          and how it relates to the variants under /hackathon/variants.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/the-plan.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/discovery-problem.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/personas-what-they-want.md
+        spec: |
+          # Concept: resources-overview
+
+          The orienting document for `/hackathon/resources`. Anyone
+          arriving at the swarm should read this first.
+
+          ## Sections
+
+          - **What this product is** — one paragraph: identity-first
+            chips → curated bundles → results. Two-minute test. The
+            "founder vocabulary, not librarian vocabulary" principle.
+          - **The chips-only contract** — why no chat, why no quiz,
+            why no faceted sidebar. Reference the brainstorming.
+          - **Personas the page must serve** — short summary of all six
+            (Jordan, Maria, Marcus, Priya, David, Amir) and the test:
+            does each one walk away with something meaningfully
+            different in two minutes?
+          - **Editorial debt** — bundles refresh quarterly,
+            ~1 hour/quarter. Just Exploring curated list refresh.
+          - **Members of this swarm** — index page, posture-chip-grid,
+            resource-result-list, posture-bundles, this concept.
+          - **Relationship to variants** — `/hackathon/variants/resources-posture`
+            and `/hackathon/variants/resources-posture-chat` are
+            historical exploration. They are not modified by this build
+            and not depended on by this swarm. The chat variant's
+            structured-state-chat-input is intentionally out of scope.
+          - **What was cut and why** — chat, persona cards, faceted
+            sidebar, 7-question quiz, map. Each with a one-line reason
+            from the brainstorming.
+  # ============================================================
+  # 2. /hackathon/directory — canonical Startup Directory
+  # ============================================================
+  - artifactControllerUri: /alera/swarms
+    uri: /hackathon/directory
+    name: Directory
+    description: |
+      Canonical, production-shape Startup Directory. Magazine-style
+      homepage with editorial sections drawn live from data, plus
+      shareable section pages, full map, and filterable browse. The
+      promoted shape from the directory variant family.
+    mode: create
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+      - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/discovery-problem.md
+      - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/audiences-what-they-want.md
+      - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/data-shape-and-mapping.md
+      - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/map-goals.md
+    spec: |
+      # Swarm: /hackathon/directory
+
+      Container swarm for the canonical Startup Directory. Lives directly
+      under `/hackathon`. **Not** another variant — this is the production
+      shape. The variants under `/hackathon/variants/directory-*` continue
+      to exist as design exploration; this swarm is the real thing.
+
+      ## Purpose
+
+      The Directory is a publication, not a list. Serves three audiences
+      simultaneously without forcing them to self-identify:
+
+      - The **international investor (cold)** lands and absorbs the
+        ecosystem in 30 seconds — scale, density, vibrance.
+      - The **investor doing diligence (warm)** filters down to thesis
+        in two clicks via Browse.
+      - The **Utah founder** finds adjacent companies, peers, hiring
+        targets, and program alumni cohorts.
+
+      All on one URL.
+
+      ## Shape
+
+      - **Magazine homepage** at `/directory` — stacked editorial
+        sections drawn from live queries.
+      - **Section pages** — `/directory/sectors/:sector`,
+        `/directory/cities/:city`, `/directory/programs/:program`
+        (where `:program` is a resource slug — cross-link to Resources
+        Navigator), `/directory/outcomes`, `/directory/companies/:slug`,
+        `/directory/browse`, `/directory/map`.
+      - **No `/directory/claim`** — claim/add flows are already served
+        by `/hackathon/startup/new` and the existing claim API. The
+        Directory just links into them.
+
+      ## Members (created in parallel as child specs)
+
+      - `index` — magazine homepage
+      - Section pages: `sectors-page`, `cities-page`, `programs-page`,
+        `outcomes-page`, `company-detail-page`, `browse-page`, `map-page`
+      - Section components: `featured-hero-rotation`,
+        `by-the-numbers-strip`, `startup-card-row`,
+        `sector-spotlight-block`, `programs-row`, `mini-map-embed`
+      - Map components: `full-map`, `map-share-controls`,
+        `detail-page-mini-map`
+      - Detail components: `company-detail-header`,
+        `company-photo-gallery`, `company-programs-chips`
+      - Browse components: `browse-filter-rail`, `browse-grid`
+      - Concepts: `magazine-architecture`, `map-goals-doc`,
+        `sector-blurbs`, `directory-overview`
+
+      ## Dependencies (informational)
+
+      - `/hackathon/ui-shared` for theme + page shell + state components
+        + the new `hackathon-startup-card` (created in this plan)
+      - `/hackathon/api` for `list-startups`, `get-startup`,
+        `list-resources`, `get-resource`, plus the new
+        `list-startup-stats` routine and the updated `list-startups`
+        (city + acquisition + sort params — both `update`-mode specs in
+        this plan)
+
+      ## Data caveats (load-bearing)
+
+      - Photo coverage is sparse — most rows have logo only. Magazine
+        sections must look good at low photo coverage AND scale up
+        gracefully.
+      - Only ~63 of 220 startups have any `programs_attended` entries.
+        Program pages will be sparse for most programs. Plan for
+        graceful empty states, not "127 alumni" hero numbers.
+      - `lat_lng_precision` flags imprecise pins (city-jittered,
+        state-fallback). Map UI must distinguish them — don't lie at
+        high zoom.
+      - `verification_status` is mostly `imported` or `scraped`. Don't
+        stamp UNVERIFIED everywhere — treat `verified` as an upgrade
+        signal, not an audit warning.
+
+      ## Acquisitions / outcomes scope
+
+      Acquisition recency comes from parsing `status_note` text or from
+      `funding_last_round_year` when `company_status='acquired'`. A
+      first-class `acquired_year` field is a deferred data-model
+      extension (per planning instruction). Outcomes section and
+      `/directory/outcomes` ship using best-effort inference from
+      existing fields and accept some sort imprecision.
+    children:
+      # --- /hackathon/directory/index — magazine homepage ---
+      - artifactControllerUri: /alera/web-pages
+        uri: /hackathon/directory/index
+        name: Directory Magazine Homepage
+        description: |
+          Magazine-style Directory homepage — stacked editorial sections
+          drawn from live queries. Hero rotation, by-the-numbers,
+          recently funded, now hiring, sector spotlight, recent outcomes,
+          mini-map, programs, search/browse CTA.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/audiences-what-they-want.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/data-shape-and-mapping.md
+        spec: |
+          # Page: /hackathon/directory/index
+
+          Served at `/directory`. The magazine homepage.
+
+          ## Layout (top to bottom — order matters)
+
+          1. `<hackathon-page-shell>` wrapper.
+          2. **Hero — Featured Companies Rotation**
+             `<featured-hero-rotation>` — 5–10 hand-curated companies,
+             auto-rotating, swipeable on mobile. Falls back to a
+             deterministic photo-having + claimed list when the
+             hand-curation is empty.
+          3. **By the Numbers**
+             `<by-the-numbers-strip>` — total companies, funding raised,
+             acquisitions, cities. Calls `list-startup-stats`.
+          4. **Recently Funded**
+             `<startup-card-row variant="funding">` filtered to
+             `funding_last_round_year >= currentYear - 1`. Hide section
+             if fewer than 4 results.
+          5. **Now Hiring**
+             `<startup-card-row variant="hiring">` filtered to
+             `is_hiring = true`, sorted by `open_positions_count DESC`.
+             Hide if fewer than 4.
+          6. **Sector Spotlight**
+             `<sector-spotlight-block>` — features one sector per
+             visit. The page picks which sector using the rotation
+             algorithm documented in the `magazine-architecture`
+             concept (weight by sector size, not pure round-robin).
+             Pulls the editorial blurb from the `sector-blurbs`
+             concept, 4–6 representative companies, and a "See all
+             in {sector} →" link to the sector page.
+          7. **Recent Outcomes**
+             `<startup-card-row variant="outcome">` filtered to
+             `company_status = acquired`. Hide if fewer than 3.
+          8. **Where Companies Are**
+             `<mini-map-embed>` — Utah outline with city-cluster badges.
+             Tap a cluster → city page. "Open full map →" → `/directory/map`.
+          9. **Programs That Built These Companies**
+             `<programs-row>` — program-alumni summary cards drawn from
+             aggregated `programs_attended`. Each card links to
+             `/directory/programs/:program-slug`.
+          10. **Search / Browse CTA**
+              Footer-ish block. Search input that submits to
+              `/directory/browse?q=...`, plus a "Browse all companies →"
+              link.
+
+          ## Section ordering rule
+
+          The order above is the canonical order. Sections that don't
+          have enough data hide entirely (don't show empty shelves), but
+          do not reorder. The homepage shrinks gracefully.
+
+          ## Data fetching
+
+          - One call to `list-startup-stats` for the by-the-numbers
+            section.
+          - Section-row components each fetch their own data via the
+            `api` lib.
+          - Cache where reasonable; prefer freshness over perfection.
+
+          ## What this page does NOT do
+
+          - No filter UI. Filters live on `/directory/browse`.
+          - No CMS-driven blog articles. Every section is a live query
+            with a thin editorial wrapper.
+          - No audience-segmented routing. Same URL for every audience.
+      # --- Section page: sectors ---
+      - artifactControllerUri: /alera/web-pages
+        uri: /hackathon/directory/sectors-page
+        name: Sector Page
+        description: |
+          /directory/sectors/:sector — sector-scoped narrative page.
+          Editorial intro, sector by-the-numbers, featured companies,
+          recently funded, hiring, sector-filtered map, all companies
+          grid, programs cross-link.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/data-shape-and-mapping.md
+        spec: |
+          # Page: /hackathon/directory/sectors/:sector
+
+          Dynamic page, one per value of the `sector` enum
+          (b2b-software, bio-medtech, consumer, energy, fintech,
+          marketplaces, security).
+
+          ## Routing
+
+          The page reads `:sector` from the URL. If the value isn't a
+          valid sector enum, render a 404 within the page shell.
+
+          ## Layout
+
+          1. Hero header: "{Sector Name} in Utah" — sector name display
+             form (e.g. "Bio-Medtech in Utah").
+          2. Editorial intro paragraph: ~50 words from
+             `sector-blurbs` concept.
+          3. Sector by-the-numbers: companies count, funding raised,
+             acquisitions count. Same `<by-the-numbers-strip>` component
+             but scoped via the stats routine.
+          4. Featured: `<startup-card-row>` of 4–6 hand-picked or
+             top-funded companies in the sector.
+          5. Recently Funded in {Sector}: `<startup-card-row>` filtered.
+          6. Now Hiring in {Sector}: `<startup-card-row>` filtered.
+          7. Sector map: `<full-map>` (or a sector-filtered embed
+             variant — TBD by builder; full-map can accept a sector
+             filter prop). Don't make this a separate component if the
+             full map can do it.
+          8. All companies grid: `<browse-grid>` with sector filter
+             pre-applied. Paginated.
+          9. Cross-link: "Programs that produce {Sector} founders →"
+             linking to a programs-page filtered by sector (or to
+             `/directory/programs` index when that exists; for v1, link
+             to a search on browse).
+
+          ## Data
+
+          - `list-startup-stats?sector={sector}` for the numbers strip.
+          - `list-startups?sector={sector}&...` for each row, varying
+            the secondary filter (funding year, hiring, etc.).
+      # --- Section page: cities ---
+      - artifactControllerUri: /alera/web-pages
+        uri: /hackathon/directory/cities-page
+        name: City Page
+        description: |
+          /directory/cities/:city — city-scoped narrative page. Same
+          shape as sector page, scoped to a city.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/data-shape-and-mapping.md
+        spec: |
+          # Page: /hackathon/directory/cities/:city
+
+          Dynamic page per city. The "city" key is a slug derived from
+          the `city` field on `startups`.
+
+          ## City vocabulary
+
+          The city field is open-ended and dirty (some rows have
+          "Utah", "UT 84043", "dr. Park City"). For v1, support a
+          curated allowlist of clean cities documented in the
+          `magazine-architecture` concept: salt-lake-city, lehi, provo,
+          park-city, ogden, st-george. URLs to other cities 404
+          gracefully.
+
+          ## Layout
+
+          Same as sector page (intro paragraph, by-the-numbers,
+          featured, rows, map, grid), scoped by city.
+
+          ## City intros
+
+          Short editorial paragraph per supported city (~50 words each).
+          Live in the `magazine-architecture` concept alongside the
+          city allowlist.
+
+          ## Data
+
+          The `list-startups` city filter is added by the routine update
+          spec elsewhere in this plan — the page assumes it exists.
+      # --- Section page: programs ---
+      - artifactControllerUri: /alera/web-pages
+        uri: /hackathon/directory/programs-page
+        name: Programs Page
+        description: |
+          /directory/programs/:program — program alumni page. Cross-links
+          to the matching resource in the Resources Navigator.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/data-shape-and-mapping.md
+        spec: |
+          # Page: /hackathon/directory/programs/:program
+
+          Dynamic page per program. The `:program` URL segment is the
+          **resource slug** (e.g. `lassonde-founder-catalyst`). This is
+          the structural cross-link between the Directory and the
+          Resources Navigator — one URL surface that proves the platform
+          is one thing.
+
+          ## Resolution
+
+          1. `api.resources.get(slug=:program)` — fetch the resource. If
+             404, render a clean not-found within the page shell.
+          2. `api.startups.list({ program_id: resource.id, ... })` —
+             fetch alumni. The existing `list-startups` `program_id`
+             filter does jsonb containment on
+             `programs_attended[].resource_id`; no routine extension
+             needed.
+
+          ## Layout
+
+          1. Header: "{Resource Title} Alumni" with a subhead linking
+             back to the resource: "View this program in the Resources
+             Navigator →" linking to `/resources` (no focus param —
+             the canonical Resources Navigator does not currently
+             support deep-linking to a single resource; if a per-
+             resource detail surface ships later, this link target
+             gets updated then). For v1, the back-link is acceptable
+             even though it lands on the chip-driven page — it
+             reinforces the cross-link; users can find the program
+             through Just Exploring.
+          2. Alumni count: "{N} companies in the directory attended
+             this program." Be honest about small N — the data is
+             sparse for most programs (typically 1–8 alumni).
+          3. By-the-numbers strip scoped to alumni: still active,
+             acquired, raised Series A+, hiring.
+          4. Featured alumni: `<startup-card-row>` of 4–6.
+          5. All alumni grid: `<browse-grid>` with `program_id`
+             pre-applied.
+
+          ## Empty state
+
+          When N=0 (which will happen — only 63 of 220 rows have any
+          programs at all), show: "No alumni in the directory yet.
+          Companies that attended {Resource Title} can claim or add
+          their profile →" linking to `/hackathon/startup/new`.
+
+          ## Out of scope
+
+          - No `/directory/programs` index page in v1. Programs are
+            discovered from the homepage `<programs-row>` and from
+            company detail page chips.
+      # --- Section page: outcomes ---
+      - artifactControllerUri: /alera/web-pages
+        uri: /hackathon/directory/outcomes-page
+        name: Outcomes Page
+        description: |
+          /directory/outcomes — Utah startup outcomes shelf. Editorial
+          framing of acquisitions; a strong piece of ecosystem
+          storytelling.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/audiences-what-they-want.md
+        spec: |
+          # Page: /hackathon/directory/outcomes
+
+          The page an investor hands to a colleague.
+
+          ## Layout
+
+          1. Hero: "Utah Startup Outcomes" with a ~50-word editorial
+             intro from `magazine-architecture` concept.
+          2. Year-by-year list or simple chart of acquisitions.
+             Acquisition year proxy is `funding_last_round_year` (per
+             the routine update spec: do **not** regex-parse
+             `status_note`; the field is deferred). Some acquired rows
+             lack a funding year — group those under "Year unknown"
+             rather than guessing.
+          3. Featured exits: 3–5 large cards (`<startup-card-row variant="outcome">`
+             at large size).
+          4. All acquisitions grid: `<browse-grid>` filtered to
+             `company_status=acquired`.
+          5. Cross-link: "What programs and stages produced these? See
+             sector and program breakdowns →" → links to
+             `/directory/browse?company_status=acquired`.
+
+          ## Data
+
+          - `list-startups?company_status=acquired` — the routine update
+            in this plan adds a sort-by-acquisition-recency option, but
+            v1 can ship with alphabetical-or-funding-year sort if the
+            sort param isn't ready in time.
+      # --- Section page: company detail ---
+      - artifactControllerUri: /alera/web-pages
+        uri: /hackathon/directory/company-detail-page
+        name: Company Detail Page
+        description: |
+          /directory/companies/:slug — public company profile, magazine
+          aesthetic, with programs cross-link chips and detail-page
+          mini-map. Distinct from the founder-edit /hackathon/startup/view
+          page.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/data-shape-and-mapping.md
+        spec: |
+          # Page: /hackathon/directory/companies/:slug
+
+          The public, magazine-aesthetic detail page. **Distinct from
+          the existing `/hackathon/startup/view/index`** — that page is
+          the founder-edit-flow profile view; this page is the public
+          Directory version with cross-link chrome and the magazine
+          look. They share data but not visual identity.
+
+          ## Resolution
+
+          `api.startups.get(slug=:slug)` — render the full record.
+
+          ## Layout
+
+          1. `<company-detail-header>` — logo, name, sector chip, stage
+             chip, city, hiring badge.
+          2. `<company-photo-gallery>` — full-bleed photo carousel when
+             `photo_gallery` non-empty; degrades to header-only when
+             empty.
+          3. Description (long) from `description` field.
+          4. `<hackathon-funding-panel>` from ui-shared — total raised,
+             last round, year. Renders nothing when funding data absent.
+          5. Hiring panel: open positions count + link to
+             `job_postings_url` when `is_hiring`.
+          6. `<company-programs-chips>` — chips per
+             `programs_attended[]` entry, each linking to
+             `/directory/programs/{resource_slug}`. Resource slug is
+             resolved via `get-resource` per chip; OR each programs
+             row's `resource_id` is converted to the resource slug via
+             a small bulk lookup. Pick the cheaper path — the
+             implementer documents.
+          7. Founded year, employees count (or bucket fallback), website
+             link, LinkedIn link.
+          8. Status chip: `active` / `acquired` / `shutdown` plus
+             `status_note` when present.
+          9. `<detail-page-mini-map>` — small embedded map showing the
+             company's pin. Respects `lat_lng_precision`: imprecise pins
+             render with a city-level styling, not a precise pin.
+          10. Claim/edit affordance: always-visible "Claim this profile"
+              link to `/hackathon/startup/new` (or the existing claim
+              flow) when the row is unclaimed. When the calling user
+              owns it (via `is_claimed_by_me`), show "Edit your profile
+              →" linking to `/hackathon/startup/edit`.
+
+          ## What this page does NOT do
+
+          - No edit form inline (that's the founder edit flow).
+          - No admin override controls (that's `/hackathon/admin`).
+      # --- Section page: browse ---
+      - artifactControllerUri: /alera/web-pages
+        uri: /hackathon/directory/browse-page
+        name: Browse Page
+        description: |
+          /directory/browse — the diligence tool. Filterable grid of
+          startups with sector / stage / funding range / employees /
+          city / hiring filters, sort, density toggle.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/audiences-what-they-want.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/data-shape-and-mapping.md
+        spec: |
+          # Page: /hackathon/directory/browse
+
+          The page that looks like every other startup directory — on
+          purpose. The diligence audience expects this UI.
+
+          ## Layout
+
+          - Header with search input, density toggle (card vs row),
+            sort dropdown.
+          - Left: `<browse-filter-rail>` — sector, stage, funding range
+            (slider or min/max inputs), employees bucket, city, hiring
+            toggle, has-photo toggle, claimed-only toggle, company
+            status (default active).
+          - Right: `<browse-grid>` — paginated startup cards (card or
+            row density). Empty state when filters yield zero.
+            "Broaden filters" suggestion when results are tiny (< 5).
+
+          ## URL state
+
+          Every filter is a query param. Page mounts read URL, restore
+          state. Filter changes update URL (debounced where reasonable).
+          Shareable.
+
+          ## Data
+
+          `list-startups` with all filters applied. Supports the new
+          city filter from the routine update spec. Pagination via
+          `limit`/`offset`. Total comes back in the response and is
+          rendered as "{N} companies match".
+      # --- Section page: map ---
+      - artifactControllerUri: /alera/web-pages
+        uri: /hackathon/directory/map-page
+        name: Map Page
+        description: |
+          /directory/map — full-bleed map. Spectacle, density
+          storytelling, spatial discovery, shareability. Presenter mode.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/map-goals.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/data-shape-and-mapping.md
+        spec: |
+          # Page: /hackathon/directory/map
+
+          The full-bleed map. Treated as its own page-shaped experience.
+
+          ## Layout
+
+          - Edge-to-edge `<full-map>` filling the viewport.
+          - `<map-share-controls>` overlay (top-right): Share-this-view
+            button, QR code generator, presenter-mode toggle.
+          - Optional small "Open in Browse →" affordance bottom-right
+            that takes the current visible bbox/filters into
+            `/directory/browse`.
+
+          ## URL state
+
+          Rich query params: `center`, `zoom`, `sector`, `focus`,
+          `mode`. Inbound URL fully restores the view. Pan/zoom updates
+          URL (debounced ~500ms).
+
+          ## Modes
+
+          - Default: chrome visible, dark map, all pins, sector colors,
+            cluster badges at low zoom.
+          - Presenter (`?mode=presenter`): chrome hidden, slow auto-pan/
+            auto-rotate through clusters. Single press of any key or
+            tap exits presenter mode.
+
+          ## What this page does NOT do
+
+          - No filter sidebar (that's Browse).
+          - No multi-pin compare drawer.
+          - No "near me" geolocation (cut for v1 per `map-goals.md`).
+      # --- Component: featured-hero-rotation ---
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/directory/featured-hero-rotation
+        name: featured-hero-rotation
+        description: |
+          Full-bleed photo hero with 5–10 hand-curated companies cycling.
+          Auto-rotate, swipeable on mobile. Falls back to deterministic
+          claimed-with-photo selection.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+        spec: |
+          # Web component: featured-hero-rotation
+
+          Magazine-cover-style hero for the Directory homepage and
+          sector pages.
+
+          ## API
+
+          ### Props
+          - `featuredIds` (string[], optional) — explicit curated list
+            of startup IDs. When omitted/empty, fall back to a
+            deterministic query: claimed + has-photo + non-shutdown.
+          - `interval` (ms, default 5000) — rotation interval.
+
+          ## Behavior
+
+          - Each slide: full-bleed photo from `photo_gallery[0]`,
+            company name, sector, stage chip, one-line description,
+            city. Tap → navigate to
+            `/directory/companies/{slug}`.
+          - Auto-rotate; pause on hover or focus. Dot indicators.
+          - Swipeable on mobile.
+          - When fewer than 3 candidates exist, hide the section
+            entirely (homepage handles the conditional).
+
+          ## Out of scope
+
+          - No video.
+          - No editorial-CMS overlay text per slide. The slide content
+            is purely the data.
+      # --- Component: by-the-numbers-strip ---
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/directory/by-the-numbers-strip
+        name: by-the-numbers-strip
+        description: |
+          Horizontal numbers chyron — companies, funding raised,
+          acquisitions, cities. Live counts from list-startup-stats.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+        spec: |
+          # Web component: by-the-numbers-strip
+
+          The spectacle line. Marketing-chyron framing of live counts.
+
+          ## API
+
+          ### Props
+          - `scope` (object, optional) — filter scope passed to
+            `list-startup-stats` (e.g. `{ sector: 'fintech' }` for the
+            sector page; `{ city: 'lehi' }` for cities; `{}` for the
+            global homepage).
+
+          ## Render
+
+          Four big numbers with caption labels:
+          - "{N}" "companies"
+          - "${formatted}" "funding raised"
+          - "{N}" "acquisitions"
+          - "{N}" "cities represented"
+
+          When scoped (e.g. by sector), labels stay the same and the
+          numbers are scope-filtered. The stats routine is responsible
+          for honoring scope; this component just renders.
+
+          ## Visual
+
+          Horizontal strip on desktop, 2x2 grid on mobile. Big number
+          face, all-caps small label. Pull design tokens from
+          `/hackathon/ui-shared/theme`.
+      # --- Component: startup-card-row ---
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/directory/startup-card-row
+        name: startup-card-row
+        description: |
+          Horizontal-scrolling row of <hackathon-startup-card>s. Used
+          for Recently Funded, Now Hiring, and Recent Outcomes sections.
+          Variant prop controls which signal is foregrounded on each
+          card.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/data-shape-and-mapping.md
+        spec: |
+          # Web component: startup-card-row
+
+          The row primitive used by multiple homepage and section-page
+          sections. Single component, multiple visual variants via a
+          prop, so we don't have three near-duplicate row components.
+
+          ## API
+
+          ### Props
+          - `filter` (object) — passed to `list-startups`.
+          - `sort` (string) — passed to `list-startups`.
+          - `variant` (`'funding' | 'hiring' | 'outcome' | 'default'`) —
+            controls which signal the card foregrounds (passed through
+            to `<hackathon-startup-card>`).
+          - `title` (string) — section title rendered above the row.
+          - `seeAllHref` (string, optional) — "See all →" link rendered
+            at the row end.
+          - `minCount` (number, default 4) — when the result has fewer
+            than `minCount`, the component renders nothing (lets the
+            host page suppress sad-shelf sections without conditionals).
+
+          ## Behavior
+
+          - Fetches via `api.startups.list({ ...filter, sort, limit: ~12 })`.
+          - Renders `<hackathon-startup-card variant="{variant}">` per
+            result.
+          - Horizontal scroll on overflow; arrow controls on desktop;
+            momentum scroll on mobile.
+
+          ## Out of scope
+
+          - No infinite scroll within the row. Fixed window.
+          - No filter UI inline.
+      # --- Component: sector-spotlight-block ---
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/directory/sector-spotlight-block
+        name: sector-spotlight-block
+        description: |
+          Featured sector block — sector name as headline, ~50-word
+          editorial blurb from sector-blurbs concept, 4–6 representative
+          companies, "See all →" link.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+        spec: |
+          # Web component: sector-spotlight-block
+
+          Editorial sector feature for the homepage.
+
+          ## API
+
+          ### Props
+          - `sector` (string, required) — the sector to spotlight.
+          - `blurb` (string, required) — the editorial paragraph to
+            render. The host page resolves this from the
+            `sector-blurbs` concept (see Out of scope).
+
+          ## Render
+
+          - Sector name as a large headline, formatted display
+            (`bio-medtech` → "Bio-Medtech in Utah").
+          - Blurb paragraph.
+          - 4–6 representative companies as `<hackathon-startup-card>`
+            instances. Selection: "top by funding" via `list-startups`,
+            or hand-picked if a curated list is passed.
+          - "See all {N} {Sector} companies →" linking to
+            `/directory/sectors/{sector}`.
+
+          ## Rotation
+
+          Selection of which sector to spotlight is the host page's
+          responsibility — see `magazine-architecture` for the rotation
+          algorithm (weight by sector size, not pure round-robin).
+          This component just renders whichever sector it's given.
+
+          ## Out of scope
+
+          - The component does NOT fetch the blurb itself. The blurb is
+            a prop — the page imports the blurbs from the concept and
+            passes the right one in.
+      # --- Component: programs-row ---
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/directory/programs-row
+        name: programs-row
+        description: |
+          Horizontal-scrolling row of program-alumni summary cards.
+          Each card shows program name, alumni count, alumni logos,
+          linking to /directory/programs/:program-slug.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+        spec: |
+          # Web component: programs-row
+
+          The structural payoff of `programs_attended`. Surfaces the
+          cross-link to the Resources Navigator on the homepage.
+
+          ## API
+
+          ### Props
+          - `limit` (number, default 8) — number of programs to render.
+
+          ## Behavior
+
+          - Fetch the top-N programs by alumni count. There is no
+            dedicated routine for this aggregate. **Scope decision:**
+            either (a) add a `list-programs-by-alumni-count` routine
+            (small new endpoint that aggregates `programs_attended` —
+            could be a v1 cut to a hardcoded curated list of programs),
+            or (b) hardcode a curated list of resource IDs in the
+            component for v1. Default to (b) for v1; the hardcoded list
+            lives in this component's source with a comment pointing at
+            the future routine.
+          - For each program: fetch the resource (for title + slug) and
+            ~5 alumni logos via `list-startups?program_id=...`.
+          - Card: program name (resource.title), "{N} companies in the
+            directory attended this program", small horizontal logo
+            strip.
+          - Tap card → navigate to
+            `/directory/programs/{resource.slug}`.
+
+          ## Empty state
+
+          When the curated list yields fewer than 3 viable programs
+          (each with ≥1 alumnus), hide the section.
+      # --- Component: mini-map-embed ---
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/directory/mini-map-embed
+        name: mini-map-embed
+        description: |
+          Small embedded map of Utah with city-cluster density badges.
+          Used on the homepage. Tap a cluster → city page. "Open full
+          map →" links to /directory/map.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/map-goals.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/data-shape-and-mapping.md
+        spec: |
+          # Web component: mini-map-embed
+
+          Section-level map embed for the homepage. Shares visual
+          language with `<full-map>` but is purpose-built for the
+          density-storytelling section.
+
+          ## API
+
+          ### Props
+          - `height` (number/string, default 400) — pixel height.
+
+          ## Render
+
+          - Small Utah outline with city cluster badges (SLC, Lehi,
+            Provo, Park City, Ogden, St. George). Counts come from
+            `list-startup-stats`.
+          - All pins NOT rendered at this scale — clusters only.
+          - Tap a cluster: navigate to the matching
+            `/directory/cities/{city}` page.
+          - Bottom-right "Open full map →" link to `/directory/map`.
+
+          ## Out of scope
+
+          - No pan/zoom (this is a thumbnail).
+          - No presenter mode (full map only).
+      # --- Component: full-map ---
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/directory/full-map
+        name: full-map
+        description: |
+          Full-bleed dark map of Utah with sector-colored pins, city
+          cluster badges, pan/zoom, tappable pins, sector filter.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/map-goals.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/data-shape-and-mapping.md
+        spec: |
+          # Web component: full-map
+
+          The map page's spectacle component. Reused (with different
+          props) for sector-page sector-filtered embeds.
+
+          ## API
+
+          ### Props
+          - `center` ([lat, lng], optional)
+          - `zoom` (number, optional)
+          - `sector` (string, optional) — when set, only render that
+            sector's pins.
+          - `focusSlug` (string, optional) — open the named company's
+            popup on mount.
+          - `presenter` (boolean, default false) — presenter mode
+            (chrome hidden, slow auto-pan).
+
+          ### Events
+          - `view-change` (CustomEvent<{ center, zoom, ... }>) — emitted
+            on pan/zoom (debounced) so the host page can update URL.
+
+          ## Pin rendering
+
+          - Color by sector (the seven-value enum, with stable mapping
+            documented in `map-goals-doc` concept).
+          - Cluster badges at low zoom (city-level density) — use a
+            standard clustering library or implement city-bucket
+            counts manually.
+          - **Respect `lat_lng_precision`:** the field is `null` for
+            precise pins (146 rows), `'city-jittered'` for ~64 rows,
+            and `'state-fallback'` for 10 rows. Render `null`-precision
+            pins normally; render the other two in a softer style at
+            high zoom (e.g. lower opacity, larger radius, dashed
+            border) — don't lie about a location we don't actually
+            know. Consider hiding `'state-fallback'` pins entirely
+            beyond city-cluster zoom; they're at downtown SLC and
+            the company is not there.
+
+          ## Pin interaction
+
+          - Tap pin → small popup card (uses
+            `<hackathon-startup-card>` in compact mode if possible) →
+            "View profile →" link to detail page.
+          - Tap cluster badge → zoom in + city summary panel ("Lehi:
+            147 companies, mostly B2B-software, 4 acquisitions").
+
+          ## Performance
+
+          - 220 source rows is small — no special clustering library
+            required for pin count alone. Use clustering for visual
+            density at low zoom only.
+      # --- Component: map-share-controls ---
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/directory/map-share-controls
+        name: map-share-controls
+        description: |
+          Overlay controls for the map page — Share-this-view button,
+          QR-code generator, presenter-mode toggle.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/map-goals.md
+        spec: |
+          # Web component: map-share-controls
+
+          Small overlay UI on the map page. Not a generic component —
+          purpose-built for the four-goal contract (this serves the
+          shareability goal explicitly).
+
+          ## API
+
+          ### Props
+          - `currentUrl` (string) — the host page maintains this and
+            passes it in (it's the URL with all current map state
+            params).
+
+          ## Render
+
+          - "Share this view" button → copies `currentUrl` to clipboard,
+            shows brief confirmation toast.
+          - "QR" button → opens a small modal with a QR code of
+            `currentUrl`. Use a small inline QR library (qrcode-svg or
+            similar) — externalize as a dependency.
+          - "Presenter" toggle → emits a `presenter-toggle` event the
+            host page handles.
+
+          ## Out of scope
+
+          - No native share-sheet (post-v1).
+          - No save-to-favorites.
+      # --- Component: detail-page-mini-map ---
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/directory/detail-page-mini-map
+        name: detail-page-mini-map
+        description: |
+          Small embedded map for the company detail page — shows
+          exactly where the company is, respects lat_lng_precision.
+          Different goals from the full map; named separately to avoid
+          conflation.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/map-goals.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/data-shape-and-mapping.md
+        spec: |
+          # Web component: detail-page-mini-map
+
+          Company-detail-page map embed.
+
+          ## API
+
+          ### Props
+          - `lat`, `lng` (numbers)
+          - `precision` (`null | 'city-jittered' | 'state-fallback'`)
+            — mirrors the `lat_lng_precision` field on `/hackathon/startup`.
+            **`null` means precise** (146 of 220 rows). The other two
+            values flag approximate pins. There is no `'precise'`
+            string; treat null as the precise case.
+
+          ## Render
+
+          - Small map with one pin.
+          - When `precision == null` (precise): render a normal pin.
+          - When `precision == 'city-jittered'`: render a softer pin or
+            a radius circle — make it visually clear the location is
+            approximate. Helper text: "Approximate location".
+          - When `precision == 'state-fallback'`, hide the map entirely
+            and show "Location not available" text. Don't put a pin in
+            downtown SLC for a company that isn't there.
+
+          ## Out of scope
+
+          - No directions / routing.
+          - No street view.
+      # --- Component: company-detail-header ---
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/directory/company-detail-header
+        name: company-detail-header
+        description: |
+          Detail-page header — logo, name, sector chip, stage chip,
+          city, hiring badge.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+        spec: |
+          # Web component: company-detail-header
+
+          Reusable header band for `/directory/companies/:slug`.
+
+          ## API
+
+          ### Props
+          - `startup` (object) — full startup record from `get-startup`.
+
+          ## Render
+
+          - Logo (with monogram fallback when `logo_url` empty).
+          - Company name as h1.
+          - Sector chip, stage chip (suppress when null), city.
+          - Hiring badge ("23 open roles") when `is_hiring` and count.
+
+          Visual: large, magazine cover-feel. Pull tokens from
+          `/hackathon/ui-shared/theme`.
+      # --- Component: company-photo-gallery ---
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/directory/company-photo-gallery
+        name: company-photo-gallery
+        description: |
+          Full-bleed photo carousel for the detail page. Renders nothing
+          when photo_gallery is empty.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+        spec: |
+          # Web component: company-photo-gallery
+
+          ## API
+
+          ### Props
+          - `photos` (string[]) — array of photo URLs.
+
+          ## Render
+
+          - When empty: render nothing (component returns null/empty).
+          - When non-empty: full-bleed carousel with dot indicators.
+            Swipeable on mobile.
+          - Lazy-load images; use srcset where possible.
+
+          ## Out of scope
+
+          - No upload UI (that lives on `/hackathon/startup/edit`).
+          - No lightbox click-through (post-v1).
+      # --- Component: company-programs-chips ---
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/directory/company-programs-chips
+        name: company-programs-chips
+        description: |
+          Renders `programs_attended[]` as chips, each linking to the
+          matching /directory/programs/:program-slug page. The structural
+          cross-link from a startup to its programs / resources.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/data-shape-and-mapping.md
+        spec: |
+          # Web component: company-programs-chips
+
+          ## API
+
+          ### Props
+          - `programs` (array) — the `programs_attended` array from a
+            startup record. Items shaped `{ resource_id, title, source }`.
+
+          ## Behavior
+
+          - Render one chip per item, label = `title` (already
+            denormalized).
+          - On render, batch-resolve resource slugs by calling
+            `api.resources.get(id=...)` for each — OR accept slugs from
+            a parent if already resolved. Default to per-chip resolve
+            with caching across renders. Document the choice.
+          - Tap chip → navigate to
+            `/directory/programs/{resource.slug}`.
+
+          ## Empty
+
+          When `programs` is empty: render nothing.
+      # --- Component: browse-filter-rail ---
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/directory/browse-filter-rail
+        name: browse-filter-rail
+        description: |
+          Left filter rail for /directory/browse. Sector, stage, funding
+          range, employees, city, hiring, has-photo, claimed-only,
+          company status.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/audiences-what-they-want.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/data-shape-and-mapping.md
+        spec: |
+          # Web component: browse-filter-rail
+
+          Classic faceted filter sidebar. The diligence-audience UI.
+
+          ## API
+
+          ### Props
+          - `value` (object) — current filter state.
+
+          ### Events
+          - `filter-change` (CustomEvent<{ filter: object }>) — full new
+            filter object (not a delta).
+
+          ## Filters rendered
+
+          - Sector — multi-select chip group of the 7 enum values.
+          - Stage — multi-select chip group.
+          - Funding range — min/max numeric inputs OR slider. Pick one
+            and document.
+          - Employees — multi-select bucket chips.
+          - City — typed input with autocomplete from the curated city
+            allowlist.
+          - Hiring — toggle.
+          - Has photo — toggle.
+          - Claimed only — toggle.
+          - Company status — default `active`; expandable.
+
+          ## Mobile
+
+          Collapse to a top "Filter" button that opens a sheet.
+      # --- Component: browse-grid ---
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/directory/browse-grid
+        name: browse-grid
+        description: |
+          Paginated startup-card grid for /directory/browse. Density
+          toggle (card vs row). Sort dropdown. Empty state with
+          "broaden filters" suggestion.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/audiences-what-they-want.md
+        spec: |
+          # Web component: browse-grid
+
+          ## API
+
+          ### Props
+          - `filter` (object) — passed to `list-startups`.
+          - `sort` (string)
+          - `density` (`'card' | 'row'`)
+          - `pageSize` (number, default 24)
+
+          ## Render
+
+          - Card or row layout per `density`.
+          - Pagination: limit/offset, "Show more" button at bottom OR
+            traditional page numbers. Pick one.
+          - Empty: when zero results, suggest broadening (drop the most
+            restrictive filter).
+          - Loading: `<hackathon-loading-state>`.
+          - Error: `<hackathon-error-state>`.
+
+          Use `<hackathon-startup-card>` from ui-shared for the card
+          variant; for row variant, render a denser horizontal list of
+          fields.
+      # --- Concept: magazine-architecture ---
+      - artifactControllerUri: /alera/concepts
+        uri: /hackathon/directory/magazine-architecture
+        name: magazine-architecture
+        description: |
+          The Directory homepage as publication contract — section
+          ordering, fallback-when-sparse rules, sector spotlight
+          rotation algorithm, city allowlist + intros, editorial debt
+          cap, what was cut.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/discovery-problem.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/audiences-what-they-want.md
+        spec: |
+          # Concept: magazine-architecture
+
+          The Directory's design contract. Anyone touching the homepage,
+          a section page, or the editorial debt should read this first.
+
+          ## Sections to write
+
+          - **Why magazine, not map-first or grid-first** — the
+            argument from `directory/the-plan.md`. Short.
+          - **Section ordering, canonical** — list every homepage
+            section in canonical order with one-line purpose each.
+          - **Fallback-when-sparse rules** — minimum-count thresholds
+            per section before it hides. Default: hide rather than
+            shrink awkwardly. List per-section thresholds.
+          - **Sector spotlight rotation** — weight by sector size, not
+            pure round-robin (avoid featuring "Energy" with 6 companies
+            during a hackathon demo). Document the algorithm explicitly.
+          - **City allowlist + intros** — the curated list of clean
+            cities for `/directory/cities/:city` and the ~50-word
+            intro paragraph for each. Six cities × ~50 words.
+          - **Editorial debt budget** — Featured rotation refresh
+            (~10 min/month), sector blurbs (~1 hr/quarter), city intros
+            (one-time + occasional). Hard cap: 30 minutes/month +
+            1 hour/quarter ongoing.
+          - **The investor-event projection use case** — explicit
+            section noting the homepage and the map page must look good
+            on a 2K+ projector in a dim room.
+          - **What was cut and why** — `/directory/claim` (existing
+            flows handle it), CMS-driven articles, audience-segmented
+            routing, persona toggle, near-me geolocation.
+          - **Relationship to the variants** —
+            `/hackathon/variants/directory-funding-bubbles` and any
+            future directory variants are exploration; not modified by
+            or depended on by `/hackathon/directory`.
+      # --- Concept: map-goals-doc ---
+      - artifactControllerUri: /alera/concepts
+        uri: /hackathon/directory/map-goals-doc
+        name: map-goals-doc
+        description: |
+          The four-goal contract for the Directory map. Spectacle,
+          density storytelling, spatial discovery, shareability. The
+          test for whether a feature belongs on the map.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/map-goals.md
+        spec: |
+          # Concept: map-goals-doc
+
+          Direct port of `brainstorming/directory/map-goals.md` into a
+          first-class concept. Anyone touching `<full-map>`,
+          `<mini-map-embed>`, `<detail-page-mini-map>`, or the map page
+          must read this before deciding what to add.
+
+          ## Sections to write
+
+          - The four goals in priority order: Spectacle, Density
+            storytelling, Spatial discovery, Shareability.
+          - Design implications per goal (port from brainstorming).
+          - What the map deliberately does NOT do (port).
+          - The feature-belongs-on-map test (port the worked-examples
+            table verbatim).
+          - Failure modes to watch (port).
+          - Sector-color stable mapping — define the color per sector
+            for the seven-value enum. This is the source of truth for
+            both the full map and any miniature.
+          - **Map library decision (binding for all three map
+            components):** all three Directory map components
+            (`<full-map>`, `<mini-map-embed>`,
+            `<detail-page-mini-map>`) MUST use the same map library.
+            Recommended: **MapLibre GL JS** — open-source, vector
+            tiles, good clustering, no API key needed for the
+            default OSM-style. If the implementer chooses a
+            different library (Leaflet is the most likely
+            alternative), all three components must adopt it; do
+            not mix. Document the final choice in this concept.
+            Do not add the library to `/hackathon/ui-shared/theme`
+            — wire it as a per-component dependency so non-Directory
+            surfaces don't pay the bundle cost.
+      # --- Concept: sector-blurbs ---
+      - artifactControllerUri: /alera/concepts
+        uri: /hackathon/directory/sector-blurbs
+        name: sector-blurbs
+        description: |
+          ~50-word editorial blurbs for each of the seven sectors,
+          imported by sector-spotlight-block and sectors-page.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+        spec: |
+          # Concept: sector-blurbs
+
+          Editorial copy for each of the seven sectors. The
+          `sector-spotlight-block` and `sectors-page` import these.
+
+          ## Format
+
+          One section per sector (`## b2b-software`, `## bio-medtech`,
+          etc.). Body: a single paragraph of ~50 words framing why Utah
+          is interesting in that sector — investor-flavored, not
+          encyclopedic.
+
+          ## Initial drafts
+
+          The body should ship with **placeholder paragraphs** — the
+          creator agent writes a reasonable first pass per sector based
+          on the data in the `/hackathon/startup` data model and the
+          tone in `directory/the-plan.md`. The drafts are not the final
+          editorial copy; they exist so the page renders something
+          credible immediately. A separate task spec in this plan
+          covers the editorial-pass refinement.
+
+          ## Maintenance
+
+          Refresh quarterly. Total ongoing cost: ~1 hour/quarter.
+      # --- Concept: directory-overview ---
+      - artifactControllerUri: /alera/concepts
+        uri: /hackathon/directory/directory-overview
+        name: directory-overview
+        description: |
+          Overview concept for the canonical Startup Directory — what
+          this product is, the three audiences, the magazine philosophy,
+          and member orientation.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/audiences-what-they-want.md
+        spec: |
+          # Concept: directory-overview
+
+          The orienting document for `/hackathon/directory`. Anyone
+          arriving at the swarm should read this first.
+
+          ## Scope
+
+          This concept is the **landing page** for the swarm — short,
+          orienting, points at deeper docs. It deliberately does NOT
+          duplicate content from `magazine-architecture`. When in
+          doubt, prefer a one-line summary plus a link.
+
+          ## Sections
+
+          - **What this product is** — magazine, not list. Editorial
+            sections drawn live from data. The investor-remembers-stories
+            argument. Two or three sentences.
+          - **Three audiences served simultaneously** — international
+            investor (cold), investor doing diligence (warm), Utah
+            founder. Same URL for all three. One paragraph.
+          - **Members of this swarm** — brief list with one-line
+            purposes per member: homepage, section pages, section
+            components, map components, detail components, browse
+            components, concepts. Link each to its URI.
+          - **Cross-link with Resources** — one paragraph:
+            `/directory/programs/:program` uses resource slugs;
+            `<company-programs-chips>` deep-links to those pages.
+          - **Why no `/directory/claim`** — one paragraph: the existing
+            `/hackathon/startup/new` and the claim API handle it; the
+            Directory just links into them from each unclaimed card and
+            detail page.
+          - **For the design contract, see `magazine-architecture`** —
+            section ordering, fallback-when-sparse rules, sector
+            spotlight rotation, city allowlist, editorial debt budget,
+            and the full "what was cut and why" list all live there.
+            Do not restate them here.
+  # ============================================================
+  # 3. /hackathon/api updates — list-startups + list-startup-stats
+  # ============================================================
+  # Two siblings, both update-mode against the existing API swarm. The
+  # API swarm itself is not nested under here because it already exists;
+  # these are top-level specs that target members of /hackathon/api.
+  - artifactControllerUri: /alera/routines
+    uri: /hackathon/api/list-startups
+    name: list-startups (update)
+    description: |
+      Extend the existing list-startups routine with a city filter, an
+      acquired_only-style company_status array filter (verify it exists),
+      and a sort param supporting funding-year-desc + funding-total-desc
+      + acquired-recency. The Directory homepage and section pages depend
+      on these.
+    mode: update
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+      - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/data-shape-and-mapping.md
+    spec: |
+      # Update: /hackathon/api/list-startups
+
+      ## What's there now (verified against the source)
+
+      Read the existing implementation before specifying the delta:
+      `/x/alera/projects/hackathon/swarms/api/routines/list-startups/main.go`
+      and its README. Concrete facts from that source, load-bearing
+      for this update:
+
+      - **Current filter shape:** `q` (free text — ILIKE on `name`
+        and `description`), `sector` (array), `stage` (array),
+        `employees` (array), `is_hiring` (bool), `funding_min_usd`,
+        `funding_max_usd`, `has_funding` (bool), `verification_status`
+        (array), `company_status` (array), `program_id` (jsonb
+        containment on `programs_attended[].resource_id`), `limit`,
+        `offset`.
+      - **Implicit `company_status` default:** when `company_status`
+        is empty/missing, the routine adds
+        `WHERE company_status = 'active'` automatically. When present
+        and non-empty, the array is used verbatim. **Preserve this
+        default behavior unchanged** — multiple existing callers rely
+        on it.
+      - **Current ORDER BY:** `name ASC`. This is the de-facto default
+        sort. Preserve it as `name_asc` and as the implicit default
+        when the new `sort` param is omitted.
+      - **Funding filter naming:** the existing routine uses
+        `funding_min_usd` / `funding_max_usd`, not `funding_min` /
+        `funding_max`. Don't rename.
+
+      Currently absent (new in this update):
+      - No `city` filter.
+      - No `min_funding_year` / `max_funding_year`.
+      - No `sort` param (the order is fixed at `name ASC`).
+      - No `has_photo` / `claimed_only` filters.
+
+      ## What to add
+
+      ### City filter
+      - New input field: `city` (string). Matches against the `city`
+        column with a case-insensitive equality (or normalized match
+        against the curated city allowlist documented in
+        `/hackathon/directory/magazine-architecture` — but the routine
+        does NOT need to know the allowlist; it just filters the input).
+      - The data-quality issue (some rows have garbage city values like
+        "Utah") is acceptable. Garbage values simply won't match any
+        legit city slug. Document this.
+
+      ### Funding year range
+      - `min_funding_year` (int, optional) — filter rows where
+        `funding_last_round_year >= min_funding_year`.
+      - `max_funding_year` (int, optional) — symmetric.
+
+      ### Sort
+      - New input: `sort` (string, optional). Supported values:
+        - `funding_year_desc` — `ORDER BY funding_last_round_year DESC
+          NULLS LAST, funding_total_usd DESC NULLS LAST`.
+        - `funding_total_desc` — `ORDER BY funding_total_usd DESC
+          NULLS LAST`.
+        - `acquired_recency` — sort acquired companies by their
+          best-known recency signal. **v1 implementation: use
+          `funding_last_round_year DESC NULLS LAST` as the sort
+          key** (the funding-round year is the most reliable proxy
+          for acquisition recency in the existing data). **Do not
+          regex-parse `status_note`** — it's free text
+          ("Acquired by Motorola Solutions in Nov 2025.") and the
+          parse is brittle inside SQL. The accepted v1 cost is sort
+          imprecision when funding-year is missing on an acquired
+          row; that's documented and tolerated by the Outcomes page.
+          Document this trade-off in the routine README.
+        - `name_asc` (default) — alphabetical (matches the existing
+          implicit default).
+      - Reject unknown sort values with a 400.
+
+      ### Has-photo (optional, low priority)
+      - `has_photo` (bool, optional) — `jsonb_array_length(photo_gallery) > 0`.
+
+      ### Claimed-only (optional, low priority)
+      - `claimed_only` (bool, optional) — left-join against
+        `startup_owner_claims` filtered to active.
+
+      ## Backward compatibility
+
+      Every new param is optional. Existing callers (founder pages,
+      admin pages, variants, the search agent) must continue to work
+      unchanged. The current default sort behavior is preserved when
+      `sort` is omitted.
+
+      ## API JS lib update (cascading)
+
+      Update `/hackathon/api/api` to expose the new filter params on
+      `api.startups.list(...)`. Closed-enum unions get new types where
+      applicable (sort union type).
+
+      ## Out of scope (deferred per planning instruction)
+
+      - First-class `acquired_year` field on `startup`. Not added now.
+      - First-class `programs_count` aggregate field. Not added now.
+  - artifactControllerUri: /alera/routines
+    uri: /hackathon/api/list-startup-stats
+    name: list-startup-stats
+    description: |
+      New routine returning aggregate stats for the Directory homepage
+      and per-scope section pages. Total companies, funding raised,
+      acquisitions count, cities represented. Honors a scope object
+      (sector, city, program_id) so it powers both the global chyron
+      and per-section variants.
+    mode: create
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+      - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/data-shape-and-mapping.md
+    spec: |
+      # Routine: /hackathon/api/list-startup-stats
+
+      Single-call aggregate routine for the Directory's "by the
+      numbers" sections, the mini-map's per-cluster counts, and the
+      sector / city / program page numbers strips.
+
+      ## Inputs
+
+      A single optional `scope` object. All fields optional:
+
+      - `sector` (string) — restrict aggregates to this sector.
+      - `city` (string)
+      - `program_id` (string) — restrict to startups whose
+        `programs_attended` contains this resource id.
+
+      When all are absent, the response covers all active startups
+      project-wide.
+
+      ## Output
+
+      ```
+      {
+        "totalCompanies": 220,
+        "fundingRaisedUsd": 2100000000,
+        "acquisitionsCount": 42,
+        "citiesRepresented": 73,
+        "perCluster": {
+          "salt-lake-city": { "companies": 87, "fundingRaisedUsd": 950000000 },
+          "lehi": { ... },
+          "provo": { ... },
+          "park-city": { ... },
+          "ogden": { ... },
+          "st-george": { ... }
+        }
+      }
+      ```
+
+      `perCluster` is always returned at global scope; for per-sector
+      scope, `perCluster` may be returned at sector-scope (one
+      sector-filtered breakdown across the curated city allowlist).
+      For city or program scope, `perCluster` is omitted — it doesn't
+      make sense.
+
+      ## SQL
+
+      Single query with conditional aggregation; or a small handful of
+      queries — implementer's call. Optimize for one round-trip.
+
+      ## Auth
+
+      Public, no auth (matches `list-startups`).
+
+      ## Caching
+
+      Optional 60-second in-memory cache keyed by serialized scope.
+      Document the choice.
+
+      ## Cascading
+
+      `/hackathon/api/api` JS lib gets a new
+      `api.startups.stats(scope?)` method.
+  # ============================================================
+  # 4. /hackathon/ui-shared additions — hackathon-startup-card +
+  #     hackathon-resource-card
+  # ============================================================
+  # Two siblings, both create-mode against the existing ui-shared swarm.
+  - artifactControllerUri: /alera/swarms
+    uri: /hackathon/ui-shared
+    name: UI Shared (add cards)
+    description: |
+      Add the shared startup and resource cards to /hackathon/ui-shared. Wraps the two card specs as children so the orchestrator runs ui-shared updates before the directory and resources components that depend on these cards.
+    mode: update
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+      - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/the-plan.md
+    spec: |
+      # Update: /hackathon/ui-shared
+
+      Add two new web components to the existing `/hackathon/ui-shared`
+      swarm: `hackathon-startup-card` and `hackathon-resource-card`. Both
+      are site-wide visual primitives — Directory rows, sector pages,
+      browse grid, map popups, program-page alumni grids all use the
+      startup card; the canonical Resources Navigator (and any future
+      resource-listing surface) uses the resource card.
+
+      ## What this update does
+
+      - Adds two web component members under
+        `/x/alera/projects/hackathon/swarms/ui-shared/web-components/`:
+        - `hackathon-startup-card/`
+        - `hackathon-resource-card/`
+      - The component creator agents handle each card via the children
+        specs below.
+      - Update the swarm description in `swarm.yaml` to mention the two
+        new components in the "Members are added under this swarm by
+        separate child specs" list. Preserve every other field on
+        `swarm.yaml` verbatim.
+
+      ## What this update does NOT do
+
+      - Does not modify any existing ui-shared component.
+      - Does not change `theme` or its tokens. Cards consume tokens; they
+        do not extend the token set.
+      - Does not add new ui-shared dependencies (no new external libs).
+
+      ## Why this is wrapped as a swarm-update parent
+
+      The two cards are imported by Directory and Resources components
+      that ship as children of the `/hackathon/directory` and
+      `/hackathon/resources` swarm specs in this plan. The orchestrator
+      runs parent specs before children; making this swarm-update spec
+      a sibling of the two product swarms (and putting both cards under
+      it as children) means the cards are guaranteed to exist before any
+      component that imports them starts. The two product-swarm specs
+      run in parallel with this one, but their consumer components only
+      start after their own parent swarm spec completes — by which time
+      the cards are done.
+    children:
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/ui-shared/hackathon-startup-card
+        name: hackathon-startup-card
+        description: |
+          Shared startup card — the visual identity for any startup
+          anywhere on the site. Used by Directory rows, sector pages,
+          browse grid, map popups, and program-page alumni grids. Variant
+          prop controls which signal is foregrounded.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/audiences-what-they-want.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/data-shape-and-mapping.md
+        spec: |
+          # Web component: hackathon-startup-card
+
+          The single source of truth for startup visuals across the
+          Directory. Lives in `/hackathon/ui-shared` because the same
+          visual identity is used in many places and we don't want
+          drift.
+
+          ## API
+
+          ### Props
+          - `startup` (object) — full or partial startup record.
+          - `variant` (`'default' | 'funding' | 'hiring' | 'outcome' | 'compact'`) —
+            controls which signal line is foregrounded:
+            - `default` — city only
+            - `funding` — "Series A · 2024 · $8M"
+            - `hiring` — "23 open roles"
+            - `outcome` — "Acquired · {funding_last_round_year}" when
+              the year is present; otherwise just "Acquired". Do not
+              regex-parse `status_note` for the acquirer name or year
+              — free-text parsing is brittle and out of scope. If
+              `status_note` is short and present (typically one line),
+              render it on a second line as supplementary text.
+            - `compact` — minimal: logo + name + sector chip; for map
+              popups and dense rows.
+
+          ### Events
+          - `startup-select` (CustomEvent<{ slug: string }>) — emitted on
+            tap. Host owns navigation.
+
+          ## Render
+
+          - Logo (with monogram fallback when `logo_url` empty — derive
+            monogram from name initial, color from sector).
+          - Name.
+          - Sector chip.
+          - Stage chip (suppress when null).
+          - Variant-driven signal line.
+          - Optional photo background (top of card) when `photo_gallery[0]`
+            is present and variant is not `compact`.
+
+          ## Visual states
+
+          - Hover: subtle elevation.
+          - Verified: small badge (don't shame unclaimed).
+          - Acquired (when variant is `outcome` or `default` on an
+            acquired company): subtle "Acquired" stamp.
+
+          ## Accessibility
+
+          - Card is a single tab stop, role `link` or `button`.
+          - All chips have aria-labels.
+
+          ## Out of scope
+
+          - No edit affordance (that's elsewhere).
+          - No claim CTA inside the card (lives on the detail page).
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/ui-shared/hackathon-resource-card
+        name: hackathon-resource-card
+        description: |
+          Shared resource card. Used by the canonical Resources Navigator
+          and any future product surface that lists resources.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/the-plan.md
+          - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/data-shape-and-mapping.md
+        spec: |
+          # Web component: hackathon-resource-card
+
+          The single source of truth for resource visuals across the site.
+          Lives in `/hackathon/ui-shared`.
+
+          ## API
+
+          ### Props
+          - `resource` (object) — full or partial resource record.
+
+          ### Events
+          - `resource-select` (CustomEvent<{ slug: string, id: string }>)
+
+          ## Render
+
+          Card content (per `data-shape-and-mapping.md`):
+          - Title.
+          - Short description (truncated).
+          - Primary-service chip.
+          - Stage chips (multi when multiple).
+          - Geography chip (region or "statewide" or "national").
+          - Free / fee chip.
+          - Funding-range chip when funding-shaped.
+          - Application-type hint (apply / membership / inquiry / walk-in /
+            event-registration / self-serve).
+
+          ## Visual
+
+          Equal-height card, content scales gracefully. Pull tokens from
+          `/hackathon/ui-shared/theme`.
+
+          ## Out of scope
+
+          - No "Why matched" pills (those are quiz-variant-only).
+          - No inline apply button (link out from the detail page).
+  - artifactControllerUri: /alera/tasks
+    uri: /hackathon/directory/sector-blurbs/editorial-pass
+    name: Sector Blurbs — Editorial Pass
+    description: |
+      After sector-blurbs concept ships with creator-drafted placeholder
+      paragraphs, do an editorial pass to refine each blurb to brief-
+      tone, ~50 words, investor-flavored.
+    mode: create
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+      - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/audiences-what-they-want.md
+    spec: |
+      # Task: editorial pass on sector blurbs
+
+      The `/hackathon/directory/sector-blurbs` concept ships with
+      placeholder drafts written by the concept creator. This task is
+      the editorial refinement pass — bring each blurb to
+      production-quality tone.
+
+      ## Scope
+
+      - Read all seven sector blurbs in
+        `/hackathon/directory/sector-blurbs`.
+      - Refine each to:
+        - ~50 words.
+        - Investor-flavored, not encyclopedic.
+        - Names a real Utah angle (a notable company, a notable cluster,
+          a recent exit) when possible — pull from
+          `list-startups?sector=...` for the sector to find candidates.
+        - No marketing fluff.
+      - Update the concept body in place.
+
+      ## Out of scope
+
+      - Don't change the section structure of the concept.
+      - Don't add new sectors.
+
+      ## Acceptance
+
+      All seven blurbs are within 40–60 words, each names at least one
+      concrete Utah company or cluster, and none read like generic VC
+      copy.
+
+  - artifactControllerUri: /alera/tasks
+    uri: /hackathon/directory/city-intros/editorial-pass
+    name: City Intros — Editorial Pass
+    description: |
+      Editorial pass on the six city intros documented in the
+      magazine-architecture concept.
+    mode: create
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/the-plan.md
+      - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/directory/audiences-what-they-want.md
+    spec: |
+      # Task: editorial pass on city intros
+
+      The `/hackathon/directory/magazine-architecture` concept ships
+      with placeholder city intros. This task refines them.
+
+      ## Scope
+
+      - Six cities: salt-lake-city, lehi, provo, park-city, ogden,
+        st-george.
+      - For each, write a ~50-word intro paragraph in the
+        magazine-architecture concept's "City allowlist + intros"
+        section.
+      - Each should name a real characteristic of that city's
+        ecosystem (sectors that cluster there, stage profile, notable
+        names) drawn from `list-startups?city=...`.
+
+      ## Acceptance
+
+      All six intros are 40–60 words, each names a concrete sector or
+      stage signal for its city, no boilerplate.
+  - artifactControllerUri: /alera/tasks
+    uri: /hackathon/resources/posture-bundles/curation-pass
+    name: Posture Bundles — Curation Pass
+    description: |
+      Validate each of the five posture bundles by running its filter
+      against list-resources and checking the top results actually fit
+      the posture. Refine filters or curated IDs until they do.
+    mode: create
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/the-plan.md
+      - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/personas-what-they-want.md
+      - /x/alera/projects/hackathon/swarms/variants/swarms/resources-plan/brainstorming/data-shape-and-mapping.md
+    spec: |
+      # Task: posture-bundles curation pass
+
+      The `/hackathon/resources/posture-bundles` concept ships with
+      first-pass filter mappings. This task validates them against
+      live data.
+
+      ## Scope
+
+      For each of the five bundles (Just Starting, Growing, Raising,
+      Scaling, Just Exploring):
+      - Run the bundle filter against `list-resources` (or the
+        equivalent SQL).
+      - Look at the top 10–15 results.
+      - For each persona that maps to this bundle (Jordan → Just
+        Starting; Maria → Growing; Marcus → Growing or Just Starting;
+        Priya → Raising; David → Scaling; Amir → Just Starting +
+        Raising), verify the top results would actually serve that
+        persona.
+      - When a persona doesn't see themselves in the top results,
+        adjust the filter (or pin specific resource IDs into a
+        curated list within the bundle).
+      - Update the concept body with the refined bundles.
+
+      ## Just Exploring
+
+      Curate the ~20-resource list explicitly. Document the picks
+      and rationale (breadth across stages, regions, demographics).
+
+      ## Acceptance
+
+      Every persona, when matched to their bundle, sees in the top
+      ~10 results at least one resource that an editor would
+      affirmatively recommend to that persona.

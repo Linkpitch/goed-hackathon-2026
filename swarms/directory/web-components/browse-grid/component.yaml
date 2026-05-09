@@ -1,0 +1,15 @@
+name: browse-grid
+description: Diligence-tool grid for the Directory browse page. Card or row layout per density, "Show more" pagination, hackathon-loading-state / hackathon-empty-state / hackathon-error-state for the three lifecycle states. Empty-state suggests broadening filters and emits clear-filters. Card variant uses hackathon-startup-card; row variant is rendered inline.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js
+    - /hackathon/api/api.js
+  components:
+    - /hackathon/ui-shared/hackathon-startup-card.js
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-empty-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+  dataModels:
+    - project: hackathon
+      model: startup

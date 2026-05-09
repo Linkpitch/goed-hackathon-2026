@@ -1,0 +1,390 @@
+---
+title: Program Alumni — Utah Startup State
+description: Companies in the Utah startup directory that attended this program. The structural cross-link between the Startup Directory and the Resources Navigator.
+raw: true
+dependencies:
+  libs:
+    - /hackathon/api/api.js
+    - /hackathon/ui-shared/theme.js
+    - /webapp-core/webapp-core.js
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+    - /hackathon/directory/by-the-numbers-strip.js
+    - /hackathon/directory/startup-card-row.js
+    - /hackathon/directory/browse-grid.js
+  external:
+    - https://unpkg.com/vue@3/dist/vue.global.prod.js
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Program Alumni — Utah Startup State</title>
+  <meta name="description" content="Companies in the Utah startup directory that attended this program.">
+
+  <meta name="webapp-core-app" content="hackathon">
+
+  {{ .dependenciesImportMap }}
+
+  <!-- Theme tokens are injected by /hackathon/ui-shared/theme.js's applyTheme() side effect on load. -->
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg, #0D192D);
+      color: var(--text, #ffffff);
+      font-family: var(--font-family-base, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+      font-size: var(--font-size-base, 18px);
+      line-height: var(--line-height-base, 1.6);
+      min-height: 100vh;
+    }
+    [v-cloak] { display: none; }
+
+    /* ----- Header ----- */
+    .program-eyebrow {
+      display: block;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--brand-green, #11DF81);
+      margin: 0 0 12px;
+    }
+    .program-title {
+      margin: 0 0 12px;
+      font-size: clamp(2rem, 5vw, 3.25rem);
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.05;
+      color: var(--text, #ffffff);
+    }
+    .program-subhead {
+      margin: 0 0 24px;
+      font-size: 1rem;
+      color: var(--text-muted, #a8b2d1);
+    }
+    .program-subhead a {
+      color: var(--brand-green, #11DF81);
+      font-weight: 600;
+      text-decoration: underline;
+      text-decoration-thickness: 3px;
+      text-underline-offset: 4px;
+    }
+    .program-subhead a:hover { color: var(--brand-green-light, #A3F0AE); }
+    .alumni-count {
+      margin: 0 0 32px;
+      font-size: 1.0625rem;
+      color: var(--text, #ffffff);
+      max-width: 760px;
+    }
+    .alumni-count .count-num {
+      color: var(--brand-green, #11DF81);
+      font-weight: 700;
+    }
+
+    /* ----- Section spacing ----- */
+    .section-block { margin: 0 0 48px; }
+    .section-block:last-child { margin-bottom: 0; }
+
+    /* ----- Empty state ----- */
+    .empty-state-card {
+      margin: 24px 0;
+      padding: 32px;
+      border: 1px solid var(--border, #374355);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.02);
+      max-width: 760px;
+    }
+    .empty-state-card p {
+      margin: 0 0 16px;
+      font-size: 1rem;
+      color: var(--text, #ffffff);
+    }
+    .empty-state-card .empty-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 24px;
+      border-radius: 999px;
+      border: 2px solid var(--brand-green, #11DF81);
+      background: var(--brand-green, #11DF81);
+      color: var(--bg, #0D192D);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      text-decoration: none;
+      font-size: 0.875rem;
+    }
+    .empty-state-card .empty-cta:hover {
+      background: var(--brand-green-light, #A3F0AE);
+      border-color: var(--brand-green-light, #A3F0AE);
+    }
+
+    .back-link {
+      display: inline-block;
+      margin: 0 0 16px;
+      color: var(--text-muted, #a8b2d1);
+      font-size: 0.875rem;
+      text-decoration: none;
+    }
+    .back-link:hover { color: var(--brand-green, #11DF81); }
+  </style>
+</head>
+<body>
+  <hackathon-page-shell current-page="directory">
+    <div id="app" v-cloak>
+
+      <!-- Loading -->
+      <div v-if="state === 'loading'">
+        <hackathon-loading-state variant="skeleton" lines="6"></hackathon-loading-state>
+      </div>
+
+      <!-- Not found (404 from get-resource) — render clean within the
+           page shell, no retry button. -->
+      <hackathon-error-state
+        v-else-if="state === 'notfound'"
+        title="Program not found"
+        :message="notFoundMessage"
+      ></hackathon-error-state>
+
+      <!-- Other errors — retryable. -->
+      <hackathon-error-state
+        v-else-if="state === 'error'"
+        title="Couldn&apos;t load this program"
+        :message="errorMessage"
+        retryable
+        @retry-click="load"
+      ></hackathon-error-state>
+
+      <!-- Loaded -->
+      <template v-else-if="state === 'ready'">
+        <a class="back-link" href="/hackathon/directory/browse">← Browse all companies</a>
+
+        <header>
+          <span class="program-eyebrow">Program alumni</span>
+          <h1 class="program-title">{{ resource.title }} Alumni</h1>
+          <p class="program-subhead">
+            <a :href="resourcesNavigatorHref">View this program in the Resources Navigator →</a>
+          </p>
+          <p class="alumni-count">
+            <span class="count-num">{{ alumniCount }}</span>
+            {{ alumniCount === 1
+              ? 'company in the directory attended this program.'
+              : 'companies in the directory attended this program.'
+            }}
+          </p>
+        </header>
+
+        <!-- N === 0 → empty state, no other sections rendered. The
+             data is genuinely sparse for many programs (only ~63 of
+             220 directory rows have any programs_attended entries
+             at all), so this is the common path. -->
+        <div v-if="alumniCount === 0" class="empty-state-card">
+          <p>
+            No alumni in the directory yet. Companies that attended
+            <strong>{{ resource.title }}</strong> can claim or add their
+            profile to make this page come to life.
+          </p>
+          <a class="empty-cta" href="/hackathon/startup/new">Claim or add a profile →</a>
+        </div>
+
+        <!-- N > 0 → full layout. -->
+        <template v-else>
+          <!-- Per spec Q3 (answered: use strip as-is): the
+               by-the-numbers-strip renders fixed labels (companies,
+               funding raised, acquisitions, cities). The program-
+               scoped numbers are still useful and uniformity beats
+               per-page custom strips. The component fetches
+               list-startup-stats internally with our scope. -->
+          <div class="section-block">
+            <by-the-numbers-strip
+              :scope="numbersScope"
+            ></by-the-numbers-strip>
+          </div>
+
+          <!-- Featured alumni row. The startup-card-row component
+               fetches its own list-startups query with the program
+               filter, hides itself when fewer than minCount results,
+               and handles its own loading/empty states. -->
+          <div class="section-block">
+            <startup-card-row
+              :filter="programFilter"
+              variant="default"
+              title="Featured alumni"
+              :min-count="1"
+            ></startup-card-row>
+          </div>
+
+          <!-- All alumni — full paginated grid with program filter
+               pre-applied. The grid owns its own pagination, sort,
+               density, and empty/error states. -->
+          <div class="section-block">
+            <browse-grid
+              :filter="programFilter"
+              sort="name_asc"
+              density="card"
+              :page-size="24"
+            ></browse-grid>
+          </div>
+        </template>
+      </template>
+    </div>
+  </hackathon-page-shell>
+
+  <!-- Vue (production build). Front matter declares it under
+       dependencies.external for the dep graph, but front matter does
+       not load anything by itself; this <script> tag is what makes
+       Vue available before the inline module below runs. -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+
+  <!-- Theme side-effect import: applyTheme() injects design tokens
+       on the document for the inline <style> block above to consume. -->
+  <script type="module">
+    import { applyTheme } from '/hackathon/ui-shared/theme.js';
+    applyTheme();
+  </script>
+
+  <!-- webapp-core for auth UI / login modal (consistent with other
+       hackathon pages — the page itself is public, but loading
+       webapp-core lights up the site header's account menu). -->
+  <script type="module" src="/webapp-core/webapp-core.js"></script>
+
+  <!-- Custom-element bundles — declaring under dependencies.components
+       feeds the import map and dep graph but does NOT load them.
+       These tags are what actually register the elements. -->
+  <script type="module" src="/hackathon/ui-shared/hackathon-page-shell.js"></script>
+  <script type="module" src="/hackathon/ui-shared/hackathon-loading-state.js"></script>
+  <script type="module" src="/hackathon/ui-shared/hackathon-error-state.js"></script>
+  <script type="module" src="/hackathon/directory/by-the-numbers-strip.js"></script>
+  <script type="module" src="/hackathon/directory/startup-card-row.js"></script>
+  <script type="module" src="/hackathon/directory/browse-grid.js"></script>
+
+  <script type="module">
+    import api, { HackathonApiError } from '/hackathon/api/api.js';
+
+    const { createApp } = Vue;
+
+    // Parse the program slug from /hackathon/directory/programs/<slug>.
+    // The project swarm.yaml urlRewrite delivers every such request to
+    // this index.html.
+    function slugFromPathname() {
+      const ROUTE_PREFIX = '/hackathon/directory/programs/';
+      let p = window.location.pathname;
+      if (!p.startsWith(ROUTE_PREFIX)) return '';
+      p = p.slice(ROUTE_PREFIX.length).replace(/^\/+|\/+$/g, '');
+      // Defensive: strip any trailing path segment.
+      return p.split('/')[0] || '';
+    }
+
+    const app = createApp({
+      data() {
+        return {
+          state:           'loading',  // 'loading' | 'ready' | 'notfound' | 'error'
+          resource:        null,
+          alumniCount:     0,
+          errorMessage:    '',
+          notFoundMessage: '',
+        };
+      },
+      computed: {
+        slug() { return slugFromPathname(); },
+        // Per spec: link to the canonical Resources Navigator at
+        // /hackathon/resources, with no focus param. The Resources
+        // Navigator does not currently support deep-linking to a
+        // single resource; if a per-resource detail surface ships
+        // later, this href gets updated then.
+        resourcesNavigatorHref() {
+          return '/hackathon/resources';
+        },
+        // Scope object for by-the-numbers-strip. The component passes
+        // this through to list-startup-stats which honors program_id
+        // (jsonb containment on programs_attended[].resource_id).
+        numbersScope() {
+          if (!this.resource) return {};
+          return { program_id: this.resource.id };
+        },
+        // Filter for startup-card-row + browse-grid. Uses the same
+        // program_id semantics on list-startups.
+        programFilter() {
+          if (!this.resource) return {};
+          return { program_id: this.resource.id };
+        },
+      },
+      methods: {
+        async load() {
+          this.state = 'loading';
+          this.errorMessage = '';
+          this.notFoundMessage = '';
+
+          const slug = this.slug;
+          if (!slug) {
+            this.state = 'notfound';
+            this.notFoundMessage = 'No program slug in the URL.';
+            return;
+          }
+
+          try {
+            // Step 1: resolve the resource by slug. 404 → clean
+            // not-found, no retry button.
+            const resourceOut = await api.resources.get({ slug });
+            // get-resource returns the row directly (not wrapped). Some
+            // routine variants wrap it under .resource — handle either.
+            this.resource = resourceOut && resourceOut.resource
+              ? resourceOut.resource
+              : resourceOut;
+
+            if (!this.resource || !this.resource.id) {
+              this.state = 'notfound';
+              this.notFoundMessage = `We couldn't find a program with slug "${slug}".`;
+              return;
+            }
+
+            // Step 2: just the alumni count for the header copy. The
+            // rest of the data (cards, grid stats) is fetched by the
+            // child components themselves with the same program_id
+            // filter — no need to refetch here. Limit=1 keeps the
+            // payload tiny; we only read .total.
+            const alumniOut = await api.startups.list({
+              program_id: this.resource.id,
+              limit: 1,
+            });
+            this.alumniCount = alumniOut.total || 0;
+
+            this.state = 'ready';
+          } catch (e) {
+            console.error('[directory/programs] load failed:', e);
+            if (e instanceof HackathonApiError && e.status === 404) {
+              this.state = 'notfound';
+              this.notFoundMessage = `We couldn't find a program with slug "${this.slug}".`;
+              return;
+            }
+            this.errorMessage = (e && e.message)
+              ? e.message
+              : 'Something went wrong loading this program.';
+            this.state = 'error';
+          }
+        },
+      },
+      mounted() {
+        this.load();
+      },
+    });
+
+    // Tell Vue not to warn about <hackathon-*> and the directory's
+    // unprefixed custom elements (by-the-numbers-strip,
+    // startup-card-row, browse-grid). They're our custom elements,
+    // registered by the bundles above.
+    app.config.compilerOptions.isCustomElement = (tag) => {
+      return tag.startsWith('hackathon-')
+        || tag === 'by-the-numbers-strip'
+        || tag === 'startup-card-row'
+        || tag === 'browse-grid';
+    };
+    app.mount('#app');
+  </script>
+</body>
+</html>

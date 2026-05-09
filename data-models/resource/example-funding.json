@@ -1,0 +1,75 @@
+{
+  "id": "2543",
+  "slug": "utah-department-of-workforce-services",
+  "title": "Utah Department of Workforce Services",
+  "short_description": "Utah's statewide workforce agency: hiring tools, employer services, training grants, and labor market data for businesses.",
+  "long_description": "The Utah Department of Workforce Services (DWS) connects employers with talent and supports workers through job postings, recruiting tools, on-the-job training reimbursement, and apprenticeship resources. For founders, DWS offers free job-board access, customized recruiting events, labor market data, and incumbent worker training grants via the Utah Cluster Acceleration Partnership and related programs. It also administers unemployment insurance, public assistance, and rapid-response services for employers.",
+  "primary_service": "talent",
+  "service_type": ["gov-agency", "talent", "training"],
+  "target_stage": ["any"],
+  "target_demographics": ["any"],
+  "industry_focus": ["any", "service-trades"],
+  "geographic_scope": "statewide",
+  "regions_served": [],
+  "counties_served": [],
+  "cities_served": [],
+  "address": "140 East 300 South, Salt Lake City, UT 84111",
+  "lat": null,
+  "lng": null,
+  "link": "https://jobs.utah.gov/",
+  "application_url": "https://jobs.utah.gov/employer/business/index.html",
+  "application_type": "self-serve",
+  "email": "dwscontactus@utah.gov",
+  "phone": "+1-801-526-9675",
+  "is_free": true,
+  "fee_summary": "Free for employers and job seekers",
+  "deadlines": "rolling",
+  "eligibility_summary": "Open to any Utah employer or job seeker. Training-grant programs typically require Utah-based operations and a hiring or upskilling plan.",
+  "key_offerings": [
+    {
+      "text": "Free job posting and candidate search",
+      "when": null
+    },
+    {
+      "text": "On-the-job training (OJT) wage reimbursement",
+      "when": null
+    },
+    {
+      "text": "Customized recruiting and hiring events",
+      "when": null
+    },
+    {
+      "text": "Labor market and wage data",
+      "when": null
+    },
+    {
+      "text": "Apprenticeship and incumbent worker training",
+      "when": null
+    },
+    {
+      "text": "Rapid response and layoff aversion services",
+      "when": {
+        "stage": ["growth", "late"]
+      }
+    }
+  ],
+  "funding_amount_range": "",
+  "funding_type": [],
+  "tags": ["workforce", "hiring", "training-grants", "labor-data"],
+  "goals_served": ["hire-and-train"],
+  "verification_status": "verified",
+  "verification_notes": "Confirmed services and contact via jobs.utah.gov. DWS HQ at 140 East 300 South, SLC. Main contact line published on agency site.",
+  "source_added_by": "original",
+  "notable_alumni": null,
+  "alumni_source_url": null,
+  "alumni_check_notes": null,
+  "programs_attended": null,
+  "description_original": "The Utah Department of Workforce Services (DWS) offers a comprehensive range of services to support job seekers, employers, and individuals seeking assistance. Job seekers can access a robust job board with over 35,000 open positions across various fields, as well as resources for career counseling, training, and workshops.",
+  "communities_original": "",
+  "industries_original": "Aerospace and Defense|Agriculture|Arts and Entertainment and Recreation|Consumer Packaged Goods|Financial Services|Hospitality and Food Services|Life Sciences and Healthcare|Manufacturing|Other|Software and Information Technology",
+  "locations_original": "Beaver|Box Elder|Cache|Carbon|Daggett|Davis|Duchesne|Emery|Garfield|Grand|Iron|Juab|Kane|Millard|Morgan|Piute|Rich|Salt Lake|San Juan|Sanpete|Sevier|Summit|Tooele|Uintah|Utah|Wasatch|Washington|Wayne|Weber",
+  "topics_original": "Late Stage Growth",
+  "deleted_at": null,
+  "created_at": "2026-05-08T00:00:00Z",
+  "updated_at": "2026-05-08T00:00:00Z"
+}

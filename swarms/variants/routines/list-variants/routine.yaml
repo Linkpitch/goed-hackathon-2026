@@ -1,0 +1,15 @@
+name: list-variants
+path: /hackathon/variants/list-variants
+description: |
+  List design variants under /hackathon/variants by scanning each child swarm's
+  variant.yaml. Optionally filter by kind (directory | resources). Results are
+  cached for 60 seconds.
+executionMode: ephemeral
+execute: ./routine
+timeout: 10s
+build:
+  windows: go build -o routine.exe .
+  unix: go build -o routine .
+devWebComponent:
+  file: web-component.js
+  name: list-variants

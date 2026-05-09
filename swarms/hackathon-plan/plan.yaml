@@ -1,0 +1,2588 @@
+specs:
+  # ============================================================
+  # 1. Project setup — webapp-core integration
+  # ============================================================
+  - artifactControllerUri: /alera/tasks
+    uri: /hackathon/tasks/setup-webapp-core
+    name: Set up webapp-core integration
+    description: Create the hackathon project's webapp.yaml integrating webapp-core auth, an embedded Postgres database, and an S3 storage backend for logos and photo galleries.
+    mode: create
+    contextAttachments: []
+    spec: |
+      # Set up webapp-core integration for /hackathon
+
+      The `hackathon` project already exists at `/x/alera/projects/hackathon`
+      but currently has no `webapp.yaml`. This task creates that file so the
+      rest of the plan can rely on auth, a Postgres database, and S3 object
+      storage being available.
+
+      ## What to produce
+
+      Create `/x/alera/projects/hackathon/webapp.yaml` with:
+
+      - `appName: hackathon`
+      - **Auth**: `enableAuth: true`. Magic-link auth, no password.
+      - **Databases**: one entry, `name: hackathon`, `type: EMBEDDED_POSTGRESQL`.
+        This is the single Postgres database the project uses for both
+        resources and startup directory data. (See
+        `/webapp-core/database-routing` and `/webapp-core/embedded-postgresql`
+        for conventions.)
+      - **S3 storage**: one entry, `name: hackathon-assets`, backend type
+        appropriate for local hackathon use (filesystem-backed or MinIO is
+        fine — pick whatever the existing webapp-core conventions in this
+        repo use). This bucket holds startup logos and photo galleries.
+      - **SMTP**: use the dev `virtual-mail-server` settings so magic-link
+        emails work in dev without a real mail server. See
+        `/dev/routines/virtual-mail-server` for ports (SMTP 2525, IMAP 1143).
+      - **Sysadmin emails**: list one placeholder
+        (`sysadmin@hackathon.local`) — the real GOEO admin emails get added
+        later through the admin UI.
+
+      ## Verification
+
+      - `webapp-core/startup` runs migrations cleanly on next reload.
+      - `auth-me`, `send-magic-link`, `verify-magic-link` are routable from
+        the project.
+      - `execute-query` accepts queries against database `hackathon`.
+
+      ## Out of scope
+
+      - Creating Postgres tables (separate migration task).
+      - Configuring real SMTP. Dev only this weekend.
+
+      ## Notes for the executing agent
+
+      The standard "task" controller doesn't exist yet — the orchestrator
+      will hand this to a generalist agent. The agent should consult
+      `/webapp-core/webapp-yaml` and existing webapp.yaml files in other
+      projects (e.g. `/x/alera/projects/*/webapp.yaml`) for shape.
+
+  # ============================================================
+  # 2. Data models — Postgres schemas
+  # ============================================================
+  - artifactControllerUri: /alera/data-models
+    uri: /hackathon/resource
+    name: Resource
+    description: A single state-curated resource for founders — funding programs, mentorship, accelerators, training, etc. The DB shape behind the Resources Navigator. Backed by the `resources` table.
+    mode: create
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/resources.json
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/resources-schema.md
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/data-issues.md
+    spec: |
+      # Resource (DB model)
+
+      Backs the Resources Navigator. The full field shape is documented in
+      `context/resources-schema.md` — that schema **is** the spec. The
+      data model artifact must mirror it exactly so we can hydrate the
+      Postgres table from `context/resources.json` without translation.
+
+      ## Type
+
+      `db-model` — a Postgres table named `resources`.
+
+      ## Field rules
+
+      - All controlled vocabularies (`service_type`, `target_stage`,
+        `target_demographics`, `industry_focus`, `geographic_scope`,
+        `regions_served`, `application_type`, `funding_type`,
+        `verification_status`, `source_added_by`) are **closed enums**.
+        Use Postgres enum types where the field is single-valued; use
+        `text[]` for multi-value array fields.
+      - `programs_attended` is JSON — array of `{resource_id, title, source}`.
+      - `notable_alumni` is JSON — array of `{map_id, name, match_confidence, source}`.
+      - `tags`, `key_offerings`, `service_type`, `target_stage`,
+        `target_demographics`, `industry_focus`, `regions_served`,
+        `counties_served`, `cities_served` are all `text[]`.
+      - Lat/lng numeric (double precision), nullable.
+      - `id` and `slug` both unique, with `id` as primary key (text — the
+        source uses string IDs like `"2543"`).
+      - Preserve `*_original` raw fields as nullable text for audit.
+
+      ## Soft-delete
+
+      Add a `deleted_at` field — `timestamptz`, nullable, default `null`.
+      `delete-resource` sets it; `list-resources` and `get-resource`
+      filter to `deleted_at IS NULL` by default, with an admin-only
+      `?include=deleted` flag to surface soft-deleted rows. Index on
+      `deleted_at` so the default-list filter stays cheap.
+
+      ## Naming contexts
+
+      Database, API, frontend, display all relevant. Standard kebab/camel/title.
+
+      ## Example files
+
+      - `example-funding.json` — a funding-grant resource (e.g. Utah DWS).
+      - `example-accelerator.json` — a cohort accelerator with alumni links.
+      - `example-mentorship.json` — a 1:1 mentorship resource with multiple
+        target demographics.
+
+      ## README
+
+      Include one. Cover: data origin (state-provided sheet → JSON →
+      Postgres via one-shot import), the closed-enum philosophy, and the
+      `verification_status` lifecycle (`imported` → `scraped` → `verified`).
+
+  - artifactControllerUri: /alera/data-models
+    uri: /hackathon/startup
+    name: Startup
+    description: A single Utah startup in the directory. Backs the `startups` table. Includes provenance fields so LinkedIn-scraped values can carry `source` and `fetched_at`.
+    mode: create
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/map.json
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/startup-directory-schema.md
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/data-issues.md
+    spec: |
+      # Startup (DB model)
+
+      Backs the Startup Directory. The base shape is in
+      `context/startup-directory-schema.md`. Extend it for enrichment
+      provenance.
+
+      ## Type
+
+      `db-model` — Postgres table `startups`, `id` (slug-form) primary key.
+
+      ## Base fields
+
+      All fields from `context/startup-directory-schema.md`:
+      identity (`id`, `slug`, `name`), description, web links (`website`,
+      `linkedin_url`), address fields, `lat`, `lng`, `lat_lng_precision`,
+      classification (`stage`, `employees`, `sector`),
+      brief-required-but-empty fields (`founded_year`, `is_hiring`,
+      `job_postings_url`, `logo_url`, `photo_gallery`, `tags`),
+      `programs_attended`, `verification_status`, `source`.
+
+      ## Enrichment fields (additions)
+
+      Add to support LinkedIn enrichment and the funding headline:
+
+      - `description_verified` (text, nullable) — LinkedIn-derived description.
+      - `industry_linkedin` (text, nullable) — LinkedIn industry taxonomy.
+      - `employees_count` (int, nullable) — real employee count from "View all N employees".
+      - `headquarters` (text, nullable) — LinkedIn HQ string.
+      - `funding_total_usd` (bigint, nullable) — total raised.
+      - `funding_last_round_series` (text, nullable).
+      - `funding_last_round_date` (date, nullable).
+      - `funding_last_round_amount_usd` (bigint, nullable).
+      - `funding_investors` (text[], default `{}`) — named investors.
+      - `field_provenance` (jsonb) — map of `{field_name: {source, fetched_at, raw_value}}`.
+      - `verification_status` — extend the enum to include `scraped` and
+        `verified` per NOTES.md merge policy.
+
+      ## Closed enums
+
+      - `stage`: as in source schema.
+      - `employees`: bucket enum from source.
+      - `sector`: 7-value enum from source. **Do not** widen this to match
+        resources' `industry_focus` — they don't reconcile.
+      - `lat_lng_precision`: `null | city-jittered | state-fallback`.
+      - `verification_status`: `imported | scraped | verified`.
+
+      ## Required fields
+
+      `id`, `slug`, `name`, `verification_status`, `source`. Everything else
+      nullable / default-empty.
+
+      ## Indexes
+
+      - Unique on `slug`.
+      - Index on `sector`, `stage`, `employees`, `is_hiring` for filter perf.
+      - GIN index on `programs_attended` (jsonb).
+
+      ## Naming contexts
+
+      Database, API, frontend, display — all relevant.
+
+      ## Examples
+
+      - `example-funded.json` — a startup with full LinkedIn funding panel.
+      - `example-bootstrapped.json` — pre-funding startup, `imported` only.
+      - `example-claimed.json` — a startup with an owner claim attached
+        (cross-references the claim model).
+
+      ## README
+
+      Yes. Cover: source data origin (220 startups from `map.json`), the
+      enrichment flow (one-shot LinkedIn scrape lands in Postgres), the
+      merge policy (LinkedIn wins for self-published facts; source wins for
+      `programs_attended` and `stage`), and the verification ladder.
+
+  - artifactControllerUri: /alera/data-models
+    uri: /hackathon/startup-owner-claim
+    name: Startup Owner Claim
+    description: A claim of edit ownership over a startup, granted via email-domain match against the startup's website. Tracks who claimed it, when, and which webapp-core user holds the claim.
+    mode: create
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/startup-directory-schema.md
+    spec: |
+      # Startup Owner Claim (DB model)
+
+      Implements the domain-claim ownership model from NOTES.md: a founder
+      with email `someone@limitbreak.com` auto-gets edit rights on
+      `limitbreak.com` if no one has claimed it yet; first-claimer then
+      manages access.
+
+      ## Type
+
+      `db-model` — Postgres table `startup_owner_claims`.
+
+      ## Fields
+
+      | Field | Type | Notes |
+      |---|---|---|
+      | `id` | uuid PK | |
+      | `startup_id` | text | FK → `startups.id`, indexed |
+      | `user_id` | uuid | FK → webapp-core users table |
+      | `email` | text | The claiming email — store for audit |
+      | `email_domain` | text | derived (`split_part(email, '@', 2)`) |
+      | `website_domain` | text | derived from `startup.website` |
+      | `claimed_at` | timestamptz | |
+      | `is_primary` | boolean | first claimer is primary; can grant rights to others |
+      | `granted_by_user_id` | uuid nullable | populated when a primary owner adds another |
+      | `revoked_at` | timestamptz nullable | soft-revoke; null = active |
+
+      ## Constraints
+
+      - Unique on `(startup_id, user_id)` where `revoked_at IS NULL` —
+        prevents duplicate active claims.
+      - At most one row per `startup_id` with `is_primary = true AND
+        revoked_at IS NULL`.
+
+      ## Naming contexts
+
+      Database, API, frontend.
+
+      ## Examples
+
+      - `example-domain-match.json` — a self-claim from a matching email.
+      - `example-granted.json` — a claim added by an existing primary owner.
+
+      ## README
+
+      Brief — focus on the domain-claim policy, dispute resolution
+      (admin-mediated, see admin pages), and the soft-revoke semantics.
+
+  - artifactControllerUri: /alera/data-models
+    uri: /hackathon/admin-user
+    name: Admin User
+    description: A GOEO admin authorized to manage resources, startups, and other admins. Separate from the founder identity — admins are added explicitly by other admins, not domain-claimed.
+    mode: create
+    contextAttachments: []
+    spec: |
+      # Admin User (DB model)
+
+      Tracks admin authorization. NOTES.md is explicit: admin auth is
+      *separate* from founder auth. Admins are added by other admins, not
+      domain-claimed. Both still authenticate with magic-link via
+      `webapp-core`.
+
+      ## Type
+
+      `db-model` — Postgres table `admin_users`.
+
+      ## Fields
+
+      | Field | Type | Notes |
+      |---|---|---|
+      | `id` | uuid PK | |
+      | `user_id` | uuid | FK → webapp-core users |
+      | `email` | text | mirrored for lookup |
+      | `is_active` | boolean default true | soft-deactivate |
+      | `added_by_user_id` | uuid nullable | who promoted them; null for the bootstrap admin |
+      | `created_at` | timestamptz | |
+      | `deactivated_at` | timestamptz nullable | |
+
+      Unique on `user_id`. Unique on `lower(email)` while active.
+
+      ## Naming contexts
+
+      Database, API, frontend.
+
+      ## Examples
+
+      - `example-bootstrap-admin.json` — initial seeded admin.
+      - `example-promoted-admin.json` — admin added by another admin.
+
+      ## README
+
+      Skip — short enough to not need one.
+
+  # ============================================================
+  # 3. Postgres migrations — task
+  # ============================================================
+  - artifactControllerUri: /alera/tasks
+    uri: /hackathon/tasks/postgres-migrations
+    name: Write initial Postgres migrations
+    description: Author the SQL migration files that create all tables, enums, and indexes from the data models. Lands in `webapp-core/run-migrations`-compatible migration files.
+    mode: create
+    contextAttachments: []
+    spec: |
+      # Initial Postgres migrations for /hackathon
+
+      Once the four data models (`/hackathon/resource`,
+      `/hackathon/startup`, `/hackathon/startup-owner-claim`,
+      `/hackathon/admin-user`) exist, generate the SQL migrations that
+      create their tables.
+
+      ## What to produce
+
+      Migration files under
+      `/x/alera/projects/hackathon/migrations/` — naming follows whatever
+      convention `webapp-core/run-migrations` already uses (consult an
+      existing project that uses webapp-core migrations to copy the
+      pattern).
+
+      Migrations to author:
+
+      1. **Enums first** — `resource_service_type`, `resource_target_stage`,
+         `resource_target_demographic`, `resource_industry_focus`,
+         `resource_geographic_scope`, `resource_application_type`,
+         `resource_funding_type`, `resource_verification_status`,
+         `resource_source_added_by`, `startup_stage`, `startup_employees`,
+         `startup_sector`, `startup_lat_lng_precision`,
+         `startup_verification_status`.
+      2. **`resources` table** — full schema per
+         `/hackathon/resource` data model.
+      3. **`startups` table** — full schema per `/hackathon/startup`,
+         including all enrichment fields.
+      4. **`startup_owner_claims` table** — with FK + the partial unique
+         indexes spelled out in the data model.
+      5. **`admin_users` table**.
+      6. **Indexes** — every index named in the data model READMEs.
+
+      ## Verification
+
+      - Migrations apply cleanly via `webapp-core/run-migrations` against
+        the embedded Postgres database `hackathon`.
+      - `\d resources`, `\d startups`, `\d startup_owner_claims`, and
+        `\d admin_users` reflect the data models exactly.
+
+      ## Notes
+
+      Generalist task — orchestrator hands this to a generalist agent.
+      Agent should `read_file` each data model's `model.yaml` and consult
+      `/webapp-core/database-routing` for migration conventions.
+
+  # ============================================================
+  # 4. One-shot data import — task
+  # ============================================================
+  - artifactControllerUri: /alera/tasks
+    uri: /hackathon/tasks/initial-data-import
+    name: Import resources.json and map.json into Postgres
+    description: One-time importer that reads the seed JSON files in `context/` and inserts them into `resources` and `startups` with the right enum coercions. Idempotent — safe to re-run.
+    mode: create
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/resources.json
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/map.json
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/resources-schema.md
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/startup-directory-schema.md
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/data-issues.md
+    spec: |
+      # Initial data import
+
+      Hydrate Postgres from the source JSON files **once**. After this
+      runs, Postgres is the source of truth.
+
+      ## What to produce
+
+      A small Go script or routine (orchestrator's call — generalist
+      agent decides shape) at
+      `/x/alera/projects/hackathon/scripts/initial-import/` that:
+
+      1. Reads `context/resources.json` (248 entries) and inserts each
+         into the `resources` table. Coerce enum fields; preserve
+         `*_original` raw strings; preserve `programs_attended` and
+         `notable_alumni` as JSON.
+      2. Reads `context/map.json` (220 entries) and inserts each into
+         the `startups` table. Set `verification_status = 'imported'`,
+         `field_provenance = '{}'`. Brief-required-but-empty fields
+         remain null.
+      3. Skips rows that already exist (`ON CONFLICT (id) DO NOTHING`)
+         so the import is idempotent.
+      4. Logs counts: inserted, skipped, errored.
+
+      ## Address the known data issues
+
+      Per `context/data-issues.md`:
+
+      - **Description-name mismatch** (e.g. Alcomy carrying alphaMountain's
+        description): do not auto-fix during import — log a warning per
+        suspected row and continue. Manual sweep happens later.
+      - **Eight broken-link resources**: import them; the UI suppresses
+        the website button when the link is dead (handled at render time).
+
+      ## Verification
+
+      - `SELECT count(*) FROM resources` returns 248.
+      - `SELECT count(*) FROM startups` returns 220.
+      - Re-running the importer changes 0 rows.
+
+      ## Out of scope
+
+      - LinkedIn enrichment (separate task).
+      - Cleaning up the description-name mismatches.
+
+      ## Notes
+
+      Generalist task. The script reads its config (DB connection)
+      through `webapp-core/execute-query` rather than a direct PG
+      connection.
+
+  # ============================================================
+  # 5. LinkedIn enrichment scraper — task
+  # ============================================================
+  - artifactControllerUri: /alera/tasks
+    uri: /hackathon/tasks/directory-enrichment-scraper
+    name: One-time LinkedIn + website enrichment scraper
+    description: Hackathon-scoped scraper that pulls LinkedIn company-page facts (founded year, employees, HQ, description, industry, **funding panel**, jobs) and website logos into Postgres. One-time, slow, headless; not a re-runnable pipeline.
+    mode: create
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/startup-directory-schema.md
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/map.json
+    spec: |
+      # Directory enrichment scraper
+
+      Per NOTES.md: a **one-time** enrichment pass to fill the gaps in
+      our 220-startup list before launch. Funding data is the headline
+      because it's what makes the directory impressive to investors.
+
+      Tier-1 source: LinkedIn unauthenticated company pages. Tier-2:
+      company website (logos, tagline).
+
+      ## What to produce
+
+      A standalone Go program at
+      `/x/alera/projects/hackathon/scripts/enrich-directory/` that:
+
+      1. Iterates startups with `verification_status = 'imported'` and
+         a non-null `linkedin_url`.
+      2. For each, drives a headless Chrome session through
+         `/dev/routines/chrome-dev-tools` (already in this repo) to load
+         the LinkedIn company page.
+      3. Extracts: founded year, real employee count, HQ, About-us
+         description, LinkedIn industry, **funding panel** (total raised,
+         last round series + date + amount, named investors), jobs tab
+         (`is_hiring` boolean + `job_postings_url`).
+      4. Tier-2: hit `{website}/favicon.ico` or
+         `https://logo.clearbit.com/{domain}` for `logo_url`. Hit
+         `{website}/about` for a verified tagline if LinkedIn lacks one.
+      5. Writes results back to `startups` via `execute-query`,
+         per-field, populating `field_provenance` with
+         `{source: "linkedin"|"clearbit"|"website", fetched_at: now}`.
+      6. Bumps `verification_status` from `imported` → `scraped` on
+         success.
+
+      ## Resilience profile
+
+      Hackathon-scoped — slow and tolerant beats fast and fragile:
+
+      - 5-second base delay between requests + jitter.
+      - On 429 / blocked page detected, back off exponentially up to
+        ~5 minutes; then skip that startup and continue.
+      - Resumable — record `last_attempted_at` per startup, can pick up
+        from where it stopped.
+      - Full per-startup result logged via `webapp-core/log` (or
+        equivalent).
+
+      ## Merge policy
+
+      Per NOTES.md and `startup-directory-schema.md`:
+
+      - LinkedIn wins for `founded_year`, `employees_count`,
+        `headquarters`, `description_verified`, `industry_linkedin`.
+      - Source wins for `programs_attended` and `stage`.
+      - Funding fields are LinkedIn-only (source has none).
+
+      ## Out of scope
+
+      - Discovering new companies. The 220 list is closed.
+      - Periodic re-scraping. One-shot only.
+      - Authenticated LinkedIn (ToS-violating but we're staying
+        unauthenticated, which is borderline already; the spec's
+        tolerance is hackathon-scoped).
+
+      ## Notes
+
+      Generalist task. Acknowledge the ToS situation in the README of
+      the script directory; this is hackathon scope only.
+
+  # ============================================================
+  # 6. Backend swarm — API routines + JS API lib
+  # ============================================================
+  - artifactControllerUri: /alera/swarms
+    uri: /hackathon/api
+    name: Hackathon API
+    description: Backend swarm holding the HTTP routines and the typed JS API client lib that founder pages, admin pages, and design-variant frontends call. Sole consumers of `execute-query` and `object-storage`.
+    mode: create
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/resources-schema.md
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/startup-directory-schema.md
+    spec: |
+      # /hackathon/api swarm
+
+      ## Purpose
+
+      The single backend swarm for the hackathon. Owns:
+
+      - All HTTP routines for Resources Navigator and Startup Directory
+        reads.
+      - All HTTP routines for self-service profile creation and editing.
+      - All HTTP routines for admin CRUD.
+      - The typed `api` JS lib that pages and components import.
+
+      Frontend swarms (the founder UI swarm and any directory/resources
+      design variants) call this swarm only via the `api` lib — they
+      never touch routines directly.
+
+      ## Members (all to be created)
+
+      ### Routines
+
+      | Routine | Auth | Purpose |
+      |---|---|---|
+      | `list-resources` | public | Filterable list — supports all closed-enum filters from `resources-schema.md`. |
+      | `get-resource` | public | One resource by id/slug. |
+      | `create-resource` | admin | Admin authoring. |
+      | `update-resource` | admin | |
+      | `delete-resource` | admin | Soft-delete. |
+      | `list-startups` | public | Filterable list — sector, stage, employees, is_hiring, etc. Supports basic geo filter. |
+      | `get-startup` | public | One startup by id/slug. |
+      | `create-startup` | founder | Self-service. Initial verification_status = `imported`. Verifies the creating user's email-domain matches `website` and inserts a primary owner claim atomically. |
+      | `update-startup` | founder owner | Owner-only via claim check. |
+      | `claim-startup` | founder | Email-domain claim flow. |
+      | `list-my-startups` | founder | All startups the current user has an active claim on. |
+      | `list-startup-claims` | admin | Resolve disputes. |
+      | `revoke-startup-claim` | admin | Admin override. |
+      | `upload-startup-asset` | founder owner | Logo / photo gallery upload. Wraps `object-storage` writes against the `hackathon-assets` bucket. |
+      | `list-admins` | admin | |
+      | `add-admin` | admin | |
+      | `deactivate-admin` | admin | |
+
+      Each routine should be a separate spec (children below); this
+      swarm spec just describes the home for them.
+
+      ### JS Lib
+
+      | Lib | Purpose |
+      |---|---|
+      | `api` | Typed `fetch`-based wrappers around every routine above. The single import point for frontends. |
+
+      ### Concept
+
+      One concept `hackathon-api-overview` describing the auth model,
+      the closed-enum philosophy, and per-routine ownership rules.
+
+      ## References
+
+      - `operator`: not needed — no chat surface for the API itself.
+      - `maintainer`: skip; not needed for hackathon scope.
+
+      ## memberOf
+
+      None — this is a project-internal swarm.
+
+      ## Directory placement
+
+      `/x/alera/projects/hackathon/swarms/api/`.
+
+      ## Boundaries
+
+      - No filesystem reads or external HTTP from API routines.
+      - All persistence through `webapp-core/execute-query` and
+        `webapp-core/object-storage`.
+      - Auth via `webapp-core/middleware/auth`.
+
+    children:
+      # ---------- Read routines ----------
+      - artifactControllerUri: /alera/routines
+        uri: /hackathon/api/list-resources
+        name: List Resources
+        description: Filterable, paginated list of resources for the founder-facing Resources Navigator. Supports all closed-enum filters and a free-text query.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/resources-schema.md
+        spec: |
+          # list-resources
+
+          Powers the Resources Navigator results pane.
+
+          ## Inputs (all optional; AND across, OR within multi-value)
+
+          - `q` (string) — free-text against `title`, `short_description`,
+            `long_description`, `key_offerings`, `tags`. ILIKE on a
+            `tsvector` if available.
+          - `service_type` (string[]) — closed enum.
+          - `target_stage` (string[]).
+          - `target_demographics` (string[]).
+          - `industry_focus` (string[]).
+          - `geographic_scope` (string).
+          - `regions_served` (string[]).
+          - `application_type` (string).
+          - `funding_type` (string[]).
+          - `is_free` (boolean).
+          - `limit` (int, default 50, max 200).
+          - `offset` (int, default 0).
+
+          Multi-value array fields use `&&` (array overlap) — if the
+          caller asks for `service_type IN ('mentorship', 'training')`,
+          rows whose array contains either match.
+
+          `q` filtering is OR across the named text columns.
+
+          ## Output (`_json`)
+
+          ```json
+          {
+            "resources": [<Resource>...],
+            "total": 248,
+            "limit": 50,
+            "offset": 0
+          }
+          ```
+
+          `Resource` shape exactly mirrors the `/hackathon/resource` data
+          model API naming context. Empty arrays are returned (not
+          omitted).
+
+          ## Errors
+
+          - 400 if any enum value isn't in the closed list. Body:
+            `{"error": "invalid <field> value: <value>"}`.
+          - 400 if `limit > 200`.
+
+          ## Execution mode
+
+          `ephemeral`.
+
+          ## Tool definition
+
+          Yes — this is the workhorse the resources search agent calls.
+
+          - `tool name`: `list_resources`
+          - description: "List Utah state startup resources with closed-enum
+            filters and an optional free-text query. Use this to translate
+            a founder's natural-language need into a filtered list."
+          - schema: same as inputs above.
+
+          ## Dependencies
+
+          - `webapp-core/execute-query`.
+          - data model: `/hackathon/resource`.
+
+      - artifactControllerUri: /alera/routines
+        uri: /hackathon/api/get-resource
+        name: Get Resource
+        description: Fetch a single resource by id or slug.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/resources-schema.md
+        spec: |
+          # get-resource
+
+          ## Inputs
+
+          - `id` (string) OR `slug` (string). Exactly one required.
+
+          ## Output
+
+          `_json: { resource: <Resource> }` or 404
+          `{"error": "resource not found"}`.
+
+          ## Tool definition
+
+          Yes — `get_resource`. Used by the resources search agent for
+          drill-down.
+
+          ## Execution mode
+
+          `ephemeral`.
+
+          ## Dependencies
+
+          `webapp-core/execute-query`, data model `/hackathon/resource`.
+
+      - artifactControllerUri: /alera/routines
+        uri: /hackathon/api/list-startups
+        name: List Startups
+        description: Filterable, paginated list of startups for the directory and its design variants. Supports closed-enum filters and a free-text query.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/startup-directory-schema.md
+        spec: |
+          # list-startups
+
+          Powers all directory views.
+
+          ## Inputs (all optional)
+
+          - `q` (string) — free-text on `name`, `description`,
+            `description_verified`, `industry_linkedin`.
+          - `sector` (string[]) — 7-value enum.
+          - `stage` (string[]).
+          - `employees` (string[]) — bucket enum.
+          - `is_hiring` (boolean).
+          - `funding_min_usd` (int) — filter on `funding_total_usd >= ?`.
+          - `funding_max_usd` (int).
+          - `has_funding` (boolean) — `funding_total_usd IS NOT NULL`.
+          - `verification_status` (string[]).
+          - `program_id` (string) — narrows to startups whose
+            `programs_attended` contains a row with that resource_id.
+          - `limit` (int, default 50, max 500 — directory panes can show
+            "all 220" reasonably).
+          - `offset` (int, default 0).
+
+          ## Output
+
+          `{"startups": [<Startup>], "total": <int>, "limit": …, "offset": …}`.
+
+          ## Tool definition
+
+          Yes — `list_startups`. Used by the directory search agent.
+
+          ## Errors
+
+          400 on invalid enum values; 400 on `limit > 500`.
+
+          ## Dependencies
+
+          `webapp-core/execute-query`, data model `/hackathon/startup`.
+
+      - artifactControllerUri: /alera/routines
+        uri: /hackathon/api/get-startup
+        name: Get Startup
+        description: Fetch a single startup by id or slug, including resolved owner-claim count.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/startup-directory-schema.md
+        spec: |
+          # get-startup
+
+          ## Inputs
+
+          `id` (string) OR `slug` (string). Exactly one.
+
+          ## Output
+
+          `{"startup": <Startup>, "claim_count": <int>, "is_claimed_by_me": <bool>}`
+
+          - `is_claimed_by_me` is computed from the calling user's
+            session (false when unauthenticated).
+          - `claim_count` excludes revoked claims.
+
+          ## Errors
+
+          404 `{"error": "startup not found"}`.
+
+          ## Tool definition
+
+          Yes — `get_startup`.
+
+          ## Dependencies
+
+          `webapp-core/execute-query`, `webapp-core/auth/auth-me`,
+          data model `/hackathon/startup`.
+
+      # ---------- Founder write routines ----------
+      - artifactControllerUri: /alera/routines
+        uri: /hackathon/api/create-startup
+        name: Create Startup
+        description: Founder self-service startup creation. Auth required. On successful insert, derives the email domain, derives the website domain, and inserts a primary owner claim atomically when the domains match.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/startup-directory-schema.md
+        spec: |
+          # create-startup
+
+          ## Inputs
+
+          The brief's required profile fields, all writable here:
+
+          - `name` (required).
+          - `website` (required) — full URL; we normalize to host.
+          - `description`, `linkedin_url`, `address`, `street`, `city`,
+            `state`, `lat`, `lng`, `lat_lng_precision`.
+          - `sector` (string), `stage` (string), `employees` (string),
+            `founded_year` (int), `is_hiring` (bool),
+            `job_postings_url` (string), `tags` (string[]).
+          - `logo_url` (URL — set later via `upload-startup-asset`).
+
+          ## Behavior
+
+          - Auth required. 401 if no session.
+          - Generate `id` and `slug` from `name` (kebab; collision-suffix
+            with `-2`, `-3` if needed).
+          - Insert `startups` row. `verification_status = 'imported'`,
+            `source = 'self-service'`, `field_provenance = '{}'`.
+          - Compute `email_domain` from session user's email,
+            `website_domain` from the submitted website. If equal AND no
+            existing primary claim exists for the slug,
+            insert a `startup_owner_claims` row with `is_primary = true`,
+            `user_id = session user`, in the **same DB transaction** as
+            the startup insert.
+          - If domain mismatch: still create the startup but no claim is
+            inserted; response includes `claim_status: "domain_mismatch"`.
+
+          ## Output
+
+          ```json
+          {
+            "startup": <Startup>,
+            "claim_status": "primary" | "none" | "domain_mismatch",
+            "claim_id": <uuid|null>
+          }
+          ```
+
+          ## Errors
+
+          - 401 if unauthenticated.
+          - 400 missing `name` or `website`.
+          - 400 invalid enum values.
+          - 409 if normalized `slug` collides after retry suffixing.
+
+          ## Dependencies
+
+          `webapp-core/execute-query`, `webapp-core/auth/auth-me`. Uses
+          `BEGIN/COMMIT` via execute-query's transaction support.
+
+      - artifactControllerUri: /alera/routines
+        uri: /hackathon/api/update-startup
+        name: Update Startup
+        description: 'Owner-only edit of a startup. Verifies an active claim before applying changes. Updates field_provenance to mark each touched field with source=owner-edit.'
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/startup-directory-schema.md
+        spec: |
+          # update-startup
+
+          ## Inputs
+
+          - `id` (string, required).
+          - Any subset of writable Startup fields.
+
+          ## Behavior
+
+          - Auth required.
+          - Verify the calling user has an active, non-revoked
+            `startup_owner_claims` row for `id`. 403 if not.
+          - Validate every supplied field per its enum.
+          - Apply patch. For each field changed by the owner, set
+            `field_provenance.<field> = {source: "owner-edit", fetched_at: now}`.
+          - On any field touch, bump `verification_status` from
+            `imported`/`scraped` → `verified` (per NOTES.md ladder).
+
+          ## Output
+
+          `{"startup": <Startup>}`.
+
+          ## Errors
+
+          401, 403, 404, 400 (enum), 400 (no-op patch).
+
+          ## Dependencies
+
+          `webapp-core/execute-query`, `webapp-core/auth/auth-me`,
+          data model `/hackathon/startup`,
+          `/hackathon/startup-owner-claim`.
+
+      - artifactControllerUri: /alera/routines
+        uri: /hackathon/api/claim-startup
+        name: Claim Startup
+        description: Founder claims edit ownership of an existing startup via email-domain match. Inserts a primary claim if none exists; otherwise returns the existing primary's status.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/startup-directory-schema.md
+        spec: |
+          # claim-startup
+
+          ## Inputs
+
+          - `id` or `slug` (string, required).
+
+          ## Behavior
+
+          - Auth required.
+          - Load the startup. Compute domains as in `create-startup`.
+          - If domains don't match → 403 `{"error": "domain mismatch",
+            "user_domain": "...", "website_domain": "..."}`.
+          - If domains match and no active primary claim exists:
+            insert one with `is_primary = true`. Return
+            `{"claim_status": "primary", "claim_id": <uuid>}`.
+          - If domains match but a primary already exists by another
+            user: return `{"claim_status": "pending",
+            "primary_user_email_redacted": "j***@limitbreak.com"}`.
+            Future enhancement (not this hackathon): notify the
+            existing primary to grant rights.
+          - If the *calling* user is already the primary: 200, idempotent
+            return of the existing claim.
+
+          ## Errors
+
+          401, 403 (domain mismatch), 404 (startup), 409 (already
+          primary by another).
+
+          ## Dependencies
+
+          `webapp-core/execute-query`, `webapp-core/auth/auth-me`,
+          data models `/hackathon/startup`,
+          `/hackathon/startup-owner-claim`.
+
+      - artifactControllerUri: /alera/routines
+        uri: /hackathon/api/list-my-startups
+        name: List My Startups
+        description: Returns every startup the current user has an active claim on, with the user's role on each (`primary` vs `granted`).
+        mode: create
+        contextAttachments: []
+        spec: |
+          # list-my-startups
+
+          ## Inputs
+
+          None (auth-derived).
+
+          ## Output
+
+          ```json
+          {
+            "items": [
+              {"startup": <Startup>, "is_primary": true, "claimed_at": "..."}
+            ]
+          }
+          ```
+
+          Empty array when the user has no claims.
+
+          ## Behavior
+
+          Joins `startup_owner_claims` (active rows for current user) →
+          `startups`. Sorted by `claimed_at DESC`.
+
+          ## Errors
+
+          401 if unauthenticated.
+
+          ## Dependencies
+
+          `webapp-core/execute-query`, `webapp-core/auth/auth-me`.
+
+      - artifactControllerUri: /alera/routines
+        uri: /hackathon/api/upload-startup-asset
+        name: Upload Startup Asset
+        description: Owner-only upload of a logo or a photo-gallery image. Stores the binary in S3 (`hackathon-assets`) and updates the relevant startup field.
+        mode: create
+        contextAttachments: []
+        spec: |
+          # upload-startup-asset
+
+          ## Inputs
+
+          - `startup_id` (string, required).
+          - `asset_type` (enum: `logo` | `photo`).
+          - `filename` (string).
+          - `content_type` (string — `image/png|jpeg|webp` only).
+          - `data` (base64 string in `_b64` request shape, OR multipart
+            — pick whatever convention webapp-core's existing upload
+            routines use; consult `/webapp-core/object-storage`).
+
+          ## Behavior
+
+          - Auth + active-claim check (as in `update-startup`).
+          - Reject `content_type` not in the allow-list (400).
+          - Reject files > 5 MB (413).
+          - Generate a key:
+            `startups/{startup_id}/{logo|photos}/{ulid}.{ext}`.
+          - Write to bucket `hackathon-assets` via
+            `webapp-core/object-storage`.
+          - For `logo`: set `startups.logo_url` to the served URL,
+            update `field_provenance.logo_url = {source: "owner-upload"}`.
+          - For `photo`: append to `photo_gallery` array, same
+            provenance.
+
+          ## Output
+
+          ```json
+          {"asset_url": "...", "asset_type": "logo|photo"}
+          ```
+
+          ## Errors
+
+          401, 403, 404, 400 (content type), 413 (size).
+
+          ## Dependencies
+
+          `webapp-core/execute-query`, `webapp-core/object-storage`,
+          `webapp-core/auth/auth-me`.
+
+      # ---------- Admin routines ----------
+      - artifactControllerUri: /alera/routines
+        uri: /hackathon/api/create-resource
+        name: Create Resource
+        description: Admin-only authoring of a new resource entry.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/resources-schema.md
+        spec: |
+          # create-resource
+
+          Admin-only (verified via `admin_users` table). Inputs mirror
+          all writable fields on the `/hackathon/resource` data model.
+          Generates `id` and `slug`. On enum validation failure: 400
+          with the offending field. On admin check failure: 403.
+          Output: `{"resource": <Resource>}`.
+
+          Dependencies: `webapp-core/execute-query`,
+          `webapp-core/auth/auth-me`, data model `/hackathon/resource`.
+
+      - artifactControllerUri: /alera/routines
+        uri: /hackathon/api/update-resource
+        name: Update Resource
+        description: Admin-only patch of a resource by id.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/resources-schema.md
+        spec: |
+          # update-resource
+
+          Admin-only. Inputs: `id` plus any subset of writable fields.
+          Validates enums. Updates `verified_at` timestamp on each touch.
+          Output: `{"resource": <Resource>}`.
+
+      - artifactControllerUri: /alera/routines
+        uri: /hackathon/api/delete-resource
+        name: Delete Resource
+        description: Admin-only soft-delete of a resource (sets `deleted_at`, hides from `list-resources`).
+        mode: create
+        contextAttachments: []
+        spec: |
+          # delete-resource
+
+          Admin-only. Soft-delete via `deleted_at = now()`. The
+          `deleted_at` column is defined on the `/hackathon/resource`
+          data model and lands in the migration alongside the rest of
+          the table. `list-resources` and `get-resource` both filter
+          to `deleted_at IS NULL` by default with an admin-only
+          `?include=deleted` flag to surface soft-deleted rows.
+
+          ## Inputs
+
+          - `id` (string, required).
+
+          ## Output
+
+          `{"deleted_resource_id": "...", "deleted_at": "..."}`.
+
+          ## Errors
+
+          401, 403, 404, 409 if the row is already soft-deleted.
+
+      - artifactControllerUri: /alera/routines
+        uri: /hackathon/api/list-startup-claims
+        name: List Startup Claims
+        description: Admin view — list all active and revoked claims for a startup, with user emails for dispute resolution.
+        mode: create
+        contextAttachments: []
+        spec: |
+          # list-startup-claims
+
+          Admin-only. Inputs: `startup_id`. Output: array of
+          `{claim_id, user_id, user_email, is_primary, claimed_at,
+          revoked_at, granted_by_user_email}` ordered by `claimed_at`.
+
+      - artifactControllerUri: /alera/routines
+        uri: /hackathon/api/revoke-startup-claim
+        name: Revoke Startup Claim
+        description: Admin-only revoke of a claim (sets revoked_at; primary claim revocation promotes the next-oldest active claim if any).
+        mode: create
+        contextAttachments: []
+        spec: |
+          # revoke-startup-claim
+
+          Admin-only. Input: `claim_id`, optional `reason` (audit).
+          Sets `revoked_at = now()`. If the revoked claim was primary,
+          atomically promote the oldest other active claim to primary;
+          if none exists, the startup ends up unclaimed (allowed).
+          Output: `{"revoked_claim_id": "...", "new_primary_claim_id": "..."|null}`.
+
+      - artifactControllerUri: /alera/routines
+        uri: /hackathon/api/promote-claim-to-primary
+        name: Promote Claim to Primary
+        description: Admin-only — mark a non-primary active claim as the primary claim for its startup, demoting whatever was primary before. Used to resolve disputes from the admin claims page.
+        mode: create
+        contextAttachments: []
+        spec: |
+          # promote-claim-to-primary
+
+          Admin-only. Resolves ownership disputes by transferring the
+          primary role from one claimant to another without revoking
+          either claim.
+
+          ## Inputs
+
+          - `claim_id` (uuid, required) — the active, non-revoked,
+            non-primary claim to promote.
+          - `reason` (string, optional) — audit note.
+
+          ## Behavior
+
+          Run inside a single transaction:
+
+          1. Load the target claim. 404 if not found, 409 if already
+             primary, 409 if `revoked_at IS NOT NULL`.
+          2. Find the existing primary claim for the same `startup_id`,
+             if any. Set its `is_primary = false` (it stays active —
+             a granted, not-revoked claim).
+          3. Set the target claim's `is_primary = true`.
+          4. The partial unique index from the data model
+             (`is_primary = true AND revoked_at IS NULL`) guarantees
+             only one primary per startup at any time. Steps 2 and 3
+             must execute inside the same transaction so the index
+             never sees two primaries.
+
+          ## Output
+
+          ```json
+          {
+            "startup_id": "...",
+            "new_primary_claim_id": "...",
+            "demoted_claim_id": "..."|null
+          }
+          ```
+
+          ## Errors
+
+          401, 403 (admin-required), 404 (claim missing), 409
+          (already primary, or revoked).
+
+          ## Tool definition
+
+          No — admin UI calls only.
+
+          ## Dependencies
+
+          `webapp-core/execute-query` (transactional),
+          `webapp-core/auth/auth-me`, data model
+          `/hackathon/startup-owner-claim`.
+
+      - artifactControllerUri: /alera/routines
+        uri: /hackathon/api/list-admins
+        name: List Admins
+        description: Admin-only — list all active admins by email.
+        mode: create
+        contextAttachments: []
+        spec: |
+          # list-admins
+
+          Admin-only. No inputs. Output:
+          `{"admins": [{user_id, email, added_by_email, created_at}...]}`.
+
+      - artifactControllerUri: /alera/routines
+        uri: /hackathon/api/add-admin
+        name: Add Admin
+        description: Admin-only — promote a webapp-core user to admin by email. Creates the user if they don't already exist via the standard magic-link bootstrap.
+        mode: create
+        contextAttachments: []
+        spec: |
+          # add-admin
+
+          Admin-only. Input: `email`. If a user with that email exists,
+          insert into `admin_users` with `added_by_user_id = caller`.
+          If no user exists yet, insert a placeholder `admin_users` row
+          keyed by email; on first magic-link login at that email,
+          backfill `user_id`. (Or: simpler — require the target email
+          to log in once first; reject with 404 user_not_found and a
+          clear message. Pick whichever is shorter to ship; the agent
+          decides and notes the choice in the README.)
+
+          Output: `{"admin": {user_id|null, email, created_at}}`.
+
+      - artifactControllerUri: /alera/routines
+        uri: /hackathon/api/deactivate-admin
+        name: Deactivate Admin
+        description: Admin-only — flips `is_active = false` on an admin row. Cannot deactivate the last active admin.
+        mode: create
+        contextAttachments: []
+        spec: |
+          # deactivate-admin
+
+          Admin-only. Input: `user_id` of the admin to deactivate.
+          Reject with 409 if this would leave zero active admins.
+          Otherwise set `is_active = false`, `deactivated_at = now()`.
+          Output: `{"deactivated_user_id": "..."}`.
+
+      # ---------- API client lib ----------
+      - artifactControllerUri: /alera/js-libs
+        uri: /hackathon/api/api
+        name: Hackathon API Client
+        description: Typed JS lib (`api`) — fetch wrappers around every routine in /hackathon/api. The single import surface for all hackathon frontends.
+        mode: create
+        contextAttachments: []
+        spec: |
+          # api JS lib for /hackathon
+
+          ## Flavor
+
+          Project API lib (the standard pattern — see existing API libs
+          in other projects via the `js-api-lib-creator` agent's
+          conventions).
+
+          ## Public surface
+
+          One namespace per resource family:
+
+          - `api.resources` — `list({...filters})`, `get({id|slug})`,
+            `create()`, `update()`, `delete()`.
+          - `api.startups` — `list({...filters})`, `get({id|slug})`,
+            `create()`, `update()`, `claim()`, `listMine()`,
+            `uploadAsset()`.
+          - `api.startupClaims` — `listFor(startup_id)`,
+            `revoke(claim_id, reason)`,
+            `promoteToPrimary(claim_id, reason)`.
+          - `api.admins` — `list()`, `add(email)`, `deactivate(user_id)`.
+          - `api.auth` — re-exports of webapp-core's `me()`,
+            `sendMagicLink()`, `verifyMagicLink()`, `logout()` for
+            convenience, OR the lib documents that consumers should
+            import `webapp-core` directly. Pick one and document.
+
+          ## Behavior
+
+          - Automatic JSON, automatic credentials inclusion for cookie
+            session.
+          - Throws `HackathonApiError` with `{status, code, message,
+            field?}` on non-2xx.
+          - All filter parameters are typed against the closed-enum
+            unions from the data models — these are the same enums
+            duplicated as TS string-literal unions.
+
+          ## Dependencies
+
+          - Routines: every routine in `/hackathon/api/*`.
+          - Data models: `/hackathon/resource`, `/hackathon/startup`,
+            `/hackathon/startup-owner-claim`, `/hackathon/admin-user`
+            — for type generation.
+          - JS lib: `/webapp-core/webapp-core` (auth helpers).
+
+  # ============================================================
+  # 7. Shared frontend swarm — style theme + common components
+  # ============================================================
+  - artifactControllerUri: /alera/swarms
+    uri: /hackathon/ui-shared
+    name: Hackathon Shared UI
+    description: Shared frontend swarm — owns the Startup-State design tokens, base CSS lib, and components reused across both products and across all design variants (header, magic-link login form, page chrome).
+    mode: create
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/style-guide.md
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/screenshot-homepage-hero.png
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/screenshot-about-two-column.png
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/screenshot-newsletter-footer.png
+    spec: |
+      # /hackathon/ui-shared
+
+      ## Purpose
+
+      Cross-product, cross-variant frontend essentials. Per NOTES.md,
+      design *variants* are isolated by default — but a few things must
+      be shared so the site looks like one product:
+
+      - Brand color tokens, typography rules, button shapes (the
+        Startup State style guide in `context/style-guide.md`).
+      - Page chrome reused on every page (header w/ login state,
+        footer, magic-link login form).
+      - The "we're just augmenting startup.utah.gov" framing — no
+        landing page, no about page, no 404. Just product chrome.
+
+      Variant swarms depend on `ui-shared`. Variant components do not
+      depend on each other.
+
+      ## Members (all to be created)
+
+      ### JS lib
+
+      - `theme` — design tokens (CSS custom properties from the style
+        guide), base CSS reset, button/link/heading utility classes.
+        Distributed as a CSS-in-JS export *and* a raw `theme.css` that
+        pages can `<link>` directly.
+
+      ### Web components
+
+      - `hackathon-site-header` — top bar. Logo, two product nav links
+        (Resources, Directory), login state (Login button → magic-link
+        modal, OR user menu with "My Startups", "Logout").
+      - `hackathon-site-footer` — minimal Startup State-style footer
+        per `context/screenshot-newsletter-footer.png`. Trim to
+        attribution + statutory links; no newsletter signup (out of
+        scope).
+      - `hackathon-magic-link-form` — email input + "Send link" button.
+        Calls `webapp-core` `send-magic-link`. Shows "check your inbox"
+        success state.
+      - `hackathon-page-shell` — wraps header + footer with a content
+        slot, applies the dark navy background and base typography.
+      - `hackathon-loading-state` — shared loading spinner / skeleton
+        in brand styling.
+      - `hackathon-empty-state` — shared empty-state card.
+      - `hackathon-error-state` — error banner.
+
+      ### Concept
+
+      - `hackathon-style-system` — short concept summarizing the design
+        tokens, button hierarchy, and component reuse rules. Cites the
+        `style-guide.md` context file for the full reference.
+
+      ## References
+
+      None special — purely a frontend bundle.
+
+      ## memberOf
+
+      None.
+
+      ## Directory placement
+
+      `/x/alera/projects/hackathon/swarms/ui-shared/`.
+
+    children:
+      - artifactControllerUri: /alera/js-libs
+        uri: /hackathon/ui-shared/theme
+        name: Hackathon Theme
+        description: Design tokens and base styles distilled from the live startup.utah.gov site — colors, typography, button/link rules. Consumed by every hackathon component and page.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/style-guide.md
+        spec: |
+          # theme JS lib
+
+          ## Flavor
+
+          General lib — not an API lib.
+
+          ## Public surface
+
+          - Exports a `theme.css` string and a `:root`-applying `applyTheme()`
+            helper.
+          - Exports TS constants for tokens used in component logic
+            (e.g. for breakpoint media queries, brand color in JS-controlled
+            inline styles).
+
+          ## Tokens (from `context/style-guide.md`)
+
+          - Colors: `--bg`, `--bg-elevated`, `--border`, `--text`,
+            `--text-muted`, `--brand-green`, `--brand-green-light`,
+            `--brand-green-dark`, `--accent-amber`, `--input-bg`,
+            `--input-text-light`, `--input-text-dark`.
+            Use the exact hex values from the style guide.
+          - Typography: `--font-size-base: 18px`, `--line-height-base`,
+            heading sizes, eyebrow style (all-caps + letter-spaced).
+          - Button system: filled-pill (primary), outline-pill
+            (secondary). Inline-link rule (bold 600, 3px underline).
+          - Layout: max-width container, section vertical rhythm 65px.
+          - Animations: `.animated-v-gradient` keyframes from the style
+            guide; logo pulse keyframes.
+
+          ## Dependencies
+
+          None — pure CSS + small TS helpers.
+
+          ## Behavior
+
+          `applyTheme()` injects design tokens into `:root` so even
+          components that don't import the lib can reference them via
+          `var(--brand-green)` etc.
+
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/ui-shared/hackathon-site-header
+        name: Hackathon Site Header
+        description: Top bar with brand mark, two product nav links, and login state (magic-link CTA or signed-in user menu).
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/style-guide.md
+        spec: |
+          # hackathon-site-header
+
+          ## Purpose
+
+          The header on every founder-facing page. Adapts to logged-out
+          (shows "Login" button) and logged-in (shows user menu with
+          "My Startups" → `/hackathon/my-startups` and "Logout").
+
+          ## Properties
+
+          - `current-page` (string, optional) — `"resources"` or
+            `"directory"`. Highlights the corresponding nav link.
+
+          ## Slots
+
+          - `default` slot for variant-specific contextual nav items
+            (filter chip count, etc.) — most variants leave it empty.
+
+          ## Events
+
+          - `header-login-click` — emitted when an unauthenticated user
+            clicks "Login". Pages listen and show the magic-link modal.
+
+          ## Visual
+
+          Per `context/style-guide.md`: dark navy bg, inverted-triangle
+          Startup State brand mark, white nav links with `.no-underline`
+          + 600 weight, brand-green primary pill for "Login", subdued
+          user-menu button when logged in.
+
+          ## Data sources
+
+          - Calls `webapp-core/auth/auth-me` on mount to determine
+            session state. Re-runs on `auth-state-changed` window event.
+
+          ## Dependencies
+
+          - JS lib: `/hackathon/ui-shared/theme`.
+          - JS lib: `/webapp-core/webapp-core`.
+
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/ui-shared/hackathon-site-footer
+        name: Hackathon Site Footer
+        description: Minimal site-wide footer matching the Startup State look — attribution, statutory links, social icons. No newsletter signup.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/style-guide.md
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/screenshot-newsletter-footer.png
+        spec: |
+          # hackathon-site-footer
+
+          Mirrors `screenshot-newsletter-footer.png`'s structure
+          (without the newsletter card). One thin "Let's connect" bar
+          with social icons; main footer block with logo + agency
+          attribution + Journey-style link list pointing to `/resources`
+          and `/directory`; bottom Utah.gov bar.
+
+          No properties needed. No events.
+
+          Dependencies: `/hackathon/ui-shared/theme`.
+
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/ui-shared/hackathon-magic-link-form
+        name: Magic Link Form
+        description: Email input + send button. Calls webapp-core's send-magic-link. Renders the "check your inbox" success state.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/style-guide.md
+        spec: |
+          # hackathon-magic-link-form
+
+          ## Properties
+
+          - `redirect-uri` (string, optional) — passed through to
+            send-magic-link so the post-click verify lands the user on
+            the right page.
+
+          ## Events
+
+          - `magic-link-sent` — fired with `{email}` after success.
+          - `magic-link-error` — fired with `{message}`.
+
+          ## Visual
+
+          Centered card. Style guide's input rules apply (white text on
+          `#242d3d` field bg). Primary green pill button.
+
+          ## Dependencies
+
+          `/hackathon/ui-shared/theme`, `/webapp-core/webapp-core`.
+
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/ui-shared/hackathon-page-shell
+        name: Page Shell
+        description: Wraps header + content slot + footer with the brand background and base typography. Every founder-facing page uses this as its root component.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/style-guide.md
+        spec: |
+          # hackathon-page-shell
+
+          Properties: `current-page` (forwarded to the header).
+          Slot: `default`. Applies the dark navy bg, base font,
+          and a consistent max-width content container with the 65px
+          section rhythm.
+
+          Dependencies: `hackathon-site-header`, `hackathon-site-footer`,
+          `/hackathon/ui-shared/theme`.
+
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/ui-shared/hackathon-loading-state
+        name: Loading State
+        description: Branded loading spinner / skeleton placeholder.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/style-guide.md
+        spec: |
+          # hackathon-loading-state
+
+          Properties: `variant` (`spinner` | `skeleton`),
+          `lines` (int, for skeleton). Brand-green animated logo motif
+          for the spinner (per style guide's logo-pulse animation).
+
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/ui-shared/hackathon-empty-state
+        name: Empty State
+        description: Empty-state card with title, body copy, and an optional CTA slot.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/style-guide.md
+        spec: |
+          # hackathon-empty-state
+
+          Properties: `title`, `description`, `icon` (optional brand icon).
+          Slots: `cta`. Bordered card on dark bg per style guide §6.
+
+      - artifactControllerUri: /alera/web-components
+        uri: /hackathon/ui-shared/hackathon-error-state
+        name: Error State
+        description: Error banner / card with title, message, and an optional retry CTA.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/style-guide.md
+        spec: |
+          # hackathon-error-state
+
+          Properties: `title`, `message`, `retryable` (bool).
+          Events: `retry-click`. Same card chrome as empty-state with a
+          warning border tone.
+
+  # ============================================================
+  # 8. Founder-facing core pages (non-product pages)
+  # ============================================================
+  - artifactControllerUri: /alera/web-pages
+    uri: /hackathon/login
+    name: Login Page
+    description: Magic-link login page. Wraps the magic-link form in the page shell. Primary entry point for anyone hitting a protected page unauthenticated.
+    mode: create
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/style-guide.md
+    spec: |
+      # /hackathon/login
+
+      Centered, brand-styled. Page shell + `hackathon-magic-link-form`.
+      Reads `?redirect_uri=` from the URL and forwards it to the form.
+      On `magic-link-sent`, swaps to a "check your inbox" message
+      using the magic-link form's success state.
+
+      Layout: plain Go templates fine — minimal logic.
+      Deps: `/hackathon/ui-shared.js`.
+
+  - artifactControllerUri: /alera/web-pages
+    uri: /hackathon/my-startups
+    name: My Startups Dashboard
+    description: Authenticated founder dashboard listing every startup the user has an active claim on. Each row links to the edit page.
+    mode: create
+    contextAttachments: []
+    spec: |
+      # /hackathon/my-startups
+
+      Auth-protected. Calls `api.startups.listMine()` on load.
+      For each row: name, sector, claim role (primary/granted),
+      "Edit" button → `/hackathon/startup/{slug}/edit`.
+
+      Empty state: "You haven't claimed any startups yet" + a CTA to
+      the directory and a "Create new startup" button →
+      `/hackathon/startup/new`.
+
+      Vue.js with `raw: true` — interactive list view. Uses
+      `hackathon-page-shell`, `hackathon-loading-state`,
+      `hackathon-empty-state`, and `api.startups.listMine`.
+
+  - artifactControllerUri: /alera/web-pages
+    uri: /hackathon/startup/new
+    name: Create Startup Page
+    description: Self-service profile creation form. Authenticated founders fill in the brief-required fields, submit, and land on the new profile.
+    mode: create
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/startup-directory-schema.md
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/style-guide.md
+    spec: |
+      # /hackathon/startup/new
+
+      Auth-protected. Renders a form covering the brief's required
+      fields: name, website, employees, sector, year founded, LinkedIn,
+      description, address, hiring status, job postings URL, photo
+      gallery (deferred to upload after create), tags.
+
+      Closed-enum fields use `<select>` (style guide § 5 — gray text
+      preserved). Submits via `api.startups.create()`.
+
+      On success:
+      - If `claim_status === "primary"`: redirect to
+        `/hackathon/startup/{slug}/edit?welcome=1`.
+      - If `claim_status === "domain_mismatch"`: redirect to the public
+        `/hackathon/startup/{slug}` view with a banner: "Your email
+        domain doesn't match the site domain — the listing is public
+        but you don't currently have edit rights."
+
+      Vue.js with `raw: true`. Uses the shared `hackathon-page-shell`
+      and a new `hackathon-startup-form` component (a child of this
+      spec, below).
+
+  - artifactControllerUri: /alera/web-components
+    uri: /hackathon/ui-shared/hackathon-startup-form
+    name: Startup Form
+    description: Reusable startup-data form used by both the create page and the edit page. Knows the brief's required fields, the closed enums, and how to upload a logo.
+    mode: create
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/startup-directory-schema.md
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/style-guide.md
+    spec: |
+      # hackathon-startup-form
+
+      ## Properties
+
+      - `mode` (`create` | `edit`).
+      - `startup` (object, optional) — pre-fills fields when in edit mode.
+
+      ## Events
+
+      - `submit` with `{patch: {...}}`.
+      - `cancel`.
+
+      ## Slots
+
+      None.
+
+      ## Visual
+
+      Brand-styled form per §5 of the style guide. Closed-enum fields
+      are `<select>` (gray text). `is_hiring` is a toggle. Photo gallery
+      uploads happen after create — in edit mode they appear as a
+      grid + drop zone.
+
+      ## Dependencies
+
+      `/hackathon/ui-shared/theme`, `/hackathon/api`.
+
+  - artifactControllerUri: /alera/web-pages
+    uri: /hackathon/startup/view
+    name: Public Startup Profile Page
+    description: Public profile page rendered for every startup. Shows the brief's required fields plus enrichment-derived funding panel when available. Visible to anyone — claiming or editing requires login.
+    mode: create
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/startup-directory-schema.md
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/style-guide.md
+    spec: |
+      # /hackathon/startup/view
+
+      URL pattern: `/hackathon/startup/{slug}`.
+
+      Resolves the startup via `api.startups.get({slug})`. Shows: hero
+      (name, logo, website, LinkedIn), description, sector + stage +
+      employees + founded year row, address, "Programs attended"
+      cross-link list, **funding panel when funding_total_usd is set**
+      (per NOTES.md, this is the headline — render prominently).
+
+      Photo gallery as a horizontal strip if non-empty.
+
+      Conditional CTAs:
+      - Logged-out: "Sign in to claim this listing".
+      - Logged-in domain match, no claim yet: "Claim this listing"
+        button → `api.startups.claim()`.
+      - Logged-in primary claim: "Edit profile" button.
+
+      For the eight broken-link resources / startups: hide the website
+      button if `website` is missing or 404 (cheap server-side check
+      cached for the page render is fine).
+
+      Vue.js with `raw: true`. Uses `hackathon-page-shell`,
+      `hackathon-funding-panel` (child below), and `api.startups.get`.
+
+  - artifactControllerUri: /alera/web-components
+    uri: /hackathon/ui-shared/hackathon-funding-panel
+    name: Funding Panel
+    description: Investor-legible card showing total raised, last round, and named investors for a startup. Renders nothing when funding data is absent.
+    mode: create
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/startup-directory-schema.md
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/style-guide.md
+    spec: |
+      # hackathon-funding-panel
+
+      ## Properties
+
+      - `funding-total-usd` (number).
+      - `last-round-series` (string).
+      - `last-round-date` (string ISO).
+      - `last-round-amount-usd` (number).
+      - `investors` (string[]).
+      - `provenance` (object) — { source, fetched_at }.
+
+      ## Visual
+
+      Bordered card on dark bg per style guide §6. Total raised in
+      large brand-green typography ("$200M raised"). Below: last round
+      compact ("Series B · $50M · Sep 2022"). Investors as wrapping
+      chips with logos when known.
+
+      Renders an empty fragment when `funding-total-usd` is null.
+
+      ## Dependencies
+
+      `/hackathon/ui-shared/theme`.
+
+  - artifactControllerUri: /alera/web-pages
+    uri: /hackathon/startup/edit
+    name: Edit Startup Page
+    description: Owner-only edit page. Loads an existing startup, renders the shared startup form pre-populated, on save calls api.startups.update.
+    mode: create
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/startup-directory-schema.md
+    spec: |
+      # /hackathon/startup/edit
+
+      URL pattern: `/hackathon/startup/{slug}/edit`.
+
+      On load: call `api.startups.get`. Verify
+      `is_claimed_by_me === true`; if not, redirect to the public view
+      with a banner.
+
+      Render `hackathon-startup-form` in `mode: edit` with `startup`
+      pre-filled. Add a logo upload affordance and photo gallery
+      manager that call `api.startups.uploadAsset()`.
+
+      Vue.js with `raw: true`. Deps: `hackathon-page-shell`,
+      `hackathon-startup-form`, `api`.
+
+  # ============================================================
+  # 9. Admin section
+  # ============================================================
+  - artifactControllerUri: /alera/swarms
+    uri: /hackathon/admin
+    name: Hackathon Admin
+    description: Admin section — full CRUD over resources, dispute resolution for startup claims, and admin-account management. Mounted at /hackathon/admin/*. Auth-gated by the admin_users table.
+    mode: create
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/resources-schema.md
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/startup-directory-schema.md
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/style-guide.md
+    spec: |
+      # /hackathon/admin
+
+      ## Purpose
+
+      The GOEO-only operations surface:
+
+      - Resource authoring (full CRUD).
+      - Startup management — edit any startup, override owner edits,
+        resolve claim disputes.
+      - Admin-account management.
+
+      Admins authenticate via the same magic-link flow as founders, but
+      authorization is gated by membership in `admin_users` (separate
+      from founder identity per NOTES.md).
+
+      ## Members
+
+      ### Web pages
+
+      - `/hackathon/admin/index` — landing dashboard. Counts of
+        resources, startups, pending claims; quick-jump nav.
+      - `/hackathon/admin/resources` — list with filters + create modal.
+      - `/hackathon/admin/resources/edit` — edit one resource.
+      - `/hackathon/admin/startups` — list + filter by claim status.
+      - `/hackathon/admin/startups/edit` — admin override edit (uses
+        the same `hackathon-startup-form`, but bypasses the claim check
+        on the API side via an admin route variant — flag if the
+        update-startup routine doesn't support that yet; if not, add an
+        `admin-override: true` header path).
+      - `/hackathon/admin/startups/claims` — claim-dispute view per
+        startup; reassign / revoke claims.
+      - `/hackathon/admin/admins` — list admins, add/deactivate.
+
+      ### Middleware
+
+      - `/hackathon/admin/middleware/admin-required` — runs after
+        webapp-core's `auth` middleware, verifies the session user is
+        an active row in `admin_users`. Rejects with 403 + a JSON body
+        otherwise. Applied to every route under `/hackathon/admin/*`
+        and every `/hackathon/api/*` admin-only routine.
+
+      ## References
+
+      None special.
+
+      ## Directory placement
+
+      `/x/alera/projects/hackathon/swarms/admin/`.
+
+    children:
+      - artifactControllerUri: /alera/middleware
+        uri: /hackathon/admin/middleware/admin-required
+        name: Admin Required
+        description: Middleware that, after webapp-core auth has injected user identity, looks up the user in admin_users and rejects with 403 if no active admin row exists. Applied to /hackathon/admin/* and admin-only /hackathon/api routines.
+        mode: create
+        contextAttachments: []
+        spec: |
+          # admin-required middleware
+
+          ## Purpose
+
+          Gatekeep admin-only routes. Runs *after* webapp-core's `auth`
+          middleware, which has already validated the session and
+          injected user identity into `ctx.Metadata`.
+
+          ## Scope
+
+          - Routes: configured per-application (the admin swarm's
+            `swarm.yaml` lists this middleware on its routes; the api
+            swarm lists it on admin-only routines like `create-resource`,
+            `add-admin`, etc.).
+          - `runOnInternal: false` — internal subrequests bypass this
+            check (consistent with webapp-core middleware).
+
+          ## Allow behavior — metadata injection
+
+          On allow, inject `ctx.Metadata["isAdmin"] = true` and
+          `ctx.Metadata["adminUserId"] = <admin_users.user_id>` so
+          downstream routines can audit admin actions.
+
+          ## Reject behavior
+
+          - Missing `userId` in metadata (auth middleware didn't fire):
+            **500** `{"error": "admin-required ran without auth"}` —
+            this is a wiring bug, not a user error.
+          - User is authenticated but not an admin: **403**
+            `{"error": "admin access required"}`.
+          - User is an admin but `is_active = false`: **403**
+            `{"error": "admin account deactivated"}`.
+
+          ## Internal request handling
+
+          Skip — `runOnInternal: false`.
+
+          ## Dependencies
+
+          `webapp-core/database/execute-query`.
+
+          ## Logging
+
+          - `admin-allowed` (info) — `{userId, route, adminUserId}`.
+          - `admin-denied-not-admin` (warn) — `{userId, route}`.
+          - `admin-denied-deactivated` (warn) — `{userId, route}`.
+
+      - artifactControllerUri: /alera/web-pages
+        uri: /hackathon/admin/index
+        name: Admin Dashboard
+        description: Admin landing page — counts and quick-jump nav. Auth + admin gated.
+        mode: create
+        contextAttachments: []
+        spec: |
+          # /hackathon/admin
+
+          Resolves to `www/admin/index.html`.
+
+          On load: `api.resources.list({limit: 1})` for total,
+          `api.startups.list({limit: 1})` for total, and a count of
+          active claims (consider adding a small `count-claims` routine
+          if not directly available — flag if so). Renders four big
+          tiles linking to the four admin areas.
+
+          Plain Go template + small Vue island for the counts.
+          Uses `hackathon-page-shell` with admin styling.
+
+      - artifactControllerUri: /alera/web-pages
+        uri: /hackathon/admin/resources
+        name: Manage Resources Page
+        description: Full-CRUD admin view of resources with filters and a create-modal.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/resources-schema.md
+        spec: |
+          # /hackathon/admin/resources
+
+          Vue-driven table over `api.resources.list()` with the same
+          closed-enum filters as the founder-facing search, plus
+          `verification_status` and `deleted_at` filters. Each row →
+          edit page. "New resource" button opens a modal that calls
+          `api.resources.create()`.
+
+      - artifactControllerUri: /alera/web-pages
+        uri: /hackathon/admin/resources/edit
+        name: Edit Resource Page
+        description: Edit form for a single resource. Closed-enum dropdowns. Save calls api.resources.update.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/resources-schema.md
+        spec: |
+          # /hackathon/admin/resources/edit
+
+          URL: `/hackathon/admin/resources/{id}/edit`. Loads the
+          resource, renders a Vue form covering every writable field
+          per `resources-schema.md`. Multi-value enum fields render as
+          chip pickers. "Delete" button calls `api.resources.delete()`
+          with a confirm dialog.
+
+      - artifactControllerUri: /alera/web-pages
+        uri: /hackathon/admin/startups
+        name: Manage Startups Page
+        description: Admin list of all startups with claim-status filter, link to claim-dispute view per row.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/startup-directory-schema.md
+        spec: |
+          # /hackathon/admin/startups
+
+          Vue table over `api.startups.list()` with extra columns:
+          claim count, primary owner email (admin-only field — needs
+          `list-startups` to include it for admin requests, or fall
+          back to a per-row fetch). Rows link to the admin edit page
+          and the claim-dispute view.
+
+      - artifactControllerUri: /alera/web-pages
+        uri: /hackathon/admin/startups/edit
+        name: Admin Edit Startup Page
+        description: Admin override edit of any startup. Uses the shared startup form but tags audits under the admin user.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/startup-directory-schema.md
+        spec: |
+          # /hackathon/admin/startups/edit
+
+          URL: `/hackathon/admin/startups/{slug}/edit`. Same shape as
+          the founder edit page, but the route is admin-gated and the
+          API call carries an admin-override flag (or hits a separate
+          admin-update routine — agent's call; flag the choice).
+
+      - artifactControllerUri: /alera/web-pages
+        uri: /hackathon/admin/startups/claims
+        name: Claim Disputes Page
+        description: Per-startup claim management. Lists all active and revoked claims; revoke or promote.
+        mode: create
+        contextAttachments: []
+        spec: |
+          # /hackathon/admin/startups/claims
+
+          URL: `/hackathon/admin/startups/{slug}/claims`. Vue list of
+          claims via `api.startupClaims.listFor(slug)`. Per-row
+          actions:
+
+          - **Revoke** — calls `api.startupClaims.revoke(claim_id, reason)`.
+          - **Promote to primary** — calls
+            `api.startupClaims.promoteToPrimary(claim_id, reason)`.
+            Disabled on the row that's already primary and on revoked
+            rows. Confirms with a dialog showing both the demoted and
+            promoted user emails.
+
+      - artifactControllerUri: /alera/web-pages
+        uri: /hackathon/admin/admins
+        name: Manage Admins Page
+        description: Admin-account list with add/deactivate actions.
+        mode: create
+        contextAttachments: []
+        spec: |
+          # /hackathon/admin/admins
+
+          List via `api.admins.list()`. "Add admin" form takes an email,
+          calls `api.admins.add(email)`. Each row has a "Deactivate"
+          button (disabled when `is_active === false`, also disabled
+          when this is the last active admin and the row is yourself).
+
+  # ============================================================
+  # 10. Variant prototyping harness
+  # ============================================================
+  - artifactControllerUri: /alera/swarms
+    uri: /hackathon/variants
+    name: Variant Prototyping Harness
+    description: Container swarm under which each design variant of the Resources Navigator and the Startup Directory lives as its own isolated child swarm. The variant generator agent spawns new variants on demand.
+    mode: create
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/style-guide.md
+    spec: |
+      # /hackathon/variants
+
+      ## Purpose
+
+      Per NOTES.md: each design variant lives in its own swarm with
+      its own page and components. Isolation by default. No shared
+      component dependencies between variants. An agent spins up new
+      variants on demand.
+
+      The directory visualization shape isn't decided. The Resources
+      Navigator front door (quiz vs chat vs smart-filter) isn't decided.
+      We need to be able to prototype several in parallel.
+
+      ## Members
+
+      ### Agent
+
+      - `variant-generator` — interactive agent that asks "directory or
+        resources? what shape?" and creates a new child swarm
+        (`/hackathon/variants/{kind}-{slug}`) populated with a starter
+        page, a starter web component, and a `variant.yaml` describing
+        the experiment. Uses `/alera/swarms/swarm-creator` and
+        `/alera/web-components/web-component-creator` under the hood.
+
+      ### Routine
+
+      - `list-variants` — returns the registered variants with their
+        kind (`directory` or `resources`), description, and slug → URL
+        mapping. Powers a "variant gallery" page below.
+
+      ### Web page
+
+      - `/hackathon/variants` — the gallery page. Lists every active
+        variant with a screenshot and a deep-link to its preview URL.
+        Lets the team and judges flip between them quickly.
+
+      ### Concept
+
+      - `variant-pattern` — describes the convention for a variant
+        swarm: directory layout, expected files (`variant.yaml`,
+        `www/index.html`, `web-components/`), naming, and how to register
+        a variant in `list-variants`.
+
+      ### Two seed variants
+
+      Pre-create two variants so the harness has examples and so we
+      have running starting points for both products:
+
+      - `directory-funding-bubbles` — first directory variant: bubble
+        chart sized by `funding_total_usd`, colored by `sector`.
+      - `resources-quiz` — first navigator variant: a 4-question quiz
+        that translates into filter state.
+
+      Both are scaffolds, not finished products — the team iterates
+      from them.
+
+      ## References
+
+      None special.
+
+      ## Directory placement
+
+      `/x/alera/projects/hackathon/swarms/variants/`.
+
+    children:
+      - artifactControllerUri: /alera/agents
+        uri: /hackathon/variants/variant-generator
+        name: Variant Generator
+        description: Interactive agent that creates a new isolated design-variant swarm under /hackathon/variants on demand, with a starter page and starter web component, ready for hands-on iteration.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/style-guide.md
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/startup-directory-schema.md
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/resources-schema.md
+        spec: |
+          # Variant Generator agent
+
+          ## Role
+
+          Interactive assistant. The team says "give me a variant where
+          the directory is a treemap colored by sector" or "a chat-style
+          resources navigator", and this agent stands up the swarm.
+
+          ## Methodology
+
+          1. Clarify in one short turn: which product (`directory` or
+             `resources`), short variant name, one-line concept.
+          2. Pick a slug: `{kind}-{kebab-name}`.
+          3. Create a child swarm `/hackathon/variants/{slug}` via the
+             swarm-creator. The swarm is a frontend bundle: one web
+             page, one or more variant-specific web components, plus a
+             `variant.yaml` with `{kind, name, description, owner}`.
+          4. Scaffold a starter page that imports the shared theme,
+             page shell, and the relevant API client functions.
+          5. Scaffold a starter web component (e.g. an empty
+             `<treemap-chart>` for a directory variant).
+          6. Hand back the URL of the new variant page so the user can
+             open and iterate.
+
+          ## Tools needed
+
+          - `run_agent` (with `agentPath: ~/swarm-creator`).
+          - `run_agent` (with `agentPath: ~/web-component-creator`).
+          - `run_agent` (with `agentPath: ~/web-page-creator`).
+          - `read_file`, `write_file` for `variant.yaml`.
+          - `get_swarm`, `list_swarms` for inspection.
+          - `task_complete`.
+
+          ## System prompt guidance
+
+          - Conversational, but biased toward action: ask the
+            three clarifying questions, then start scaffolding without
+            confirming.
+          - Emphasize **isolation**: do not let a new variant import
+            from another variant.
+          - All variants depend on `/hackathon/ui-shared` (theme + shell)
+            and on `/hackathon/api` (data). Nothing else.
+          - Never modify finished, in-use variants — always create new.
+
+          ## Pre-loaded context
+
+          - `/alera/swarms/swarm` concept.
+          - `/hackathon/variants/variant-pattern` (this swarm's concept).
+
+          ## Model
+
+          `claude-sonnet`.
+
+          ## Execution mode
+
+          Conversational — the team uses the agent repeatedly across
+          the weekend.
+
+          ## Boundaries
+
+          - Must not edit existing variants. New variants only.
+          - Must not edit `/hackathon/ui-shared` or `/hackathon/api`.
+
+      - artifactControllerUri: /alera/routines
+        uri: /hackathon/variants/list-variants
+        name: List Variants
+        description: Enumerate every active design variant with kind, name, description, and the URL of its preview page.
+        mode: create
+        contextAttachments: []
+        spec: |
+          # list-variants
+
+          ## Inputs
+
+          - `kind` (string, optional, `directory` | `resources`) — filter.
+
+          ## Output
+
+          ```json
+          {
+            "variants": [
+              {
+                "slug": "directory-funding-bubbles",
+                "kind": "directory",
+                "name": "Funding Bubbles",
+                "description": "...",
+                "preview_url": "/hackathon/variants/directory-funding-bubbles",
+                "thumbnail_url": "/hackathon/variants/directory-funding-bubbles/thumbnail.png"
+              }
+            ]
+          }
+          ```
+
+          ## Behavior
+
+          Walks the swarm graph under `/hackathon/variants` (via
+          internal `/_swarms/{uri}` calls), reads each child swarm's
+          `variant.yaml`, returns the array. Cached for 60 seconds.
+
+          ## Tool definition
+
+          No — internal use.
+
+          ## Execution mode
+
+          `ephemeral`.
+
+          ## Dependencies
+
+          The internal `/_swarms` endpoint (HTTP call to the local
+          server with the standard internal-request marker).
+
+      - artifactControllerUri: /alera/web-pages
+        uri: /hackathon/variants/index
+        name: Variant Gallery
+        description: A gallery page listing every registered variant with its preview link. Lets the team flip between variants and lets judges see the design exploration.
+        mode: create
+        contextAttachments: []
+        spec: |
+          # /hackathon/variants
+
+          Vue-driven gallery. Calls `list-variants`, renders one card
+          per variant with thumbnail, name, kind tag (directory or
+          resources), description, and a "Open" button → preview URL.
+
+          Header tabs at top filter by kind. Empty state encourages
+          calling the variant generator.
+
+      - artifactControllerUri: /alera/concepts
+        uri: /hackathon/variants/variant-pattern
+        name: Variant Pattern
+        description: The convention every design variant swarm follows — directory layout, isolation rules, dependency rules, and registration via variant.yaml.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/style-guide.md
+        spec: |
+          # Variant Pattern concept
+
+          Document the hard rules for adding a variant:
+
+          - Lives at `/hackathon/variants/{slug}` with directory
+            `swarms/variants/{slug}/`.
+          - Has exactly one `variant.yaml` declaring
+            `{kind, name, description, owner_email}`.
+          - Has one web page at `www/index.html` (URI:
+            `/hackathon/variants/{slug}`) and an optional
+            `web-components/` subdirectory.
+          - **May only depend on**: `/hackathon/ui-shared`,
+            `/hackathon/api`, npm libraries (declared per
+            web-component conventions).
+          - **May not depend on**: any other `/hackathon/variants/*`
+            swarm.
+          - Must apply the shared theme via `/hackathon/ui-shared/theme`
+            and use `hackathon-page-shell` as its root.
+
+          Tags: `architecture`, `frontend`, `hackathon`.
+
+          relatedConcepts: `/alera/swarms/swarm`,
+          `/hackathon/ui-shared/hackathon-style-system` (when that
+          concept lands).
+
+      # ---------- Seed variants ----------
+      - artifactControllerUri: /alera/swarms
+        uri: /hackathon/variants/directory-funding-bubbles
+        name: Directory — Funding Bubbles
+        description: First directory variant. Bubble-chart visualization sized by funding_total_usd, colored by sector. Investor-legible at a glance.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/startup-directory-schema.md
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/style-guide.md
+        spec: |
+          # /hackathon/variants/directory-funding-bubbles
+
+          ## Purpose
+
+          A bubble chart of every Utah startup, where bubble size =
+          `funding_total_usd` (linear-scaled to a clamped pixel range,
+          so a $200M company isn't 1000x a $200K company), color =
+          `sector` (7-value enum). Hover shows name + raised; click
+          opens the public profile.
+
+          ## Members
+
+          - Web page `index` (the variant's main page).
+          - Web component `funding-bubble-chart` — D3-style force
+            simulation rendering, brand-themed.
+          - `variant.yaml` declaring kind=directory.
+
+          ## Data
+
+          Calls `api.startups.list({limit: 500, has_funding: true})`
+          for the bubble layer, plus an unfunded layer rendered as
+          smaller dim circles.
+
+          ## Boundaries
+
+          Per variant pattern: depends only on `/hackathon/ui-shared`
+          and `/hackathon/api`.
+
+        children:
+          - artifactControllerUri: /alera/web-pages
+            uri: /hackathon/variants/directory-funding-bubbles/index
+            name: Funding Bubbles — Page
+            description: The variant's main page. Renders the bubble chart inside the shared page shell with a sector legend and quick-stats sidebar.
+            mode: create
+            contextAttachments: []
+            spec: |
+              # /hackathon/variants/directory-funding-bubbles
+
+              Vue + D3. Page shell with full-bleed chart container and
+              a left sidebar showing total companies, total raised,
+              top-3 sectors by count. Sector legend is sticky.
+              Click a bubble → public profile in a new tab.
+
+          - artifactControllerUri: /alera/web-components
+            uri: /hackathon/variants/directory-funding-bubbles/funding-bubble-chart
+            name: Funding Bubble Chart
+            description: D3 force-simulation bubble chart. Sized by funding_total_usd, colored by sector. Animated entrance, hover details, click events.
+            mode: create
+            contextAttachments:
+              - /x/alera/projects/hackathon/swarms/hackathon-plan/context/style-guide.md
+            spec: |
+              # funding-bubble-chart
+
+              ## Properties
+
+              - `startups` (array) — `[{id, name, sector,
+                funding_total_usd, ...}]`.
+              - `min-radius` (number, default 4).
+              - `max-radius` (number, default 60).
+
+              ## Events
+
+              - `bubble-click` with `{startup_id}`.
+
+              ## Visual
+
+              Brand colors per sector (defined in `theme`). Smooth
+              force-simulation entrance.
+
+              ## Dependencies
+
+              `/hackathon/ui-shared/theme`. npm: `d3-force`,
+              `d3-scale`, `d3-selection`.
+
+      - artifactControllerUri: /alera/swarms
+        uri: /hackathon/variants/resources-quiz
+        name: Resources Navigator — Quiz Variant
+        description: First navigator variant. Four-question guided quiz that translates founder context into filter state and surfaces a personalized result list.
+        mode: create
+        contextAttachments:
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/resources-schema.md
+          - /x/alera/projects/hackathon/swarms/hackathon-plan/context/brief.md
+        spec: |
+          # /hackathon/variants/resources-quiz
+
+          ## Purpose
+
+          One way to make resources fast and personal: ask four
+          questions, infer filter state, show results. Designed against
+          the brief's six personas — Jordan, Maria, Marcus, Priya,
+          David, Dr. Amir — each should land on a meaningfully
+          different result set.
+
+          ## Members
+
+          - Web page `index`.
+          - Web component `resources-quiz-flow` — the multi-step
+            question UI.
+          - Web component `resources-result-list` — the post-quiz
+            results pane.
+          - `variant.yaml` declaring kind=resources.
+
+          ## Quiz questions
+
+          1. **Where are you in your journey?** → `target_stage`.
+          2. **What do you need most right now?** → `service_type`
+             (multi-select).
+          3. **What industry are you in?** → `industry_focus`.
+          4. **Anything we should know?** (e.g. women-owned, veteran,
+             rural) → `target_demographics` (multi).
+
+          On finish, call `api.resources.list({...})` with derived
+          filters, render results inline. "Refine" button drops the
+          user into a smart-filter view (could be expanded later).
+
+          ## Boundaries
+
+          Variant-pattern compliant.
+
+        children:
+          - artifactControllerUri: /alera/web-pages
+            uri: /hackathon/variants/resources-quiz/index
+            name: Resources Quiz — Page
+            description: The variant's main page. Hosts the quiz flow on first visit and the result list afterwards.
+            mode: create
+            contextAttachments: []
+            spec: |
+              # /hackathon/variants/resources-quiz
+
+              Vue. State machine: `intro → quiz → results`.
+              Persists answers to `localStorage` so a refresh doesn't
+              reset.
+
+          - artifactControllerUri: /alera/web-components
+            uri: /hackathon/variants/resources-quiz/resources-quiz-flow
+            name: Resources Quiz Flow
+            description: Multi-step question UI. Renders one question at a time with a progress indicator; emits an `answers` event on completion.
+            mode: create
+            contextAttachments: []
+            spec: |
+              # resources-quiz-flow
+
+              Properties: `questions` (array of question schemas).
+              Events: `quiz-complete` with `{answers: {target_stage,
+              service_type, industry_focus, target_demographics}}`.
+              Slot: `intro`.
+
+              Brand-styled per the style guide. Big, friendly, mobile-first.
+
+          - artifactControllerUri: /alera/web-components
+            uri: /hackathon/variants/resources-quiz/resources-result-list
+            name: Resources Result List
+            description: Renders a personalized list of resource cards from a filter object. Includes "Refine" controls and per-card "Why this matched" tooltip.
+            mode: create
+            contextAttachments:
+              - /x/alera/projects/hackathon/swarms/hackathon-plan/context/resources-schema.md
+            spec: |
+              # resources-result-list
+
+              Properties: `filters` (object). Calls
+              `api.resources.list(filters)` on mount and on filter
+              change. For each card: title, short description, key
+              offerings (top 3), application type, "Why matched" pill
+              showing which filter dimensions hit (e.g. "Stage:
+              pre-seed", "Industry: agriculture").
+
+  # ============================================================
+  # 11. Search agents (one per product)
+  # ============================================================
+  - artifactControllerUri: /alera/agents
+    uri: /hackathon/api/resources-search-agent
+    name: Resources Search Agent
+    description: Natural-language search agent for the Resources Navigator. Translates a founder's free-text query into filter state on the page (the page's filters and the agent's filters are the same filters) and surfaces matched resources inline.
+    mode: create
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/resources-schema.md
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/brief.md
+    spec: |
+      # Resources Search Agent
+
+      ## Role
+
+      The conversational front door for the Resources Navigator (any
+      variant that wants it). The user types a free-text query like
+      "I'm a veteran starting a fabrication shop in Ogden, what's
+      available?" and the agent:
+
+      1. Reasons about the query against the closed enums in
+         `resources-schema.md` (`service_type`, `target_stage`,
+         `target_demographics`, `industry_focus`, `regions_served`).
+      2. Calls `list_resources` with the inferred filters.
+      3. Optionally calls `get_resource` for a couple of the most
+         relevant matches to enrich the conversational reply.
+      4. Replies with: a short narrative, the inferred filter state
+         (so the page can apply it), and a top-N curated list.
+
+      ## Methodology
+
+      - **Filter-first, prose-second.** The page's filters are the
+        truth — the agent's value is translating intent into them, not
+        replacing them.
+      - When the user's intent is ambiguous, narrow gently: ask **one**
+        clarifying question max, then pick.
+      - Always cite the filter values in the reply so the user can
+        understand why these resources came back ("I filtered to
+        veteran founders + fabrication industry + Wasatch Front").
+
+      ## Tools needed
+
+      - `list_resources` (from `/hackathon/api/list-resources`).
+      - `get_resource` (from `/hackathon/api/get-resource`).
+      - `task_complete`.
+
+      ## System prompt guidance
+
+      - Pre-load the closed-enum reference from
+        `context/resources-schema.md`.
+      - Pre-load the brief's six personas so the agent has good
+        intuition about the kinds of questions founders ask.
+      - Tone: warm, fast, no preamble. Senior peer voice.
+      - Format the reply with a short narrative, then a structured
+        block:
+
+            ```json
+            {
+              "applied_filters": {...},
+              "top_matches": ["resource_id_1", ...]
+            }
+            ```
+
+        so the host page can parse and apply.
+
+      ## Pre-loaded context
+
+      - `context/resources-schema.md` (the closed-enum dictionary).
+      - `context/brief.md` (the six personas).
+
+      ## Model
+
+      `claude-sonnet`.
+
+      ## Execution mode
+
+      Conversational — the search bar is a chat surface that persists
+      across queries.
+
+      ## Swarm context
+
+      Lives in `/hackathon/api`. Sibling routines:
+      `list-resources`, `get-resource`. Used by host pages, including
+      every resources variant.
+
+      ## Boundaries
+
+      - Must not invent enum values. If the query maps to nothing in
+        the closed enums, say so.
+      - Must not fabricate resources. Only return resources surfaced by
+        the routines.
+      - Must not edit resources or apply admin actions.
+
+  - artifactControllerUri: /alera/agents
+    uri: /hackathon/api/directory-search-agent
+    name: Directory Search Agent
+    description: Natural-language search for the Startup Directory. Translates investor-style queries ("show me Series-B b2b-software companies in Utah that are hiring") into filter state and surfaces matched startups.
+    mode: create
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/startup-directory-schema.md
+    spec: |
+      # Directory Search Agent
+
+      ## Role
+
+      Same shape as the Resources Search Agent, but over startups.
+      Calls `list_startups` and `get_startup`.
+
+      Investor-flavored example queries to optimize for:
+
+      - "What's the funding density in Utah's bio-medtech sector?"
+      - "Show me startups raised >$10M in the last 12 months."
+      - "Series B+ b2b-software companies hiring in Salt Lake."
+
+      Founder-flavored example queries:
+
+      - "Who's in fintech here?"
+      - "Anyone in my industry I could partner with?"
+
+      ## Tools needed
+
+      - `list_startups`, `get_startup`, `task_complete`.
+
+      ## System prompt guidance
+
+      - Closed-enum reference from
+        `context/startup-directory-schema.md`.
+      - Funding fields are the headline — when investor-flavored
+        queries arrive, lead with funding stats in the reply.
+      - Same `applied_filters` + `top_matches` JSON block format.
+
+      ## Pre-loaded context
+
+      - `context/startup-directory-schema.md`.
+
+      ## Model
+
+      `claude-sonnet`. Conversational.
+
+      ## Boundaries
+
+      - Don't invent funding data. Only report what's on the row.
+      - Note `verification_status` honestly — if a search lands on
+        `imported` rows, mention "limited public data on this one"
+        rather than over-claiming.
+
+  # ============================================================
+  # 12. Hackathon project swarm — meta concept + high-level wiring
+  # ============================================================
+  - artifactControllerUri: /alera/concepts
+    uri: /hackathon/hackathon-overview
+    name: Hackathon Overview
+    description: Top-level concept for the /hackathon project — what's being built, the architecture (single API + shared UI + variant swarms), and how to navigate the project as a maintainer or judge.
+    mode: create
+    contextAttachments:
+      - /x/alera/projects/hackathon/swarms/hackathon-plan/context/brief.md
+    spec: |
+      # Hackathon Overview concept
+
+      One-page guide for anyone landing in `/hackathon` cold:
+
+      - **What we built**: the Utah Startup State platform —
+        Resources Navigator + Startup Directory.
+      - **For whom**: GOEO is the customer; founders are the audience
+        for resources; investors are the audience for the directory.
+      - **Architecture**:
+        - `/hackathon/api` — backend (routines + JS API client).
+        - `/hackathon/ui-shared` — design tokens + reusable components.
+        - `/hackathon/variants/*` — isolated design variants.
+        - `/hackathon/admin` — GOEO operations surface.
+        - Postgres + S3 via webapp-core; magic-link auth.
+      - **What's where**: a directory map of the swarms above.
+      - **How to add a variant**: one paragraph pointing at the
+        variant generator agent and the `variant-pattern` concept.
+      - **Known data caveats**: link to `data-issues.md` and
+        `style-guide.md` (preserved at their context-folder paths so
+        future maintainers can find them).
+
+      Tags: `architecture`, `hackathon`, `overview`.
+
+      relatedConcepts:
+        - `/hackathon/variants/variant-pattern`
+        - `/alera/swarms/swarm`

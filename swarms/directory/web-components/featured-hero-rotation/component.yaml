@@ -1,0 +1,12 @@
+name: featured-hero-rotation
+description: Full-bleed photo carousel for the Directory homepage hero — rotates curated or deterministically-fetched startups with auto-advance, pause-on-hover, dot indicators, and mobile swipe. Hides itself when fewer than 3 viable slides are available.
+dependencies:
+  routines:
+    - /hackathon/api/list-startups
+    - /hackathon/api/get-startup
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/api/api.js
+  dataModels:
+    - project: hackathon
+      model: startup

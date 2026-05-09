@@ -1,0 +1,209 @@
+---
+title: Create Startup — Utah Startup State
+description: Founder self-service startup profile creation. Fill in the brief-required fields, submit, and land on your new profile.
+raw: true
+dependencies:
+  libs:
+    - /hackathon/api/api.js
+    - /hackathon/ui-shared/theme.js
+    - /webapp-core/webapp-core.js
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/ui-shared/hackathon-startup-form.js
+  external:
+    - https://unpkg.com/vue@3/dist/vue.global.prod.js
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Startup — Utah Startup State</title>
+  <meta name="description" content="Founder self-service startup profile creation.">
+
+  <meta name="webapp-core-app" content="hackathon">
+
+  {{ .dependenciesImportMap }}
+
+  <!-- Theme tokens are injected by /hackathon/ui-shared/theme.js's applyTheme() side effect on load. -->
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg, #0D192D);
+      color: var(--text, #ffffff);
+      font-family: var(--font-family-base, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+      font-size: var(--font-size-base, 18px);
+      line-height: var(--line-height-base, 1.6);
+      min-height: 100vh;
+    }
+    [v-cloak] { display: none; }
+
+    .page-heading {
+      margin: 0 0 8px;
+      font-size: clamp(1.75rem, 4vw, 2.5rem);
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.01em;
+      text-transform: uppercase;
+      color: var(--brand-green, #11DF81);
+    }
+    .page-lede {
+      margin: 0 0 32px;
+      max-width: 720px;
+      color: var(--text-muted, #a8b2d1);
+    }
+
+    .form-stage {
+      max-width: 760px;
+    }
+
+    .submit-error {
+      margin: 0 0 24px;
+      padding: 16px 20px;
+      border: 1px solid var(--accent-amber, #E5A11A);
+      border-radius: 12px;
+      background: rgba(229, 161, 26, 0.08);
+      color: var(--accent-amber, #E5A11A);
+      font-size: 0.9375rem;
+    }
+  </style>
+</head>
+<body>
+  <hackathon-page-shell current-page="directory" style="--hackathon-page-shell-section-rhythm: 32px;">
+    <div id="app" v-cloak class="form-stage">
+      <h1 class="page-heading">Create your startup profile</h1>
+      <p class="page-lede">
+        Tell us about your company. If your work email matches the website
+        domain you list here, you&rsquo;ll be set as the primary owner of the
+        listing automatically. Otherwise, the profile is created and an
+        admin will verify your claim.
+      </p>
+
+      <p v-if="submitError" class="submit-error" role="alert">
+        {{ submitError }}
+      </p>
+
+      <hackathon-startup-form
+        ref="form"
+        mode="create"
+        @submit="onSubmit"
+        @cancel="onCancel"
+      ></hackathon-startup-form>
+    </div>
+  </hackathon-page-shell>
+
+  <!-- Vue (production build). Declared under dependencies.external in front
+       matter, but front matter only documents/feeds the import map — it does
+       not actually load the script. The Vue global must be present before
+       the inline `const { createApp } = Vue;` block below runs. -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+
+  <script type="module">
+    import { applyTheme } from '/hackathon/ui-shared/theme.js';
+    applyTheme();
+  </script>
+  <script type="module" src="/webapp-core/webapp-core.js"></script>
+  <script type="module" src="/hackathon/ui-shared/hackathon-page-shell.js"></script>
+  <script type="module" src="/hackathon/ui-shared/hackathon-startup-form.js"></script>
+
+  <script type="module">
+    import api, { HackathonApiError } from '/hackathon/api/api.js';
+
+    const { createApp } = Vue;
+
+    // Eagerly check auth; the create-startup routine 401s otherwise. The
+    // form would also surface the error after submit, but routing the user
+    // through magic-link login first is the better UX.
+    (async function ensureSignedIn() {
+      try {
+        const me = await api.auth.me();
+        if (!me) {
+          const here = window.location.pathname + window.location.search;
+          window.location.replace('/hackathon/login?redirect_uri=' + encodeURIComponent(here));
+        }
+      } catch (e) {
+        // me() doesn't throw 401 \u2014 it returns null. Network errors fall
+        // through and let the form-submit path surface the issue.
+        console.warn('[startup/new] auth.me failed:', e);
+      }
+    })();
+
+    const app = createApp({
+      data() {
+        return { submitError: '' };
+      },
+      methods: {
+        onCancel() {
+          // Prefer browser-back when the user came from somewhere on this site;
+          // fall back to /my-startups for direct visits or off-site referrers.
+          if (document.referrer && document.referrer.startsWith(window.location.origin)) {
+            window.history.back();
+            return;
+          }
+          window.location.assign('/hackathon/my-startups');
+        },
+        async onSubmit(ev) {
+          this.submitError = '';
+          const patch = ev?.detail?.patch;
+          if (!patch) {
+            this.submitError = 'Form did not return any data.';
+            return;
+          }
+          this._setFormSaveState('saving');
+          try {
+            const out = await api.startups.create(patch);
+            const startup = out?.startup;
+            if (!startup) {
+              this.submitError = 'Server returned no startup.';
+              this._setFormSaveState('error', this.submitError);
+              return;
+            }
+            const slug = encodeURIComponent(startup.slug || startup.id);
+
+            if (out.claim_status === 'primary') {
+              window.location.assign(`/hackathon/startup/${slug}/edit?welcome=1`);
+              return;
+            }
+            // domain_mismatch (or any other non-primary status) \u2014 send to
+            // the public profile with a banner explaining the situation.
+            const reason = out.claim_status === 'domain_mismatch'
+              ? 'domain_mismatch'
+              : (out.claim_status || 'no_claim');
+            window.location.assign(
+              `/hackathon/startup/${slug}?notice=created&claim=${encodeURIComponent(reason)}`
+            );
+          } catch (e) {
+            if (e instanceof HackathonApiError) {
+              if (e.status === 401) {
+                const here = window.location.pathname + window.location.search;
+                window.location.replace('/hackathon/login?redirect_uri=' + encodeURIComponent(here));
+                return;
+              }
+              if (e.status === 400 && e.field) {
+                this.submitError = `Please fix the "${e.field}" field: ${e.message}`;
+              } else {
+                this.submitError = e.message || `Server error (${e.status}).`;
+              }
+            } else {
+              console.error('[startup/new] create failed:', e);
+              this.submitError = 'Something went wrong. Please try again.';
+            }
+            this._setFormSaveState('error', this.submitError);
+          }
+        },
+
+        _setFormSaveState(state, message = '') {
+          const form = this.$refs.form;
+          if (!form) return;
+          form.saveState = state;
+          form.saveMessage = message;
+        },
+      },
+    });
+    app.config.compilerOptions.isCustomElement = (tag) => tag.startsWith('hackathon-');
+    app.mount('#app');
+  </script>
+</body>
+</html>

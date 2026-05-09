@@ -1,0 +1,32 @@
+name: list-admins
+path: /hackathon/api/list-admins
+description: Admin-only — list all currently active admin users with email and audit info.
+executionMode: ephemeral
+execute: ./routine
+timeout: 30s
+build:
+  windows: go build -o routine.exe .
+  unix: go build -o routine .
+devWebComponent:
+  file: web-component.js
+  name: list-admins
+toolDefinition:
+  name: list_admins
+  description: |
+    Admin-only. List all currently active admins (admin_users.is_active = true).
+    Returns each admin's user_id, email, the email of the admin who promoted
+    them (added_by_email — null for the bootstrap admin), and created_at.
+    Ordered by created_at ascending.
+
+    Takes no inputs. Auth is enforced by /hackathon/admin/admin-required.
+  inputSchema:
+    type: object
+    properties: {}
+    required: []
+swarm:
+  dependencies:
+    - /webapp-core/database/execute-query
+
+dataModels:
+  - project: hackathon
+    model: admin-user

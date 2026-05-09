@@ -1,0 +1,451 @@
+---
+title: Edit Startup — Utah Startup State
+description: Owner-only edit page. Loads an existing startup, pre-fills the shared form, and saves changes via the api.startups.update wrapper.
+raw: true
+dependencies:
+  libs:
+    - /hackathon/api/api.js
+    - /hackathon/ui-shared/theme.js
+    - /webapp-core/webapp-core.js
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+    - /hackathon/ui-shared/hackathon-startup-form.js
+  external:
+    - https://unpkg.com/vue@3/dist/vue.global.prod.js
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edit Startup — Utah Startup State</title>
+  <meta name="description" content="Owner-only edit page for a startup profile.">
+
+  <meta name="webapp-core-app" content="hackathon">
+
+  {{ .dependenciesImportMap }}
+
+  <!-- Theme tokens are injected by /hackathon/ui-shared/theme.js's applyTheme() side effect on load. -->
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg, #0D192D);
+      color: var(--text, #ffffff);
+      font-family: var(--font-family-base, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+      font-size: var(--font-size-base, 18px);
+      line-height: var(--line-height-base, 1.6);
+      min-height: 100vh;
+    }
+    [v-cloak] { display: none; }
+
+    .page-heading {
+      margin: 0 0 8px;
+      font-size: clamp(1.75rem, 4vw, 2.5rem);
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.01em;
+      text-transform: uppercase;
+      color: var(--brand-green, #11DF81);
+    }
+    .page-lede {
+      margin: 0 0 24px;
+      max-width: 720px;
+      color: var(--text-muted, #a8b2d1);
+    }
+    .form-stage { max-width: 760px; }
+
+    .welcome-banner {
+      margin: 0 0 24px;
+      padding: 16px 20px;
+      border-radius: 12px;
+      border: 1px solid var(--brand-green, #11DF81);
+      background: rgba(17, 223, 129, 0.08);
+      color: var(--text, #ffffff);
+      font-size: 0.95rem;
+    }
+    .welcome-banner-title {
+      display: block;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-weight: 700;
+      font-size: 0.75rem;
+      color: var(--brand-green, #11DF81);
+      margin-bottom: 4px;
+    }
+
+    .save-status {
+      margin: 0 0 16px;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 0.9375rem;
+    }
+    .save-status.success {
+      border: 1px solid var(--brand-green, #11DF81);
+      background: rgba(17, 223, 129, 0.08);
+      color: var(--brand-green, #11DF81);
+    }
+    .save-status.error {
+      border: 1px solid var(--accent-amber, #E5A11A);
+      background: rgba(229, 161, 26, 0.08);
+      color: var(--accent-amber, #E5A11A);
+    }
+
+    .header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    /* Lifecycle pill shown next to the heading when company_status is
+       non-active (e.g. acquired, shutdown). Read-only on this page —
+       company_status is not owner-editable via update-startup. The
+       view page will carry the longer prose; here we use status_note
+       as a tooltip via the title= attribute. */
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      margin-left: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--accent-amber, #E5A11A);
+      background: rgba(229, 161, 26, 0.12);
+      color: var(--accent-amber, #E5A11A);
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      vertical-align: middle;
+      cursor: help;
+    }
+    .btn-link {
+      color: var(--brand-green, #11DF81);
+      text-decoration: underline;
+      text-decoration-thickness: 3px;
+      text-underline-offset: 4px;
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+  <hackathon-page-shell current-page="directory" style="--hackathon-page-shell-section-rhythm: 32px;">
+    <div id="app" v-cloak class="form-stage">
+
+      <!-- Loading -->
+      <div v-if="state === 'loading'">
+        <hackathon-loading-state variant="skeleton" lines="6"></hackathon-loading-state>
+      </div>
+
+      <!-- Error -->
+      <hackathon-error-state
+        v-else-if="state === 'error'"
+        title="Couldn&apos;t load this startup"
+        :message="errorMessage"
+        retryable
+        @retry-click="load"
+      ></hackathon-error-state>
+
+      <!-- Loaded -->
+      <template v-else-if="state === 'ready' && startup">
+        <div class="header-row">
+          <div>
+            <h1 class="page-heading">
+              {{ startup.name }}<span
+                v-if="lifecycleLabel"
+                class="status-pill"
+                :title="startup.status_note || ''"
+              >{{ lifecycleLabel }}</span>
+            </h1>
+            <p class="page-lede">
+              Update your startup&rsquo;s details. Changes save in one round
+              trip; only modified fields are sent.
+            </p>
+          </div>
+          <a class="btn-link" :href="publicUrl">View public profile ↗</a>
+        </div>
+
+        <div v-if="welcome" class="welcome-banner" role="status">
+          <span class="welcome-banner-title">You&rsquo;re the primary owner</span>
+          We&rsquo;ve given you edit rights based on your verified email domain. Take a moment to round out the profile — description, photos, and hiring status all show up on your public page.
+        </div>
+
+        <p v-if="saveOk" class="save-status success" role="status">
+          Saved. Your public profile reflects the new details.
+        </p>
+        <p v-if="saveError" class="save-status error" role="alert">
+          {{ saveError }}
+        </p>
+
+        <hackathon-startup-form
+          ref="form"
+          mode="edit"
+          @submit="onSubmit"
+          @cancel="onCancel"
+        ></hackathon-startup-form>
+      </template>
+
+    </div>
+  </hackathon-page-shell>
+
+  <!-- Vue (production build). Declared under dependencies.external in front
+       matter, but front matter only documents/feeds the import map — it does
+       not actually load the script. The Vue global must be present before
+       the inline `const { createApp, nextTick } = Vue;` block below runs. -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+
+  <script type="module">
+    import { applyTheme } from '/hackathon/ui-shared/theme.js';
+    applyTheme();
+  </script>
+  <script type="module" src="/webapp-core/webapp-core.js"></script>
+  <script type="module" src="/hackathon/ui-shared/hackathon-page-shell.js"></script>
+  <script type="module" src="/hackathon/ui-shared/hackathon-loading-state.js"></script>
+  <script type="module" src="/hackathon/ui-shared/hackathon-error-state.js"></script>
+  <script type="module" src="/hackathon/ui-shared/hackathon-startup-form.js"></script>
+
+  <script type="module">
+    import api, { HackathonApiError } from '/hackathon/api/api.js';
+
+    const { createApp, nextTick } = Vue;
+
+    function slugFromPathname() {
+      // /hackathon/startup/{slug}/edit \u2014 strip the prefix and the trailing /edit.
+      const ROUTE_PREFIX = '/hackathon/startup/';
+      let p = window.location.pathname;
+      if (!p.startsWith(ROUTE_PREFIX)) return '';
+      p = p.slice(ROUTE_PREFIX.length).replace(/^\/+|\/+$/g, '');
+      if (p.endsWith('/edit')) p = p.slice(0, -'/edit'.length);
+      return p.split('/')[0] || '';
+    }
+
+    // Convert a File object to a base64 string (no data: prefix). The
+    // upload-startup-asset routine expects the raw base64 payload in the
+    // `data` field plus a `content_type` field.
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = reader.result || '';
+          // FileReader.readAsDataURL returns "data:<mime>;base64,<payload>".
+          const idx = String(result).indexOf(',');
+          resolve(idx >= 0 ? String(result).slice(idx + 1) : String(result));
+        };
+        reader.onerror = () => reject(reader.error || new Error('FileReader failed'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    const app = createApp({
+      data() {
+        return {
+          state:        'loading',  // 'loading' | 'ready' | 'error'
+          startup:      null,
+          errorMessage: '',
+          saveError:    '',
+          saveOk:       false,
+          welcome:      false,
+          // Auto-clear timer for the inline 'Saved' indicator on the form.
+          // Tracked at the instance level (not in `data`) because Vue would
+          // otherwise wrap the timer ID reactively for no benefit.
+        };
+      },
+      computed: {
+        slug() { return slugFromPathname(); },
+        publicUrl() {
+          if (!this.startup) return '#';
+          return '/hackathon/startup/' + encodeURIComponent(this.startup.slug || this.startup.id);
+        },
+        // Lifecycle pill label. Empty string for active or missing status —
+        // we only surface the pill for non-active companies. company_status
+        // is free-text on the wire (vocabulary may grow); known source
+        // values are 'active', 'acquired', 'shutdown'.
+        lifecycleLabel() {
+          const s = this.startup && this.startup.company_status;
+          if (!s || s === 'active') return '';
+          if (s === 'acquired') return 'Acquired';
+          if (s === 'shutdown') return 'Shut down';
+          // Unknown future value — display it as-is rather than hiding it.
+          return String(s);
+        },
+      },
+      methods: {
+        async load() {
+          this.state = 'loading';
+          this.errorMessage = '';
+          const slug = this.slug;
+          if (!slug) {
+            this.errorMessage = 'No startup slug in the URL.';
+            this.state = 'error';
+            return;
+          }
+          try {
+            const out = await api.startups.get({ slug });
+            const startup = out.startup;
+            if (!out.is_claimed_by_me) {
+              // Authenticated user without primary ownership \u2014 send to
+              // the public view with a banner explaining the situation.
+              const target = '/hackathon/startup/' + encodeURIComponent(startup.slug || startup.id) +
+                             '?notice=no_edit_rights';
+              window.location.replace(target);
+              return;
+            }
+            this.startup = startup;
+            this.state = 'ready';
+            await this.attachToForm();
+          } catch (e) {
+            console.error('[startup/edit] load failed:', e);
+            if (e instanceof HackathonApiError && e.status === 401) {
+              const here = window.location.pathname + window.location.search;
+              window.location.replace('/hackathon/login?redirect_uri=' + encodeURIComponent(here));
+              return;
+            }
+            if (e instanceof HackathonApiError) {
+              this.errorMessage = e.status === 404
+                ? 'We couldn\u2019t find this startup. The link may be out of date.'
+                : (e.message || `Server error (${e.status}).`);
+            } else {
+              this.errorMessage = 'Something went wrong. Please try again.';
+            }
+            this.state = 'error';
+          }
+        },
+
+        async attachToForm() {
+          await nextTick();
+          const form = this.$refs.form;
+          if (!form) return;
+          form.startup = this.startup;
+          form.logoUploadHandler = this.uploadHandler('logo');
+          form.photoUploadHandler = this.uploadHandler('photo');
+        },
+
+        uploadHandler(assetType) {
+          const self = this;
+          return async (file) => {
+            if (!self.startup) throw new Error('No startup loaded.');
+            const data = await fileToBase64(file);
+            const ct = file.type || 'image/png';
+            // The api lib's UploadStartupAssetInput accepts the base64 in
+            // `data` plus `content_type`, `asset_type`, and `filename`.
+            const out = await api.startups.uploadAsset({
+              startup_id:   self.startup.id,
+              asset_type:   assetType,
+              content_type: ct,
+              data,
+              filename:     file.name,
+            });
+            return out.asset_url;
+          };
+        },
+
+        onCancel() {
+          // Prefer browser-back when the user came from somewhere on this site;
+          // fall back to the public profile of this startup, or /my-startups
+          // if the startup hasn't loaded yet.
+          if (document.referrer && document.referrer.startsWith(window.location.origin)) {
+            window.history.back();
+            return;
+          }
+          if (this.startup) {
+            const slug = encodeURIComponent(this.startup.slug || this.startup.id);
+            window.location.assign(`/hackathon/startup/${slug}`);
+            return;
+          }
+          window.location.assign('/hackathon/my-startups');
+        },
+
+        async onSubmit(ev) {
+          this.saveError = '';
+          this.saveOk = false;
+          const patch = ev?.detail?.patch;
+          if (!patch || !this.startup) return;
+          if (Object.keys(patch).length === 0) {
+            // Nothing to save \u2014 still show success so the user has feedback.
+            this.saveOk = true;
+            this._setFormSaveState('saved');
+            return;
+          }
+          this._setFormSaveState('saving');
+          try {
+            // api.startups.update() returns the Startup object directly
+            // (the lib unwraps {startup} for us).
+            const updated = await api.startups.update({ id: this.startup.id, ...patch });
+            this.startup = updated || this.startup;
+            this.saveOk = true;
+            // Re-baseline the form so future submits diff against the new state.
+            await nextTick();
+            const form = this.$refs.form;
+            if (form) form.startup = this.startup;
+            this._setFormSaveState('saved');
+          } catch (e) {
+            if (e instanceof HackathonApiError) {
+              if (e.status === 401) {
+                const here = window.location.pathname + window.location.search;
+                window.location.replace('/hackathon/login?redirect_uri=' + encodeURIComponent(here));
+                return;
+              }
+              if (e.status === 403) {
+                this.saveError = 'You don\u2019t have edit rights for this listing anymore. Reload the page to see the public profile.';
+                this._setFormSaveState('error', this.saveError);
+                return;
+              }
+              if (e.status === 400 && e.field) {
+                this.saveError = `Please fix the "${e.field}" field: ${e.message}`;
+                this._setFormSaveState('error', this.saveError);
+                return;
+              }
+              this.saveError = e.message || `Server error (${e.status}).`;
+            } else {
+              console.error('[startup/edit] save failed:', e);
+              this.saveError = 'Something went wrong saving your changes. Please try again.';
+            }
+            this._setFormSaveState('error', this.saveError);
+          }
+        },
+
+        /**
+         * Drive the form's inline save indicator (next to the Save button).
+         * The form clears 'saved'/'error' on its own as soon as the user
+         * starts editing again; we also auto-clear 'saved' after a few
+         * seconds in case they leave it sitting.
+         */
+        _setFormSaveState(state, message = '') {
+          const form = this.$refs.form;
+          if (!form) return;
+          form.saveState = state;
+          form.saveMessage = message;
+          if (this._saveOkTimer) {
+            clearTimeout(this._saveOkTimer);
+            this._saveOkTimer = null;
+          }
+          if (state === 'saved') {
+            this._saveOkTimer = setTimeout(() => {
+              const f = this.$refs.form;
+              if (f && f.saveState === 'saved') f.saveState = 'idle';
+              this._saveOkTimer = null;
+            }, 4000);
+          }
+        },
+
+        readWelcome() {
+          const params = new URLSearchParams(window.location.search);
+          this.welcome = params.get('welcome') === '1';
+        },
+      },
+      mounted() {
+        this.readWelcome();
+        this.load();
+      },
+    });
+    app.config.compilerOptions.isCustomElement = (tag) => tag.startsWith('hackathon-');
+    app.mount('#app');
+  </script>
+</body>
+</html>

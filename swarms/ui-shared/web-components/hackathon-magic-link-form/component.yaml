@@ -1,0 +1,9 @@
+name: hackathon-magic-link-form
+description: Magic-link login form — email input + send button calling webapp-core's send-magic-link routine, with inline "check your inbox" success state and inline error.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /webapp-core/webapp-core.js
+    - /hackathon/ui-shared/theme.js
+  routines:
+    - /webapp-core/auth/send-magic-link

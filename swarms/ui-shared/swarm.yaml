@@ -1,0 +1,30 @@
+uri: /hackathon/ui-shared
+name: Hackathon Shared UI
+description: |
+  Cross-product, cross-variant frontend essentials for the Utah Startup
+  State hackathon build. Owns the Startup-State design tokens (dark navy
+  #0D192D + signal green #11DF81 brand, all-caps letter-spaced section
+  headings, pill-shaped buttons), the base CSS reset and utility classes,
+  and the page chrome reused on every page across both products
+  (Resources Navigator and Startup Directory) and across all design
+  variants — site header with login state, footer, magic-link login form,
+  page shell, loading/empty/error states.
+
+  Per the hackathon plan, design variants are isolated by default — they
+  do not depend on each other — but they all depend on this swarm so the
+  site reads as one product augmenting startup.utah.gov. There is no
+  landing page, about page, or 404; just product chrome.
+
+  Members are added under this swarm by separate child specs:
+    - js-libs/theme — design tokens, CSS reset, utility classes
+    - web-components/hackathon-site-header
+    - web-components/hackathon-site-footer
+    - web-components/hackathon-magic-link-form
+    - web-components/hackathon-page-shell
+    - web-components/hackathon-loading-state
+    - web-components/hackathon-empty-state
+    - web-components/hackathon-error-state
+    - web-components/hackathon-startup-card
+    - web-components/hackathon-resource-card
+    - concepts/hackathon-style-system
+  And later: hackathon-startup-form, hackathon-funding-panel.

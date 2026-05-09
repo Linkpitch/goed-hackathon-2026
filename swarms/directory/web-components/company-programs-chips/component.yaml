@@ -1,0 +1,12 @@
+name: company-programs-chips
+description: Chip strip showing programs/accelerators a startup attended. Resolves resource slugs from resource_id via the api lib with a module-level cache; emits program-select on chip activation. Renders nothing when programs is empty.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js
+    - /hackathon/api/api.js
+  dataModels:
+    - project: hackathon
+      model: startup
+    - project: hackathon
+      model: resource

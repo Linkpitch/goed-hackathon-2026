@@ -1,0 +1,6 @@
+name: hackathon-empty-state
+description: Empty-state card with title, body copy, and an optional CTA slot
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js

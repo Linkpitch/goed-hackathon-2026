@@ -1,0 +1,7 @@
+{
+  "name": "company-programs-chips",
+  "version": "1.0.0",
+  "dependencies": {
+    "lit": "^3.0.0"
+  }
+}

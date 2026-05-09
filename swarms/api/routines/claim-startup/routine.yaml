@@ -1,0 +1,48 @@
+name: claim-startup
+path: /hackathon/api/claim-startup
+description: |
+  Founder claims edit ownership of an existing startup via email-domain
+  match against the startup's website. Auth required. Inserts a primary
+  startup_owner_claims row when the calling user's email domain equals the
+  website domain and no active primary exists. Idempotent for the calling
+  user's existing claim.
+executionMode: ephemeral
+execute: ./routine
+timeout: 30s
+build:
+  windows: go build -o routine.exe main.go
+  unix: go build -o routine main.go
+swarm:
+  dependencies:
+    - /webapp-core/database/execute-query
+    - /webapp-core/auth/validate-session
+devWebComponent:
+  file: web-component.js
+  name: claim-startup
+toolDefinition:
+  name: claim_startup
+  description: |
+    Claim primary ownership of an existing startup via email-domain match.
+
+    Auth required. Provide id OR slug.
+
+    Behavior:
+      - If domains don't match: 403, returns { error: "domain mismatch", user_domain, website_domain }.
+      - If domains match and no active primary exists: inserts primary claim,
+        returns { claim_status: "primary", claim_id }.
+      - If domains match but another user is already primary: 409,
+        returns { claim_status: "pending", primary_user_email_redacted: "j***@..." }.
+      - If the calling user already has an active claim: idempotent 200,
+        returns { claim_status: "primary"|"granted", claim_id }.
+
+    Errors: 401 unauthenticated, 404 startup not found.
+  inputSchema:
+    type: object
+    properties:
+      id: { type: string, description: "Slug-form primary key. Mutually exclusive with slug." }
+      slug: { type: string, description: "URL-safe slug. Mutually exclusive with id." }
+dataModels:
+  - project: hackathon
+    model: startup
+  - project: hackathon
+    model: startup-owner-claim

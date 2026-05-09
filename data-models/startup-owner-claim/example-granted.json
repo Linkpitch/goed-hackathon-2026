@@ -1,0 +1,12 @@
+{
+  "id": "c9d8e7f6-a5b4-3210-fedc-ba9876543210",
+  "startup_id": "limitbreak",
+  "user_id": "82b4f1e0-3c7d-4a9e-b612-5f8d2a1c0e34",
+  "email": "bob@gmail.com",
+  "email_domain": "gmail.com",
+  "website_domain": "limitbreak.com",
+  "claimed_at": "2026-03-21T14:05:33Z",
+  "is_primary": false,
+  "granted_by_user_id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+  "revoked_at": null
+}

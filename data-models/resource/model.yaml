@@ -1,0 +1,655 @@
+name: resource
+description: >
+  A single state-curated resource for founders — funding programs, mentorship,
+  accelerators, training, coworking, and more. Backs the Resources Navigator UI.
+  Stored in the `resources` Postgres table. IDs are strings matching the source
+  data (e.g. "2543", "NN_001").
+
+type: object
+
+properties:
+
+  # ── Identity ──────────────────────────────────────────────────────────────
+
+  id:
+    type: string
+    description: >
+      Primary key. String ID matching the source data (e.g. "2543", "NN_001").
+      Not an auto-increment integer — the source sheet uses opaque string keys
+      and the import must preserve them verbatim.
+
+  slug:
+    type: string
+    description: >
+      URL-safe identifier derived from the title. Used in permalink routes
+      (e.g. /resources/utah-dws). Must be unique across the table.
+
+  title:
+    type: string
+    description: Full display name of the resource or organization.
+
+  short_description:
+    type: string
+    description: >
+      One-liner card blurb, ideally ≤140 characters. Shown in list/card views
+      before the user expands a record.
+
+  long_description:
+    type: string
+    description: >
+      2–3 sentence summary shown in the expanded resource view. May be longer
+      than short_description but should remain scannable.
+
+  # ── Service classification ─────────────────────────────────────────────────
+
+  primary_service:
+    type: string
+    enum:
+      - funding-grant
+      - funding-loan
+      - funding-equity
+      - funding-prize
+      - tax-incentive
+      - mentorship
+      - accelerator
+      - incubator
+      - coworking
+      - makerspace
+      - training
+      - education
+      - talent
+      - legal
+      - marketing-sales
+      - export-trade
+      - chamber
+      - trade-association
+      - ecosystem-org
+      - gov-agency
+      - econ-dev
+      - event
+      - data-research
+      - real-estate
+      - networking
+    description: >
+      The single most-defining service type for this resource. Stored as a
+      Postgres enum column (service_type_enum). Used as the primary filter
+      chip and card badge in the UI. Must be one of the closed vocabulary
+      values; also present in service_type[].
+
+  service_type:
+    type: array
+    items:
+      type: string
+      enum:
+        - funding-grant
+        - funding-loan
+        - funding-equity
+        - funding-prize
+        - tax-incentive
+        - mentorship
+        - accelerator
+        - incubator
+        - coworking
+        - makerspace
+        - training
+        - education
+        - talent
+        - legal
+        - marketing-sales
+        - export-trade
+        - chamber
+        - trade-association
+        - ecosystem-org
+        - gov-agency
+        - econ-dev
+        - event
+        - data-research
+        - real-estate
+        - networking
+    description: >
+      All service types this resource provides, including primary_service.
+      Stored as text[] in Postgres. Multi-select filter in the UI. Values must
+      come from the closed vocabulary shared with primary_service.
+
+  # ── Audience ───────────────────────────────────────────────────────────────
+
+  target_stage:
+    type: array
+    items:
+      type: string
+      enum:
+        - idea
+        - pre-seed
+        - seed
+        - early
+        - growth
+        - late
+        - any
+    description: >
+      Startup lifecycle stages this resource targets. "idea" = pre-formation;
+      "pre-seed" = incorporated, no revenue; "seed" = early customers;
+      "early" = $1M–$10M revenue; "growth" = $10M+; "late" = $50M+, prepping
+      exit; "any" = stage-agnostic. Empty array means the resource did not
+      specify a stage target. Stored as text[].
+
+  target_demographics:
+    type: array
+    items:
+      type: string
+      enum:
+        - women
+        - veteran
+        - minority
+        - latino
+        - black
+        - native
+        - aapi
+        - pacific-islander
+        - korean
+        - chinese
+        - lgbtq
+        - muslim
+        - new-american
+        - student
+        - youth
+        - rural
+        - any
+    description: >
+      Demographic groups this resource explicitly targets or prioritizes. "any"
+      means no demographic restriction. Stored as text[]. Used for the
+      "Who is this for?" filter in the UI.
+
+  industry_focus:
+    type: array
+    items:
+      type: string
+      enum:
+        - any
+        - aerospace-defense
+        - agriculture
+        - arts-entertainment
+        - bio
+        - construction
+        - consumer
+        - cpg
+        - cybersecurity
+        - education
+        - energy
+        - film
+        - financial-services
+        - fintech
+        - healthcare-life-sciences
+        - hospitality-food
+        - manufacturing
+        - medtech
+        - other
+        - outdoor-rec
+        - retail-ecommerce
+        - service-trades
+        - software-it
+        - tourism
+    description: >
+      Industries this resource specializes in. "any" means cross-industry.
+      Stored as text[]. Empty array is equivalent to "any" for display purposes
+      but preserved as-is in the DB.
+
+  # ── Geography ──────────────────────────────────────────────────────────────
+
+  geographic_scope:
+    type: string
+    enum:
+      - national
+      - statewide
+      - multi-county
+      - county
+      - city
+      - region
+    description: >
+      Broadest geographic reach of the resource. Stored as a Postgres enum
+      column (geographic_scope_enum). "national" = federal program available to
+      Utahns; "statewide" = Utah-wide; "multi-county" = named region;
+      "county" = single county; "city" = single city; "region" = informal
+      region (Bear Lake, Uinta Basin, etc.).
+
+  regions_served:
+    type: array
+    items:
+      type: string
+      enum:
+        - wasatch-front
+        - northern-utah
+        - southern-utah
+        - central-utah
+        - eastern-utah
+        - uinta-basin
+        - bear-lake
+        - san-juan
+        - statewide
+        - national
+    description: >
+      Named Utah regions served. "statewide" and "national" may appear here
+      even when geographic_scope already captures that — the two fields are
+      independent and both are preserved. Stored as text[].
+
+  counties_served:
+    type: array
+    items:
+      type: string
+    description: >
+      Utah county names served (e.g. "Salt Lake", "Utah", "Davis"). Free-form
+      text matching the county names used in the source data. Stored as text[].
+
+  cities_served:
+    type: array
+    items:
+      type: string
+    description: >
+      City names served (e.g. "Salt Lake City", "Provo"). Free-form text.
+      Stored as text[].
+
+  address:
+    type: string
+    description: >
+      Physical street address of the resource's primary location, if applicable.
+      Some entries have no physical address (online-only or deliberately
+      unlisted); those are stored as empty string or NULL.
+
+  lat:
+    type: number
+    format: double
+    description: >
+      Latitude of the primary location in decimal degrees (WGS84). Nullable —
+      most entries in the source data have no geocode. Import coerces empty
+      string to NULL.
+
+  lng:
+    type: number
+    format: double
+    description: >
+      Longitude of the primary location in decimal degrees (WGS84). Nullable —
+      same conditions as lat.
+
+  # ── Contact & application ──────────────────────────────────────────────────
+
+  link:
+    type: string
+    format: uri
+    description: >
+      Primary website URL for the resource. Some entries have empty or broken
+      links — see data-issues.md for the eight known broken-link resources.
+
+  application_url:
+    type: string
+    format: uri
+    description: >
+      Direct URL to apply, register, or join. May be the same as link or a
+      distinct sub-page. Nullable when no separate apply URL exists.
+
+  application_type:
+    type: string
+    enum:
+      - application
+      - membership
+      - inquiry
+      - walk-in
+      - event-registration
+      - self-serve
+    description: >
+      How a founder engages with this resource. "application" = formal
+      application with selection; "membership" = join as a member;
+      "inquiry" = contact to learn more; "walk-in" = show up in person;
+      "event-registration" = register for a specific event;
+      "self-serve" = no gating, use directly. Stored as a Postgres enum
+      (application_type_enum).
+
+  email:
+    type: string
+    format: email
+    description: Primary contact email address. Nullable.
+
+  phone:
+    type: string
+    description: >
+      Primary contact phone number in E.164 format where available
+      (e.g. "+1-801-526-9675"). Nullable — both null and empty string in the
+      source are stored as NULL.
+
+  # ── Cost & eligibility ─────────────────────────────────────────────────────
+
+  is_free:
+    type: boolean
+    description: >
+      True if the resource is free to access; false if it costs money; NULL if
+      unknown or variable. Import coerces empty string ("") to NULL.
+
+  fee_summary:
+    type: string
+    description: >
+      Plain-English description of cost structure (e.g. "Free | $X membership
+      | varies"). Shown in the UI when is_free is false or NULL.
+
+  deadlines:
+    type: string
+    description: >
+      Free-form description of application or participation deadlines
+      (e.g. "rolling", "annual cohort: applications open Mar/Sep",
+      "event-based"). Not a structured date field.
+
+  eligibility_summary:
+    type: string
+    description: >
+      Plain-English 1–2 sentences on who qualifies. Shown in the expanded
+      resource view.
+
+  # ── Offerings ─────────────────────────────────────────────────────────────
+
+  key_offerings:
+    type: array
+    items:
+      type: object
+      properties:
+        text:
+          type: string
+          description: >
+            The offering itself (e.g. "Free job posting and candidate search",
+            "$5K–$50K microloans", "Cohort-based 12-week program").
+        when:
+          type: object
+          description: >
+            Open predicate object — null or absent means this offering always
+            applies. When present, keys are facet shorthands (NOT the same as
+            the top-level field names) and values are arrays of allowed values
+            from those facets' vocabularies. Multiple keys combine with AND;
+            values within a single key combine with OR. Stored as jsonb.
+
+            Shorthand key → top-level field mapping:
+              stage        → target_stage      (e.g. ["growth", "late"])
+              industry     → industry_focus    (e.g. ["agriculture", "cpg"])
+              demographics → target_demographics (e.g. ["women", "veteran"])
+              goals        → goals_served      (e.g. ["win-government-contracts"])
+
+            These shorthands are a deliberately shorter vocabulary used only
+            inside `when` predicates; they are not plural/singular variants of
+            the top-level names.
+      required:
+        - text
+    description: >
+      Structured list of specific programs, services, or features this resource
+      provides. Each item has a `text` (the offering) and an optional `when`
+      predicate describing when it applies. Stored as jsonb in Postgres.
+
+  funding_amount_range:
+    type: string
+    description: >
+      For funding resources: the dollar range as a string "min-max"
+      (e.g. "5000-50000"). Empty string when not applicable or unknown.
+      Intentionally kept as text — not split into two numeric columns —
+      because many entries use approximate or narrative ranges.
+
+  funding_type:
+    type: array
+    items:
+      type: string
+      enum:
+        - grant
+        - loan
+        - microloan
+        - equity
+        - convertible
+        - safe
+        - prize
+        - tax-credit
+    description: >
+      Types of funding this resource provides. Stored as text[] in Postgres.
+      Closed vocabulary: "grant" = non-dilutive grant; "loan" = conventional
+      debt; "microloan" = small-dollar loan (<$50K); "equity" = priced equity;
+      "convertible" = convertible note; "safe" = SAFE instrument;
+      "prize" = pitch-comp prize; "tax-credit" = tax credit or incentive.
+      Empty array when not a funding resource.
+
+      IMPORT NOTE: The source JSON has funding_type as a pipe-delimited string
+      (e.g. "equity|convertible") or empty string. The import script must split
+      on "|" and coerce "" to an empty array before inserting.
+
+  tags:
+    type: array
+    items:
+      type: string
+    description: >
+      Free-form tags for search and discovery (e.g. "women-owned",
+      "first-time-founder", "scaling", "hardware", "b2b"). Not a closed
+      vocabulary — tags are curator-assigned. Stored as text[].
+
+  goals_served:
+    type: array
+    items:
+      type: string
+      enum:
+        - validate-idea
+        - learn-business-basics
+        - find-customers
+        - find-space
+        - get-grant
+        - get-investment
+        - get-loan
+        - get-sbir-research-funding
+        - hire-and-train
+        - legal-and-ip
+        - scale-operations
+        - win-government-contracts
+        - export-international
+    description: >
+      Founder goals this resource helps address. Primary filter facet for the
+      Resources Navigator. Stored as text[] in Postgres. Empty array means no
+      specific goal was identified for this resource. Closed vocabulary of 13
+      values covering the full founder journey from idea to international
+      expansion.
+
+  # ── Provenance & verification ──────────────────────────────────────────────
+
+  verification_status:
+    type: string
+    enum:
+      - verified
+      - inferred
+    description: >
+      Data-quality state of this record. "verified" = confirmed against the
+      resource's own site by a human or agent; "inferred" = rule-based
+      classification without direct confirmation (e.g. agent could not reach
+      the site, or relied on secondary sources). Stored as a Postgres enum
+      (verification_status_enum).
+
+  verification_notes:
+    type: string
+    description: >
+      Free-form notes on how and when verification was performed, or why a
+      record is marked inferred. Curator-facing field, not shown in the UI.
+
+  source_added_by:
+    type: string
+    enum:
+      - original
+      - net-new
+    description: >
+      Provenance of this record. "original" = present in the source state
+      sheet (~189 entries); "net-new" = added during enrichment (~47 entries).
+      NULL when provenance was not recorded (empty string in source coerced
+      to NULL). Stored as a Postgres enum (source_added_by_enum) with NULL
+      allowed.
+
+  # ── Alumni tracking ────────────────────────────────────────────────────────
+
+  notable_alumni:
+    type: array
+    items:
+      type: object
+      properties:
+        map_id:
+          type: string
+          description: >
+            Identifier of the startup in the companion startup map
+            (e.g. "lendio", "lucid"). Used to join alumni to map entries.
+        name:
+          type: string
+          description: Display name of the alumni company.
+        match_confidence:
+          type: string
+          enum:
+            - high
+            - medium
+            - low
+          description: >
+            Confidence that this alumni match is correct. "high" = direct
+            portfolio listing; "medium" = indirect evidence; "low" = inferred.
+        source:
+          type: string
+          format: uri
+          description: URL where the alumni relationship was confirmed.
+      required:
+        - map_id
+        - name
+        - match_confidence
+        - source
+    description: >
+      Startup companies that have gone through this resource (accelerators,
+      VCs, incubators). Stored as jsonb. Present on a subset of records,
+      mostly VC/accelerator/incubator entries. NULL or empty array when not
+      applicable.
+
+  alumni_source_url:
+    type: string
+    format: uri
+    description: >
+      URL of the page used to compile the notable_alumni list (e.g. a
+      portfolio page). Nullable.
+
+  alumni_check_notes:
+    type: string
+    description: >
+      Free-form notes on the alumni matching process (e.g. "Listed 32;
+      matched 5 to the map."). Curator-facing, not shown in the UI.
+
+  # ── Future use ─────────────────────────────────────────────────────────────
+
+  programs_attended:
+    type: array
+    items:
+      type: object
+      properties:
+        resource_id:
+          type: string
+          description: >
+            ID of the resource (from this same table) that the startup attended.
+        title:
+          type: string
+          description: Display name of the program or resource.
+        source:
+          type: string
+          format: uri
+          description: URL confirming the attendance relationship.
+      required:
+        - resource_id
+        - title
+        - source
+    description: >
+      Reserved for future use. Intended to track which resources a startup has
+      attended or participated in, enabling cross-referencing between the
+      resources table and the startups table. Stored as jsonb. NULL or empty
+      array in the initial import — no source data populates this field yet.
+
+  # ── Raw audit fields ───────────────────────────────────────────────────────
+
+  description_original:
+    type: string
+    description: >
+      Raw description text from the source sheet before enrichment. Preserved
+      for audit and diff purposes. Nullable.
+
+  communities_original:
+    type: string
+    description: >
+      Raw pipe-delimited communities string from the source sheet
+      (e.g. "Women|Student"). Preserved for audit. Nullable.
+
+  industries_original:
+    type: string
+    description: >
+      Raw pipe-delimited industries string from the source sheet. Preserved
+      for audit. Nullable.
+
+  locations_original:
+    type: string
+    description: >
+      Raw pipe-delimited county/location string from the source sheet.
+      Preserved for audit. Nullable.
+
+  topics_original:
+    type: string
+    description: >
+      Raw pipe-delimited topics string from the source sheet. Preserved for
+      audit. Nullable.
+
+  # ── Soft delete ────────────────────────────────────────────────────────────
+
+  deleted_at:
+    type: string
+    format: date-time
+    description: >
+      Soft-delete timestamp. NULL means the record is active. Set by
+      delete-resource; list-resources and get-resource filter to
+      deleted_at IS NULL by default. An admin-only ?include=deleted flag
+      surfaces soft-deleted rows. Index on this column keeps the default
+      filter cheap.
+
+  # ── Housekeeping ───────────────────────────────────────────────────────────
+
+  created_at:
+    type: string
+    format: date-time
+    description: >
+      Timestamp when the row was inserted. Set to now() at import time;
+      not present in the source JSON.
+
+  updated_at:
+    type: string
+    format: date-time
+    description: >
+      Timestamp of the last update to this row. Set to now() at insert and
+      updated by triggers or application logic on every write.
+
+required:
+  - id
+  - slug
+  - title
+  - primary_service
+  - service_type
+  - geographic_scope
+  - goals_served
+  - verification_status
+  - created_at
+  - updated_at
+
+naming:
+  database: resources
+  api: resource
+  frontend: Resource
+  display: Resource
+  plural:
+    database: resources
+    api: resources
+    frontend: Resources
+    display: Resources
+
+examples:
+  - file: example-funding.json
+    description: >
+      Utah Department of Workforce Services — a statewide gov-agency/talent
+      resource with no funding component, no alumni, no lat/lng.
+  - file: example-accelerator.json
+    description: >
+      Mercato Partners — a growth-stage VC with notable_alumni array,
+      funding_type equity, national scope.
+  - file: example-mentorship.json
+    description: >
+      Suazo Business Center — a bilingual mentorship/training resource with
+      multiple target_demographics, CDFI lending, multiple cities.

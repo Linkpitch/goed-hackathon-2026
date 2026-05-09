@@ -1,0 +1,419 @@
+---
+layout: admin
+title: Manage Startups
+description: Admin list of all startups with claim-status filter and per-row links to edit and claim-dispute views.
+currentSection: startups
+raw: true
+dependencies:
+  libs:
+    - /hackathon/api/api.js
+    - /hackathon/ui-shared/theme.js
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-empty-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+---
+
+<!--
+  Manage Startups
+  ===============
+
+  Admin table over api.startups.list(). Columns:
+    name | sector | stage | employees | hiring? | claim count | actions
+
+  Per-row actions:
+    - Edit (admin override) → /hackathon/admin/startups/edit?slug={slug}
+    - Claims                → /hackathon/admin/startups/claims?slug={slug}
+
+  Claim-count tradeoff
+  --------------------
+  list-startups doesn't return per-row claim counts (and can't,
+  cheaply, without a join the routine doesn't currently do). For
+  v1 hackathon scope we fan-out one api.startupClaims.listFor(id)
+  call per startup once the page lands. That's acceptable on a
+  ~220-row directory but pagination keeps the per-page count to
+  PAGE_SIZE × 1 round-trip. The fanout runs *after* the table
+  renders so the table is interactive immediately; counts fill in
+  asynchronously.
+
+  Filters:
+    sector (multi-select chip), stage (multi-select chip),
+    employees (multi-select chip), is_hiring (yes/no/any),
+    verification_status (multi-select chip), q (free text),
+    has_funding (yes/no/any), company_status (multi-select chip).
+
+  Company status default
+  ----------------------
+  list-startups defaults to active-only when company_status is
+  empty. For the admin view we want all three statuses by default
+  — admins do their data-quality work on acquired/shutdown rows.
+  So the page always sends an explicit company_status list (all
+  three values when no chips are selected, or the chip subset)
+  to defeat the routine's implicit default.
+-->
+<section style="margin: 0 auto; max-width: 1200px;" id="manage-startups">
+  <header style="margin-bottom: 24px;">
+    <h1 style="
+      font-size: clamp(1.8rem, 3vw, 2.5rem);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #ffffff;
+      margin: 0 0 6px;
+    ">Startups</h1>
+    <p style="margin: 0; color: #a8b2d1;">
+      <span v-if="!loading">{{ total.toLocaleString() }} startup<span v-if="total !== 1">s</span>{{ filterSummary }}</span>
+      <span v-else>Loading…</span>
+    </p>
+  </header>
+
+  <!-- Filters -->
+  <details
+    open
+    style="
+      background: rgba(255,255,255,0.02);
+      border: 1px solid #374355;
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-bottom: 24px;
+    "
+  >
+    <summary style="cursor: pointer; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #11DF81; font-size: 0.85rem;">Filters</summary>
+
+    <div style="margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
+      <label style="display: flex; flex-direction: column; gap: 4px;">
+        <span style="font-size: 0.75rem; color: #a8b2d1; text-transform: uppercase; letter-spacing: 0.1em;">Search</span>
+        <input
+          type="text"
+          v-model="filters.q"
+          @keydown.enter.prevent="applyFilters"
+          placeholder="name, description, tag…"
+          style="background: #242d3d; color: #ffffff; border: 1px solid #374355; border-radius: 6px; padding: 8px 10px;"
+        />
+      </label>
+
+      <label style="display: flex; flex-direction: column; gap: 4px;">
+        <span style="font-size: 0.75rem; color: #a8b2d1; text-transform: uppercase; letter-spacing: 0.1em;">Hiring?</span>
+        <select v-model="filters.is_hiring" @change="applyFilters" style="padding: 8px 10px; border-radius: 6px;">
+          <option :value="null">— any —</option>
+          <option :value="true">Yes</option>
+          <option :value="false">No</option>
+        </select>
+      </label>
+
+      <label style="display: flex; flex-direction: column; gap: 4px;">
+        <span style="font-size: 0.75rem; color: #a8b2d1; text-transform: uppercase; letter-spacing: 0.1em;">Has funding?</span>
+        <select v-model="filters.has_funding" @change="applyFilters" style="padding: 8px 10px; border-radius: 6px;">
+          <option :value="null">— any —</option>
+          <option :value="true">Yes</option>
+          <option :value="false">No</option>
+        </select>
+      </label>
+    </div>
+
+    <div style="margin-top: 14px;">
+      <span style="font-size: 0.75rem; color: #a8b2d1; text-transform: uppercase; letter-spacing: 0.1em;">Sector</span>
+      <chip-row :options="sectors" :selected="filters.sector" @change="filters.sector = $event; applyFilters()"></chip-row>
+    </div>
+
+    <div style="margin-top: 14px;">
+      <span style="font-size: 0.75rem; color: #a8b2d1; text-transform: uppercase; letter-spacing: 0.1em;">Stage</span>
+      <chip-row :options="stages" :selected="filters.stage" @change="filters.stage = $event; applyFilters()"></chip-row>
+    </div>
+
+    <div style="margin-top: 14px;">
+      <span style="font-size: 0.75rem; color: #a8b2d1; text-transform: uppercase; letter-spacing: 0.1em;">Employees</span>
+      <chip-row :options="employeesBuckets" :selected="filters.employees" @change="filters.employees = $event; applyFilters()"></chip-row>
+    </div>
+
+    <div style="margin-top: 14px;">
+      <span style="font-size: 0.75rem; color: #a8b2d1; text-transform: uppercase; letter-spacing: 0.1em;">Verification status</span>
+      <chip-row :options="verificationStatuses" :selected="filters.verification_status" @change="filters.verification_status = $event; applyFilters()"></chip-row>
+    </div>
+
+    <div style="margin-top: 14px;">
+      <span style="font-size: 0.75rem; color: #a8b2d1; text-transform: uppercase; letter-spacing: 0.1em;">Company status</span>
+      <chip-row :options="companyStatuses" :selected="filters.company_status" @change="filters.company_status = $event; applyFilters()"></chip-row>
+    </div>
+
+    <div style="margin-top: 14px;">
+      <button
+        type="button"
+        @click="resetFilters"
+        style="background: transparent; border: 1px solid #374355; color: #a8b2d1; padding: 6px 14px; border-radius: 999px; cursor: pointer; font-size: 0.85rem;"
+      >Reset</button>
+    </div>
+  </details>
+
+  <!-- Table -->
+  <hackathon-loading-state v-if="loading"></hackathon-loading-state>
+  <hackathon-error-state
+    v-else-if="error"
+    :title="'Failed to load startups'"
+    :message="error"
+  ></hackathon-error-state>
+  <hackathon-empty-state
+    v-else-if="startups.length === 0"
+    :title="'No startups match'"
+    :message="'Try clearing filters.'"
+  ></hackathon-empty-state>
+
+  <div v-else style="overflow-x: auto; border: 1px solid #374355; border-radius: 12px;">
+    <table style="width: 100%; border-collapse: collapse; min-width: 1000px;">
+      <thead>
+        <tr style="background: rgba(255,255,255,0.04); text-align: left;">
+          <th style="padding: 12px 14px; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: #a8b2d1; font-weight: 700;">Name</th>
+          <th style="padding: 12px 14px; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: #a8b2d1; font-weight: 700;">Sector</th>
+          <th style="padding: 12px 14px; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: #a8b2d1; font-weight: 700;">Stage</th>
+          <th style="padding: 12px 14px; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: #a8b2d1; font-weight: 700;">Status</th>
+          <th style="padding: 12px 14px; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: #a8b2d1; font-weight: 700;">Employees</th>
+          <th style="padding: 12px 14px; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: #a8b2d1; font-weight: 700;">Hiring</th>
+          <th style="padding: 12px 14px; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: #a8b2d1; font-weight: 700;">Claims</th>
+          <th style="padding: 12px 14px; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: #a8b2d1; font-weight: 700;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr
+          v-for="s in startups"
+          :key="s.id"
+          style="border-top: 1px solid #2a3344;"
+        >
+          <td style="padding: 12px 14px;">
+            <div style="font-weight: 600;">{{ s.name }}</div>
+            <div style="color: #a8b2d1; font-size: 0.85rem; margin-top: 2px;">{{ s.slug }}</div>
+            <div v-if="s.website" style="color: #a8b2d1; font-size: 0.78rem; margin-top: 2px;">
+              <a :href="s.website" target="_blank" rel="noopener" style="color: #A3F0AE;">{{ s.website }}</a>
+            </div>
+          </td>
+          <td style="padding: 12px 14px; color: #a8b2d1;">{{ s.sector || '—' }}</td>
+          <td style="padding: 12px 14px; color: #a8b2d1;">{{ s.stage || '—' }}</td>
+          <td style="padding: 12px 14px;">
+            <span
+              :style="statusBadgeStyle(s.company_status)"
+              :title="s.status_note || ''"
+            >{{ s.company_status || '—' }}</span>
+          </td>
+          <td style="padding: 12px 14px; color: #a8b2d1;">{{ s.employees || '—' }}</td>
+          <td style="padding: 12px 14px;">
+            <span v-if="s.is_hiring === true" style="color: #11DF81; font-weight: 600; font-size: 0.85rem;">YES</span>
+            <span v-else-if="s.is_hiring === false" style="color: #a8b2d1; font-size: 0.85rem;">no</span>
+            <span v-else style="color: #a8b2d1; font-size: 0.85rem;">—</span>
+          </td>
+          <td style="padding: 12px 14px;">
+            <span v-if="claimCounts[s.id] === undefined" style="color: #a8b2d1; font-size: 0.85rem;">…</span>
+            <span v-else-if="claimCounts[s.id] === null" style="color: #ff6b6b; font-size: 0.85rem;" :title="claimErrors[s.id] || 'Failed to load claim count'">err</span>
+            <span v-else style="color: #ffffff; font-weight: 600;">{{ claimCounts[s.id] }}</span>
+          </td>
+          <td style="padding: 12px 14px;">
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <a
+                :href="'/hackathon/admin/startups/edit?slug=' + encodeURIComponent(s.slug)"
+                style="background: #11DF81; color: #0D192D; text-decoration: none; padding: 4px 12px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;"
+              >Edit</a>
+              <a
+                :href="'/hackathon/admin/startups/claims?slug=' + encodeURIComponent(s.slug)"
+                style="background: transparent; color: #A3F0AE; text-decoration: none; padding: 4px 12px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; border: 1px solid #374355;"
+              >Claims</a>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  <div v-if="!loading && total > pageSize" style="margin-top: 16px; display: flex; gap: 10px; align-items: center; justify-content: flex-end; color: #a8b2d1;">
+    <span>Page {{ page }} of {{ pageCount }}</span>
+    <button type="button" :disabled="page <= 1" @click="goToPage(page - 1)" style="background: transparent; border: 1px solid #374355; color: inherit; padding: 6px 14px; border-radius: 6px; cursor: pointer;">← Prev</button>
+    <button type="button" :disabled="page >= pageCount" @click="goToPage(page + 1)" style="background: transparent; border: 1px solid #374355; color: inherit; padding: 6px 14px; border-radius: 6px; cursor: pointer;">Next →</button>
+  </div>
+</section>
+
+<script type="module">
+  import api, { HackathonApiError } from 'hackathon--api--api';
+  const { createApp, defineComponent } = window.Vue;
+
+  // Closed enums (mirror startup model)
+  const SECTORS = ['b2b-software','bio-medtech','consumer','energy','fintech','marketplaces','security'];
+  const STAGES = ['bootstrapped','pre-seed','seed','series-a','series-b','series-c','series-d-plus'];
+  const EMPLOYEES = ['2-10','11-50','51-200','201-500','501-1000','1000-5000'];
+  const VERIFICATION_STATUSES = ['imported','scraped','verified'];
+  const COMPANY_STATUSES = ['active','acquired','shutdown'];
+  const PAGE_SIZE = 50;
+
+  const ChipRow = defineComponent({
+    props: { options: Array, selected: Array },
+    emits: ['change'],
+    methods: {
+      toggle(v) {
+        const next = this.selected.includes(v) ? this.selected.filter((x) => x !== v) : [...this.selected, v];
+        this.$emit('change', next);
+      },
+    },
+    template: `
+      <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px;">
+        <button
+          v-for="v in options"
+          :key="v"
+          type="button"
+          @click="toggle(v)"
+          :style="selected.includes(v)
+            ? 'background:#11DF81;color:#0D192D;border:1px solid #11DF81;font-weight:700;padding:4px 10px;border-radius:999px;cursor:pointer;font-size:0.85rem;'
+            : 'background:transparent;color:#a8b2d1;border:1px solid #374355;padding:4px 10px;border-radius:999px;cursor:pointer;font-size:0.85rem;'"
+        >{{ v }}</button>
+      </div>
+    `,
+  });
+
+  function emptyFilters() {
+    return {
+      q: '',
+      sector: [],
+      stage: [],
+      employees: [],
+      verification_status: [],
+      // Empty company_status array means "show all three" in this UI;
+      // fetch() always sends an explicit list to defeat the routine's
+      // active-only default.
+      company_status: [],
+      is_hiring: null,
+      has_funding: null,
+    };
+  }
+
+  createApp({
+    components: { 'chip-row': ChipRow },
+    data() {
+      return {
+        startups: [],
+        total: 0,
+        loading: true,
+        error: null,
+        page: 1,
+        pageSize: PAGE_SIZE,
+
+        filters: emptyFilters(),
+
+        sectors: SECTORS,
+        stages: STAGES,
+        employeesBuckets: EMPLOYEES,
+        verificationStatuses: VERIFICATION_STATUSES,
+        companyStatuses: COMPANY_STATUSES,
+
+        // Per-startup claim counts populated asynchronously after the
+        // table renders. undefined = not loaded yet, null = error.
+        claimCounts: {},
+        claimErrors: {},
+      };
+    },
+    computed: {
+      pageCount() { return Math.max(1, Math.ceil(this.total / this.pageSize)); },
+      filterSummary() {
+        const parts = [];
+        if (this.filters.q) parts.push(`"${this.filters.q}"`);
+        if (this.filters.sector.length) parts.push('sector: ' + this.filters.sector.join('+'));
+        if (this.filters.stage.length) parts.push('stage: ' + this.filters.stage.join('+'));
+        if (this.filters.employees.length) parts.push('emp: ' + this.filters.employees.join('+'));
+        if (this.filters.verification_status.length) parts.push('verif: ' + this.filters.verification_status.join('+'));
+        if (this.filters.company_status.length) parts.push('status: ' + this.filters.company_status.join('+'));
+        if (this.filters.is_hiring !== null) parts.push(this.filters.is_hiring ? 'hiring' : 'not hiring');
+        if (this.filters.has_funding !== null) parts.push(this.filters.has_funding ? 'funded' : 'no funding');
+        return parts.length ? ` · filtered: ${parts.join(', ')}` : '';
+      },
+    },
+    async mounted() {
+      await this.fetch();
+    },
+    methods: {
+      async fetch() {
+        this.loading = true;
+        this.error = null;
+        this.claimCounts = {};
+        this.claimErrors = {};
+        try {
+          const input = { limit: this.pageSize, offset: (this.page - 1) * this.pageSize };
+          if (this.filters.q.trim()) input.q = this.filters.q.trim();
+          if (this.filters.sector.length) input.sector = [...this.filters.sector];
+          if (this.filters.stage.length) input.stage = [...this.filters.stage];
+          if (this.filters.employees.length) input.employees = [...this.filters.employees];
+          if (this.filters.verification_status.length) input.verification_status = [...this.filters.verification_status];
+          // Always send an explicit company_status list. Empty chip selection
+          // means "show all three" — we still send all three values so the
+          // routine doesn't fall back to its active-only default.
+          input.company_status = this.filters.company_status.length
+            ? [...this.filters.company_status]
+            : [...COMPANY_STATUSES];
+          if (this.filters.is_hiring !== null) input.is_hiring = this.filters.is_hiring;
+          if (this.filters.has_funding !== null) input.has_funding = this.filters.has_funding;
+
+          const out = await api.startups.list(input);
+          this.startups = out.startups;
+          this.total = out.total;
+
+          // Fire-and-forget claim-count fanout (after the table renders).
+          this.fetchClaimCounts();
+        } catch (e) {
+          this.error = formatError(e);
+        } finally {
+          this.loading = false;
+        }
+      },
+      async fetchClaimCounts() {
+        // One call per startup. Throttle to 5 concurrent to stay friendly
+        // on the laptop-grade hackathon backend.
+        const queue = [...this.startups];
+        const workers = Array.from({ length: 5 }, async () => {
+          while (queue.length) {
+            const s = queue.shift();
+            if (!s) return;
+            try {
+              const claims = await api.startupClaims.listFor(s.id);
+              const active = claims.filter((c) => !c.revoked_at).length;
+              this.claimCounts[s.id] = active;
+            } catch (e) {
+              this.claimCounts[s.id] = null;
+              this.claimErrors[s.id] = formatError(e);
+            }
+          }
+        });
+        await Promise.all(workers);
+      },
+      applyFilters() {
+        this.page = 1;
+        this.fetch();
+      },
+      resetFilters() {
+        this.filters = emptyFilters();
+        this.applyFilters();
+      },
+      goToPage(p) {
+        if (p < 1 || p > this.pageCount) return;
+        this.page = p;
+        this.fetch();
+      },
+      statusBadgeStyle(status) {
+        const base = 'display:inline-block;padding:2px 10px;border-radius:999px;font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;border:1px solid;';
+        switch (status) {
+          case 'active':
+            // Neutral so it doesn't compete with the green "Hiring YES".
+            return base + 'color:#a8b2d1;border-color:#374355;background:rgba(255,255,255,0.03);';
+          case 'acquired':
+            return base + 'color:#ffb454;border-color:#ffb454;background:rgba(255,180,84,0.08);';
+          case 'shutdown':
+            return base + 'color:#ff6b6b;border-color:#ff6b6b;background:rgba(255,107,107,0.08);';
+          default:
+            return base + 'color:#a8b2d1;border-color:#374355;background:transparent;';
+        }
+      },
+    },
+  }).mount('#manage-startups');
+
+  function formatError(e) {
+    if (e instanceof HackathonApiError) {
+      if (e.status === 401) return 'Session expired.';
+      if (e.status === 403) return 'Admin access required.';
+      return `${e.message} (HTTP ${e.status})`;
+    }
+    return (e && e.message) || String(e);
+  }
+</script>

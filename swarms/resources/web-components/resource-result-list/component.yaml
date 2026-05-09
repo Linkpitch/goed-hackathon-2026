@@ -1,0 +1,23 @@
+name: resource-result-list
+description: >
+  Canonical, deterministic posture-driven result list for the Resources
+  Navigator. Accepts an API-shaped filter object, calls /hackathon/api
+  list-resources, and renders one shared <hackathon-resource-card> per
+  match. Card grid: 1 col mobile, 2 col tablet, 3 col desktop, equal-
+  height. Pagination via "Show more" button (not infinite scroll).
+  Loading / empty / error states use the ui-shared state components.
+  Card taps are translated from the shared card's {slug, id} payload
+  to this list's {resource_id, slug} `resource-select` event.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js
+    - /hackathon/api/api.js
+  components:
+    - /hackathon/ui-shared/hackathon-resource-card.js
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-empty-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+  dataModels:
+    - project: hackathon
+      model: resource

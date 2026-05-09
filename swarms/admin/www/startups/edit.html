@@ -1,0 +1,632 @@
+---
+layout: admin
+title: Admin Edit Startup
+description: Admin override edit of any startup. Uses the shared startup form.
+currentSection: startups
+raw: true
+dependencies:
+  libs:
+    - /hackathon/api/api.js
+    - /hackathon/ui-shared/theme.js
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+    - /hackathon/ui-shared/hackathon-startup-form.js
+---
+
+<!--
+  Admin Edit Startup
+  ==================
+
+  URL: /hackathon/admin/startups/edit?slug={slug}
+
+  Same shape as the founder edit page, but admin-gated. Loads the
+  startup via api.startups.get({slug}), pre-fills the shared
+  <hackathon-startup-form mode="edit"> component, and on submit calls
+  api.startups.update().
+
+  Claim-required tradeoff
+  -----------------------
+  The update-startup routine currently requires the caller to have an
+  active claim on the startup. Admins typically don't. Two options were
+  considered:
+    1. Auto-claim every startup the admin edits (intrusive, pollutes
+       the claim audit trail).
+    2. Add an admin-override path on the routine (correct but requires
+       backend work).
+  For hackathon scope we take option 3: try the update, and if it 403s,
+  surface a clear inline banner explaining why and pointing the admin
+  at api.startups.claim() if they really need to push the change.
+  Tracked as TODO inline.
+
+  Photo / logo uploads use api.startups.uploadAsset; same caveat —
+  the routine requires an active claim. The form still wires the
+  handler so the upload works once the admin claims the startup.
+
+  Admin-only fields (lifecycle vs funding detail)
+  -----------------------------------------------
+  The Startup model carries two genuinely admin-only fields,
+  `company_status` and `status_note`, that the founder-facing
+  update-startup routine deliberately excludes from its writable
+  whitelist (see swarms/api/routines/update-startup/main.go —
+  the writableFields map's comment block calls this out). There
+  is no admin-update-startup routine yet, so right now NO
+  endpoint can save these two fields.
+
+  We render them as DISABLED inputs below the shared form with
+  an inline gap banner, so the intended admin UI shape is visible
+  to reviewers but we don't fake the save. Follow-up: build
+  /hackathon/api/admin-update-startup (admin-required middleware,
+  no claim check, wider whitelist including company_status +
+  status_note) and flip these fields to enabled.
+
+  The other new model fields — funding_last_round_year,
+  funding_last_round_series, open_positions_count — ARE on
+  update-startup's whitelist, so they appear here as enabled
+  admin-only inputs and submit through api.startups.update()
+  alongside the shared-form patch. They're intentionally not in
+  the founder-facing shared form (scope: founders edit their own
+  pitch; funding/hiring numbers are admin curation territory).
+-->
+<section style="margin: 0 auto; max-width: 1100px;" id="admin-edit-startup">
+  <header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 24px;">
+    <div>
+      <a href="/hackathon/admin/startups" style="color: #A3F0AE; font-size: 0.85rem; text-decoration: underline;">← All startups</a>
+      <h1 style="
+        font-size: clamp(1.6rem, 3vw, 2.3rem);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #ffffff;
+        margin: 6px 0 0;
+      ">
+        <span v-if="loading">Edit startup</span>
+        <span v-else>{{ startup.name || slug }}</span>
+      </h1>
+      <p v-if="!loading && startup.slug" style="margin: 6px 0 0; color: #a8b2d1; font-size: 0.85rem;">
+        slug: <code style="color: #A3F0AE; background: rgba(255,255,255,0.04); padding: 1px 6px; border-radius: 4px;">{{ startup.slug }}</code>
+      </p>
+    </div>
+    <div v-if="!loading" style="display: flex; gap: 10px;">
+      <a
+        :href="'/hackathon/admin/startups/claims?slug=' + encodeURIComponent(slug)"
+        style="background: transparent; color: #A3F0AE; text-decoration: none; padding: 10px 20px; border-radius: 999px; font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; border: 2px solid #374355;"
+      >View claims</a>
+    </div>
+  </header>
+
+  <hackathon-loading-state v-if="loading"></hackathon-loading-state>
+  <hackathon-error-state
+    v-else-if="loadError"
+    :title="'Failed to load startup'"
+    :message="loadError"
+  ></hackathon-error-state>
+
+  <div v-else>
+    <!-- Save banners -->
+    <p v-if="saveError" style="background: rgba(255,107,107,0.1); border: 1px solid #ff6b6b; color: #ff6b6b; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px;">{{ saveError }}</p>
+
+    <!-- 403 banner — explains the claim-required current state -->
+    <div
+      v-if="claimRequired"
+      style="background: rgba(229,161,26,0.1); border: 1px solid #E5A11A; color: #E5A11A; padding: 14px 16px; border-radius: 8px; margin-bottom: 16px;"
+    >
+      <div style="font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.85rem; margin-bottom: 6px;">Admin claim required</div>
+      <p style="margin: 0 0 10px; color: #ffffff;">
+        The update-startup routine requires the caller to have an active claim on this startup.
+        Admins are not auto-claimed for safety. Click below to claim this startup as an admin —
+        you'll be added as the primary owner, after which save will work.
+      </p>
+      <button
+        type="button"
+        @click="adminClaim"
+        :disabled="claiming"
+        style="background: #E5A11A; color: #0D192D; border: 2px solid #E5A11A; padding: 8px 16px; border-radius: 999px; cursor: pointer; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.8rem;"
+      >
+        <span v-if="claiming">Claiming…</span>
+        <span v-else>Claim as admin</span>
+      </button>
+      <p style="margin: 8px 0 0; color: #a8b2d1; font-size: 0.78rem; font-style: italic;">
+        TODO: add a true admin-override path on update-startup so admins
+        can edit without polluting the claims table.
+      </p>
+    </div>
+
+    <p v-if="saveSuccess" style="background: rgba(17,223,129,0.1); border: 1px solid #11DF81; color: #11DF81; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px;">Saved.</p>
+
+    <!--
+      Shared startup form. Lit web component; we hand it the loaded
+      startup object as a property and listen for the `submit` event
+      whose detail is the patch object.
+    -->
+    <hackathon-startup-form
+      ref="form"
+      mode="edit"
+      @submit="onSubmit"
+    ></hackathon-startup-form>
+
+    <!--
+      Admin-only — Funding & hiring detail
+      ====================================
+      These three fields are on update-startup's writable whitelist
+      (see swarms/api/routines/update-startup/main.go) but are not
+      surfaced by the shared founder form. Edits here are merged into
+      the shared form's patch on submit and saved through
+      api.startups.update() in the same call.
+    -->
+    <section style="
+      max-width: 760px; margin: 24px auto 0; padding: 24px 32px;
+      background: rgba(255,255,255,0.02); border: 1px solid #374355;
+      border-radius: 12px;
+    ">
+      <header style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px;">
+        <div style="font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.15em; color: #11DF81;">
+          Funding &amp; hiring detail
+        </div>
+        <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.18em; color: #A3F0AE;">
+          Admin-only
+        </div>
+      </header>
+      <p style="margin: 0 0 18px; color: #a8b2d1; font-size: 0.85rem;">
+        These fields aren't shown on the founder edit form. They save
+        through the same update-startup call as the rest of this page.
+      </p>
+
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px;">
+        <!-- Funding last round series — closed 9-value mixed-case enum -->
+        <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0;">
+          <label for="f-admin-funding-series" style="font-size: 0.85rem; font-weight: 600; color: #ffffff;">
+            Funding last round series
+          </label>
+          <select
+            id="f-admin-funding-series"
+            v-model="adminFields.funding_last_round_series"
+            style="
+              width: 100%; padding: 11px 14px; box-sizing: border-box;
+              background: #242d3d; color: #474747; border: 1px solid #374355;
+              border-radius: 8px; font-size: 1rem; font-family: inherit;
+              appearance: none; padding-right: 32px;
+              background-image:
+                linear-gradient(45deg, transparent 50%, #a8b2d1 50%),
+                linear-gradient(135deg, #a8b2d1 50%, transparent 50%);
+              background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+              background-size: 5px 5px, 5px 5px;
+              background-repeat: no-repeat;
+            "
+          >
+            <option :value="null">— not set —</option>
+            <option value="Bootstrapped">Bootstrapped</option>
+            <option value="Pre-seed">Pre-seed</option>
+            <option value="Seed">Seed</option>
+            <option value="Series A">Series A</option>
+            <option value="Series B">Series B</option>
+            <option value="Series C">Series C</option>
+            <option value="Series D">Series D</option>
+            <option value="Series E+">Series E+</option>
+            <option value="Acquired">Acquired</option>
+          </select>
+          <div style="font-size: 0.8rem; color: #a8b2d1;">
+            Mixed-case display labels from the enrichment pipeline.
+          </div>
+        </div>
+
+        <!-- Funding last round year — 1900–2030 -->
+        <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0;">
+          <label for="f-admin-funding-year" style="font-size: 0.85rem; font-weight: 600; color: #ffffff;">
+            Funding last round year
+          </label>
+          <input
+            id="f-admin-funding-year"
+            type="number"
+            min="1900"
+            max="2030"
+            step="1"
+            placeholder="e.g. 2023"
+            :value="adminFields.funding_last_round_year ?? ''"
+            @input="onAdminIntInput('funding_last_round_year', $event)"
+            style="
+              width: 100%; padding: 11px 14px; box-sizing: border-box;
+              background: #242d3d; color: #ffffff; border: 1px solid #374355;
+              border-radius: 8px; font-size: 1rem; font-family: inherit;
+            "
+          />
+          <div style="font-size: 0.8rem; color: #a8b2d1;">
+            Year of the most recent funding round.
+          </div>
+        </div>
+
+        <!-- Open positions count — nonnegative integer -->
+        <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0;">
+          <label for="f-admin-open-positions" style="font-size: 0.85rem; font-weight: 600; color: #ffffff;">
+            Open positions count
+          </label>
+          <input
+            id="f-admin-open-positions"
+            type="number"
+            min="0"
+            step="1"
+            placeholder="e.g. 5"
+            :value="adminFields.open_positions_count ?? ''"
+            @input="onAdminIntInput('open_positions_count', $event)"
+            style="
+              width: 100%; padding: 11px 14px; box-sizing: border-box;
+              background: #242d3d; color: #ffffff; border: 1px solid #374355;
+              border-radius: 8px; font-size: 1rem; font-family: inherit;
+            "
+          />
+          <div style="font-size: 0.8rem; color: #a8b2d1;">
+            Zero means checked-and-no-roles. Empty means unknown.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!--
+      Admin-only — Lifecycle (DISABLED)
+      =================================
+      `company_status` and `status_note` are deliberately excluded
+      from update-startup's whitelist, and no admin-update-startup
+      routine exists yet. We render the inputs as disabled with a
+      visible gap banner so the intended UI shape is reviewable
+      without faking the save.
+    -->
+    <section style="
+      max-width: 760px; margin: 24px auto 0; padding: 24px 32px;
+      background: rgba(255,255,255,0.02); border: 1px solid #374355;
+      border-radius: 12px;
+    ">
+      <header style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px;">
+        <div style="font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.15em; color: #11DF81;">
+          Lifecycle
+        </div>
+        <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.18em; color: #A3F0AE;">
+          Admin-only
+        </div>
+      </header>
+
+      <!--
+        Gap banner — same yellow style as the claim-required banner
+        above for visual consistency. This is a real backend gap; do
+        not silently drop these values into the patch.
+      -->
+      <div style="
+        background: rgba(229,161,26,0.1); border: 1px solid #E5A11A;
+        color: #E5A11A; padding: 14px 16px; border-radius: 8px;
+        margin-bottom: 18px;
+      ">
+        <div style="font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.85rem; margin-bottom: 6px;">Save not wired yet</div>
+        <p style="margin: 0; color: #ffffff;">
+          The <code>company_status</code> and <code>status_note</code>
+          fields are admin-curation territory and are excluded from
+          <code>update-startup</code>'s writable whitelist by design.
+          No <code>admin-update-startup</code> routine exists yet, so
+          right now no endpoint can save these two fields. Inputs
+          below show the current values for reference.
+        </p>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr; gap: 18px;">
+        <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0;">
+          <label for="f-admin-company-status" style="font-size: 0.85rem; font-weight: 600; color: #ffffff;">
+            Company status
+          </label>
+          <select
+            id="f-admin-company-status"
+            disabled
+            :value="startup.company_status || ''"
+            style="
+              width: 100%; padding: 11px 14px; box-sizing: border-box;
+              background: #242d3d; color: #474747; border: 1px solid #374355;
+              border-radius: 8px; font-size: 1rem; font-family: inherit;
+              opacity: 0.6; cursor: not-allowed;
+              appearance: none; padding-right: 32px;
+              background-image:
+                linear-gradient(45deg, transparent 50%, #a8b2d1 50%),
+                linear-gradient(135deg, #a8b2d1 50%, transparent 50%);
+              background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+              background-size: 5px 5px, 5px 5px;
+              background-repeat: no-repeat;
+            "
+          >
+            <option value="">— not set —</option>
+            <option value="active">active</option>
+            <option value="acquired">acquired</option>
+            <option value="shutdown">shutdown</option>
+          </select>
+          <div style="font-size: 0.8rem; color: #a8b2d1;">
+            Lifecycle status of the company itself. Distinct from
+            verification_status (data quality).
+          </div>
+        </div>
+
+        <!--
+          status_note becomes "relevant" when status != active. We
+          render it always (so the field is discoverable) but show a
+          contextual hint and a softer presentation when status is
+          active or unset, since acquired/shutdown is when the note
+          actually carries explanatory weight.
+        -->
+        <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0;">
+          <label for="f-admin-status-note" style="font-size: 0.85rem; font-weight: 600; color: #ffffff;">
+            Status note
+          </label>
+          <textarea
+            id="f-admin-status-note"
+            disabled
+            :value="startup.status_note || ''"
+            placeholder="e.g. Acquired by Motorola Solutions in Nov 2025."
+            style="
+              width: 100%; min-height: 80px; padding: 11px 14px;
+              box-sizing: border-box; background: #242d3d; color: #ffffff;
+              border: 1px solid #374355; border-radius: 8px;
+              font-size: 1rem; font-family: inherit; line-height: 1.5;
+              resize: vertical; opacity: 0.6; cursor: not-allowed;
+            "
+          ></textarea>
+          <div style="font-size: 0.8rem; color: #a8b2d1;">
+            <span v-if="isNonActiveStatus">Required-ish for non-active status — use to explain the change.</span>
+            <span v-else>Free-text. Becomes relevant when status is acquired or shutdown.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <p v-if="saving" style="margin: 16px 0 0; color: #a8b2d1; text-align: right; font-style: italic;">
+      Saving…
+    </p>
+  </div>
+</section>
+
+<!--
+  Load the startup-form web-component bundle. The admin layout only
+  loads the four common components (page-shell + loading/empty/error
+  states); the startup form is page-specific so it has to be loaded
+  here. Without this <script> tag the <hackathon-startup-form> element
+  would render but never upgrade — it would show as a blank gap below
+  the page heading. Declaring it under `dependencies.components` in
+  front matter is necessary (feeds the import map + dep graph) but
+  not sufficient — declaring ≠ loading.
+-->
+<script type="module" src="/hackathon/ui-shared/hackathon-startup-form.js"></script>
+
+<script type="module">
+  import api, { HackathonApiError } from 'hackathon--api--api';
+  const { createApp, nextTick } = window.Vue;
+
+  function getQuerySlug() {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('slug') || '';
+  }
+
+  const app = createApp({
+    data() {
+      return {
+        slug: getQuerySlug(),
+        startup: {},
+        loading: true,
+        loadError: null,
+        saving: false,
+        saveError: null,
+        saveSuccess: false,
+        claimRequired: false,
+        claiming: false,
+        // Admin-only fields not surfaced by the shared founder form.
+        // Hydrated from the loaded startup in mounted() and merged
+        // into the submit patch in onSubmit(). The lifecycle pair
+        // (company_status, status_note) is intentionally NOT in this
+        // bag — they're rendered as disabled inputs bound directly
+        // to startup.* and never sent on the wire (no save path
+        // exists; see the gap banner in the template).
+        adminFields: {
+          funding_last_round_series: null,
+          funding_last_round_year:   null,
+          open_positions_count:      null,
+        },
+        adminFieldsInitial: {
+          funding_last_round_series: null,
+          funding_last_round_year:   null,
+          open_positions_count:      null,
+        },
+      };
+    },
+    computed: {
+      // Hint flag for the status_note panel: when the company status
+      // is acquired/shutdown the note becomes the load-bearing
+      // explanation, so we soften copy when it's active/unset.
+      isNonActiveStatus() {
+        const s = (this.startup && this.startup.company_status) || '';
+        return s !== '' && s !== 'active';
+      },
+    },
+    async mounted() {
+      if (!this.slug) {
+        this.loading = false;
+        this.loadError = 'Missing ?slug= query parameter.';
+        return;
+      }
+      try {
+        const out = await api.startups.get({ slug: this.slug });
+        this.startup = out.startup;
+        // Hydrate admin-only field state from the loaded startup so
+        // we can later compute a diff-style patch (only send fields
+        // the admin actually changed, matching the shared form's
+        // edit-mode semantics).
+        const a = {
+          funding_last_round_series: this.startup.funding_last_round_series ?? null,
+          funding_last_round_year:   this.startup.funding_last_round_year   ?? null,
+          open_positions_count:      this.startup.open_positions_count      ?? null,
+        };
+        this.adminFields = { ...a };
+        this.adminFieldsInitial = { ...a };
+      } catch (e) {
+        this.loadError = formatError(e);
+        return;
+      } finally {
+        this.loading = false;
+      }
+
+      // IMPORTANT: flip `loading` to false BEFORE trying to grab the
+      // form ref. The <hackathon-startup-form> element is rendered
+      // inside `<div v-else>` (i.e. `v-if="!loading"`), so it does
+      // not exist in the DOM while loading is true. If we awaited
+      // nextTick() inside the `try` block above, Vue would still be
+      // queueing a render with loading=true and $refs.form would be
+      // undefined — silently skipping the assignment and leaving the
+      // form blank. Wait for the post-loading render here, then
+      // hand the loaded startup object to the form as a Lit reactive
+      // property.
+      await nextTick();
+      const form = this.$refs.form;
+      if (form) {
+        form.startup = this.startup;
+        // Wire the asset upload handlers — same approach as the
+        // founder edit page. Will 403 without a claim; the form
+        // surfaces those errors inline already.
+        form.logoUploadHandler  = (file) => this.uploadAsset(file, 'logo');
+        form.photoUploadHandler = (file) => this.uploadAsset(file, 'photo');
+      }
+    },
+    methods: {
+      // Numeric input handler for admin int fields. Empty string → null
+      // (preserves the model's nullable semantics); otherwise parseInt.
+      // NaN also collapses to null so a half-typed value doesn't poison
+      // the patch.
+      onAdminIntInput(field, ev) {
+        const raw = (ev.target.value ?? '').toString().trim();
+        if (raw === '') {
+          this.adminFields = { ...this.adminFields, [field]: null };
+          return;
+        }
+        const n = parseInt(raw, 10);
+        this.adminFields = {
+          ...this.adminFields,
+          [field]: Number.isNaN(n) ? null : n,
+        };
+      },
+
+      // Compute the diff patch for admin-only fields: only include
+      // fields whose current value differs from the loaded value.
+      // Mirrors the shared form's _diffPatch() semantics so we don't
+      // overwrite untouched columns with stale values.
+      adminPatch() {
+        const out = {};
+        for (const k of Object.keys(this.adminFields)) {
+          if (this.adminFields[k] !== this.adminFieldsInitial[k]) {
+            out[k] = this.adminFields[k];
+          }
+        }
+        return out;
+      },
+
+      async onSubmit(ev) {
+        // The form emits CustomEvent<{ patch: {...} }> — Vue's @submit
+        // catches it and ev is the CustomEvent.
+        const formPatch = (ev && ev.detail && ev.detail.patch) || ev?.detail || {};
+        if (!formPatch || typeof formPatch !== 'object') {
+          this.saveError = 'Form did not provide a patch object.';
+          return;
+        }
+
+        // Merge in admin-only fields the founder form doesn't render.
+        // company_status / status_note are intentionally absent —
+        // there is no save path for them yet (see gap banner).
+        const patch = { ...formPatch, ...this.adminPatch() };
+
+        if (Object.keys(patch).length === 0) {
+          // Nothing changed — don't bother the routine, which would
+          // 400 with "no editable fields supplied".
+          this.saveSuccess = true;
+          setTimeout(() => { this.saveSuccess = false; }, 2500);
+          return;
+        }
+
+        this.saving = true;
+        this.saveError = null;
+        this.saveSuccess = false;
+        this.claimRequired = false;
+
+        try {
+          const updated = await api.startups.update({ id: this.startup.id, ...patch });
+          this.startup = updated;
+          // Re-prime the form with the freshly saved state.
+          const form = this.$refs.form;
+          if (form) form.startup = updated;
+          // Re-baseline admin-only fields so subsequent saves diff
+          // against the freshly persisted values.
+          const a = {
+            funding_last_round_series: updated.funding_last_round_series ?? null,
+            funding_last_round_year:   updated.funding_last_round_year   ?? null,
+            open_positions_count:      updated.open_positions_count      ?? null,
+          };
+          this.adminFields = { ...a };
+          this.adminFieldsInitial = { ...a };
+          this.saveSuccess = true;
+          setTimeout(() => { this.saveSuccess = false; }, 2500);
+        } catch (e) {
+          if (e instanceof HackathonApiError && e.status === 403) {
+            this.claimRequired = true;
+          }
+          this.saveError = formatError(e);
+        } finally {
+          this.saving = false;
+        }
+      },
+      async adminClaim() {
+        this.claiming = true;
+        this.saveError = null;
+        try {
+          const r = await api.startups.claim({ slug: this.slug });
+          if (r.claim_status === 'primary' || r.claim_status === 'granted') {
+            this.claimRequired = false;
+            this.saveError = null;
+            // Show a brief notice; user should retry save.
+            this.saveSuccess = true;
+            setTimeout(() => { this.saveSuccess = false; }, 2500);
+          } else {
+            this.saveError = `Claim returned status: ${r.claim_status}` + (r.error ? ` — ${r.error}` : '');
+          }
+        } catch (e) {
+          this.saveError = formatError(e);
+        } finally {
+          this.claiming = false;
+        }
+      },
+      async uploadAsset(file, type) {
+        // Read the file as base64.
+        const dataUrl = await new Promise((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(r.result);
+          r.onerror = () => reject(r.error);
+          r.readAsDataURL(file);
+        });
+        const m = /^data:([^;]+);base64,(.+)$/.exec(String(dataUrl));
+        if (!m) throw new Error('Failed to read file as base64.');
+        const [, contentType, b64] = m;
+        const out = await api.startups.uploadAsset({
+          startup_id: this.startup.id,
+          asset_type: type,
+          content_type: contentType,
+          data: b64,
+          filename: file.name,
+        });
+        return out.asset_url;
+      },
+    },
+  });
+
+  // Tell Vue not to warn about <hackathon-*> tags — they're our custom
+  // elements, registered by the bundles loaded above. Without this Vue
+  // would emit "Failed to resolve component" warnings on every render.
+  app.config.compilerOptions.isCustomElement = (tag) => tag.startsWith('hackathon-');
+  app.mount('#admin-edit-startup');
+
+  function formatError(e) {
+    if (e instanceof HackathonApiError) {
+      if (e.status === 401) return 'Session expired.';
+      if (e.status === 403) return 'Update refused: this admin does not currently hold a claim on the startup. See banner above.';
+      if (e.field) return `${e.field}: ${e.message}`;
+      return `${e.message} (HTTP ${e.status})`;
+    }
+    return (e && e.message) || String(e);
+  }
+</script>

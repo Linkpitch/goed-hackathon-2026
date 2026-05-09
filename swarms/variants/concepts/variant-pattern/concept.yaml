@@ -1,0 +1,11 @@
+id: variant-pattern
+name: Variant Pattern
+shortDescription: Hard rules every design variant under /hackathon/variants must follow — layout, manifest, allowed dependencies, and isolation guarantees.
+content: concept.md
+tags:
+  - architecture
+  - frontend
+  - hackathon
+relatedConcepts:
+  - /alera/swarms/swarm
+  - /hackathon/hackathon-overview

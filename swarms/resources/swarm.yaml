@@ -1,0 +1,57 @@
+uri: /hackathon/resources
+name: Resources Navigator
+description: |
+  The canonical, production-shape Resources Navigator for the Utah
+  Startup State hackathon build. Identity-by-posture chips above the
+  fold (Just Starting / Growing / Raising / Scaling / Just Exploring),
+  deterministic results below, no chat. Founders land cold and within
+  two minutes every persona — Jordan, Maria, Marcus, Priya, David,
+  Amir — sees a curated shortlist that fits their posture, without
+  filter archaeology and without a quiz funnel.
+
+  This swarm is the production shape that the resources-posture
+  variant explored toward. It is NOT another variant: it lives
+  directly under /hackathon as a first-class sibling of /hackathon/api,
+  /hackathon/admin, and /hackathon/ui-shared. The variants under
+  /hackathon/variants/* (resources-posture, resources-posture-chat,
+  resources-quiz) continue to exist as design exploration; this swarm
+  does not depend on or modify them.
+
+  Shape:
+    - Above the fold: five tall, breathable posture chips,
+      single-select. "Just Exploring" is a peer chip and the implicit
+      default before any chip is tapped.
+    - Below the fold: results re-render deterministically from the
+      active posture's hand-curated bundle. No loading screen, no
+      empty state — Just Exploring is always a valid result set.
+    - No chat. The chip-mutation chat lane is intentionally dropped
+      from the canonical product.
+
+  Dependencies (informational, not declared):
+    - /hackathon/ui-shared — theme tokens, page shell, state
+      components, and the shared hackathon-resource-card visual that
+      resource-result-list renders.
+    - /hackathon/api — list-resources (no API extensions needed; the
+      existing routine already carries every filter the posture
+      bundles require).
+
+  Out of scope (explicitly cut from the canonical product):
+    - Chat / structured-state chat
+    - Map view (regions_served is a set, not a coordinate)
+    - Persona "I am a..." cards
+    - Faceted filter sidebar as primary UI
+    - Multi-step quiz funnel
+
+  Planned members (created by separate child dispatches; auto-
+  discovered from this swarm's directory once they land):
+    Web pages (in www/):
+      - index — hosts chip state and result list
+    Web components (in web-components/):
+      - posture-chip-grid — five-chip web component
+      - resource-result-list — deterministic bundle-driven list,
+        renders /hackathon/ui-shared/hackathon-resource-card
+    Concepts (in concepts/):
+      - posture-bundles — the five posture → filter mappings, plus
+        the Just Exploring curated browse rules
+      - resources-overview — product description, chips-only
+        contract, editorial debt, and what was cut

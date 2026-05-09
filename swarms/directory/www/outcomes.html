@@ -1,0 +1,386 @@
+---
+title: Utah Startup Outcomes
+description: Utah's acquired startups — the ecosystem's exit history, year by year.
+dependencies:
+  libs:
+    - /hackathon/ui-shared/theme.js
+    - /hackathon/api/api.js
+    - /webapp-core/webapp-core.js
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-empty-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+    - /hackathon/ui-shared/hackathon-startup-card.js
+    - /hackathon/directory/startup-card-row.js
+    - /hackathon/directory/browse-grid.js
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Utah Startup Outcomes</title>
+  <meta name="description" content="Utah's acquired startups — the ecosystem's exit history, year by year.">
+
+  <meta name="webapp-core-app" content="hackathon">
+
+  <!--
+    Import map for this page's declared dependencies. REQUIRED. Must
+    come BEFORE any <script type="module"> tag.
+  -->
+  {{ .dependenciesImportMap }}
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg, #0d192d);
+      color: var(--text, #ffffff);
+      font-family: var(--font-family-base, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+      font-size: var(--font-size-base, 18px);
+      line-height: var(--line-height-base, 1.55);
+      min-height: 100vh;
+    }
+
+    .dir-section { display: block; padding: 32px 0; }
+    .dir-section--hero { padding: 16px 0 40px 0; }
+    .dir-section--grid { padding: 32px 0 56px 0; }
+    .dir-section--cross { padding: 32px 0 8px 0; }
+
+    .dir-hero {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .dir-hero__eyebrow {
+      margin: 0;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--brand-green, #11df81);
+    }
+    .dir-hero__title {
+      margin: 0;
+      font-size: clamp(2rem, 5.5vw, 3.5rem);
+      line-height: 1.05;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      color: var(--text, #ffffff);
+    }
+    .dir-hero__intro {
+      margin: 0;
+      max-width: 720px;
+      font-size: clamp(1rem, 1.4vw, 1.15rem);
+      color: rgba(255, 255, 255, 0.78);
+    }
+
+    /* ── Year-by-year list ─────────────────────────────────────────
+       Each year heading is its own block; under it, a vertical stack
+       of <hackathon-startup-card>s. "Year unknown" group sits at the
+       bottom rather than masquerading as a real year. */
+    .dir-section__heading {
+      margin: 0 0 16px 0;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--brand-green, #11df81);
+    }
+
+    .dir-yby {
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+    .dir-yby__year {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .dir-yby__year-heading {
+      margin: 0 0 4px 0;
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--text, #ffffff);
+      letter-spacing: -0.01em;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 6px;
+    }
+    .dir-yby__year-heading--unknown {
+      color: rgba(255, 255, 255, 0.55);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      font-size: 0.9rem;
+    }
+    .dir-yby__cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 12px;
+    }
+
+    .dir-state-host {
+      display: flex;
+      justify-content: center;
+      padding: 32px 0;
+    }
+    .dir-state-host:empty { display: none; }
+
+    .dir-cross {
+      display: flex;
+      justify-content: flex-end;
+    }
+    .dir-cross a {
+      color: var(--brand-green, #11df81);
+      text-decoration: none;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      border-bottom: 1px solid transparent;
+    }
+    .dir-cross a:hover { border-bottom-color: var(--brand-green, #11df81); }
+
+    startup-card-row,
+    browse-grid {
+      display: block;
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+
+<hackathon-page-shell current-page="directory">
+
+  <!-- ── Hero ───────────────────────────────────────────────────── -->
+  <section class="dir-section dir-section--hero" aria-labelledby="outcomes-hero-title">
+    <div class="dir-hero">
+      <p class="dir-hero__eyebrow">/ Utah Startup Directory · Outcomes /</p>
+      <h1 id="outcomes-hero-title" class="dir-hero__title">Utah Startup Outcomes</h1>
+      <!--
+        TODO: keep in sync with the /hackathon/directory/magazine-architecture
+        concept's outcomes-page intro section, which is the canonical
+        source of truth (authored by hand).
+      -->
+      <p class="dir-hero__intro">
+        Acquisitions are the strongest evidence an ecosystem produces real
+        outcomes. Below: every Utah startup in the directory currently
+        marked acquired, grouped by the year of their last funding round
+        as a proxy for exit recency. Some entries lack a clean year and
+        sit under <em>Year unknown</em> rather than being guessed at.
+      </p>
+    </div>
+  </section>
+
+  <!-- ── Year-by-year list ─────────────────────────────────────────
+       The page itself fetches list-startups({ company_status:
+       ['acquired'], sort: 'acquired_recency', limit: 500 }) once and
+       groups by funding_last_round_year. No chart library — a list is
+       sufficient for this dataset (~few-dozen acquisitions). -->
+  <section class="dir-section" aria-labelledby="outcomes-yby-heading">
+    <h2 id="outcomes-yby-heading" class="dir-section__heading">Year by year</h2>
+
+    <!-- Loading / empty / error swap into here. -->
+    <div id="yby-state" class="dir-state-host" aria-live="polite"></div>
+
+    <!-- Filled by the fetch below. -->
+    <div id="yby" class="dir-yby" hidden></div>
+  </section>
+
+  <!-- ── Featured exits ────────────────────────────────────────────
+       Self-fetching row, large variant. Pulls company_status=acquired
+       sorted by acquired_recency and shows up to 5 large cards. -->
+  <section class="dir-section" aria-label="Featured exits">
+    <startup-card-row
+      variant="outcome"
+      title="Featured exits"
+      company-status="acquired"
+      sort="acquired_recency"
+      limit="5"
+      size="large"
+      min-results="1"
+    ></startup-card-row>
+  </section>
+
+  <!-- ── All acquisitions grid ─────────────────────────────────────
+       Self-fetching paginated grid, pre-filtered to acquired. -->
+  <section class="dir-section dir-section--grid" aria-label="All acquisitions">
+    <browse-grid
+      company-status="acquired"
+      sort="acquired_recency"
+      paginated
+    ></browse-grid>
+  </section>
+
+  <!-- ── Cross-link ────────────────────────────────────────────── -->
+  <section class="dir-section dir-section--cross" aria-label="Cross-link to acquired browse">
+    <div class="dir-cross">
+      <a href="/hackathon/directory/browse?company_status=acquired">
+        What programs and stages produced these? See sector and program breakdowns →
+      </a>
+    </div>
+  </section>
+
+</hackathon-page-shell>
+
+<!-- Side-effect loads. -->
+<script type="module">
+  import { applyTheme } from '/hackathon/ui-shared/theme.js';
+  applyTheme();
+</script>
+<script type="module" src="/webapp-core/webapp-core.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-page-shell.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-loading-state.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-empty-state.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-error-state.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-startup-card.js"></script>
+<script type="module" src="/hackathon/directory/startup-card-row.js"></script>
+<script type="module" src="/hackathon/directory/browse-grid.js"></script>
+
+<!-- Year-by-year fetch + render. The other two sections (Featured
+     exits, All acquisitions grid) self-fetch via their own components. -->
+<script type="module">
+  import api, { HackathonApiError } from '/hackathon/api/api.js';
+
+  const stateHost = document.getElementById('yby-state');
+  const ybyHost = document.getElementById('yby');
+
+  function clearStateHost() {
+    while (stateHost.firstChild) stateHost.removeChild(stateHost.firstChild);
+  }
+
+  function showLoading() {
+    clearStateHost();
+    const el = document.createElement('hackathon-loading-state');
+    el.setAttribute('variant', 'spinner');
+    stateHost.appendChild(el);
+    ybyHost.hidden = true;
+  }
+
+  function showEmpty() {
+    clearStateHost();
+    const el = document.createElement('hackathon-empty-state');
+    el.setAttribute('title', 'No acquisitions yet');
+    el.setAttribute(
+      'description',
+      'No Utah startups in the directory are currently marked acquired. Check back as the ecosystem produces more outcomes.',
+    );
+    el.setAttribute('icon', 'search');
+    stateHost.appendChild(el);
+    ybyHost.hidden = true;
+  }
+
+  function showError(message) {
+    clearStateHost();
+    const el = document.createElement('hackathon-error-state');
+    el.setAttribute('title', "Couldn't load outcomes");
+    el.setAttribute('message', message || 'Something went wrong fetching the acquisitions list. Please try again.');
+    el.setAttribute('retryable', '');
+    el.addEventListener('retry-click', loadOutcomes);
+    stateHost.appendChild(el);
+    ybyHost.hidden = true;
+  }
+
+  // ── Year grouping ──────────────────────────────────────────────
+  // Display proxy is funding_last_round_year per the directory plan
+  // (do NOT regex-parse status_note from the page side). The
+  // server-side `acquired_recency` sort uses a different heuristic
+  // for ordering; that's intentional and orthogonal — we sort
+  // server-side and group client-side.
+  function groupByYear(startups) {
+    const buckets = new Map(); // year (number) -> startup[]
+    const unknown = [];
+    for (const s of startups) {
+      const y = s.funding_last_round_year;
+      if (typeof y === 'number' && Number.isFinite(y)) {
+        if (!buckets.has(y)) buckets.set(y, []);
+        buckets.get(y).push(s);
+      } else {
+        unknown.push(s);
+      }
+    }
+    // Years descending. "Year unknown" goes last regardless.
+    const years = Array.from(buckets.keys()).sort((a, b) => b - a);
+    return { years, buckets, unknown };
+  }
+
+  function renderYby({ years, buckets, unknown }) {
+    while (ybyHost.firstChild) ybyHost.removeChild(ybyHost.firstChild);
+
+    const renderYear = (heading, startups, isUnknown) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'dir-yby__year';
+
+      const h = document.createElement('h3');
+      h.className = 'dir-yby__year-heading' + (isUnknown ? ' dir-yby__year-heading--unknown' : '');
+      h.textContent = isUnknown ? 'Year unknown' : String(heading);
+      wrap.appendChild(h);
+
+      const cards = document.createElement('div');
+      cards.className = 'dir-yby__cards';
+
+      for (const s of startups) {
+        // The shared <hackathon-startup-card> takes the full startup
+        // row as a `startup` property (object reference, not an
+        // attribute), per its README. Variant defaults to "outcome"
+        // here so the card foregrounds the acquisition signal.
+        const card = document.createElement('hackathon-startup-card');
+        card.setAttribute('variant', 'outcome');
+        card.setAttribute(
+          'href',
+          `/hackathon/directory/companies/${encodeURIComponent(s.slug)}`,
+        );
+        card.startup = s;
+        cards.appendChild(card);
+      }
+
+      wrap.appendChild(cards);
+      ybyHost.appendChild(wrap);
+    };
+
+    for (const y of years) {
+      renderYear(y, buckets.get(y), false);
+    }
+    if (unknown.length > 0) {
+      renderYear(null, unknown, true);
+    }
+
+    ybyHost.hidden = false;
+  }
+
+  async function loadOutcomes() {
+    showLoading();
+    try {
+      // Single fetch covers the dataset: ~220 total startups, only a
+      // few dozen acquired. limit=500 (the routine max) is a safe
+      // single-shot. If the dataset ever grows past 500 acquisitions
+      // we'll need pagination here, but that's a real-world milestone
+      // we'd celebrate first.
+      const out = await api.startups.list({
+        company_status: ['acquired'],
+        sort: 'acquired_recency',
+        limit: 500,
+      });
+
+      const startups = out.startups || [];
+      if (startups.length === 0) {
+        showEmpty();
+        return;
+      }
+
+      clearStateHost();
+      renderYby(groupByYear(startups));
+    } catch (e) {
+      const msg = e instanceof HackathonApiError
+        ? e.message
+        : (e && e.message) || 'Network error';
+      showError(msg);
+      console.warn('[directory/outcomes] list failed:', e);
+    }
+  }
+
+  loadOutcomes();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,784 @@
+---
+title: Browse Utah Startups — Utah Startup State
+description: Filterable, paginated browse for the Utah Startup Directory. The diligence tool — sector, stage, funding range, employees, city, hiring filters with shareable URL state.
+raw: true
+dependencies:
+  libs:
+    - /hackathon/api/api.js
+    - /hackathon/ui-shared/theme.js
+    - /webapp-core/webapp-core.js
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+    - /hackathon/directory/browse-filter-rail.js
+    - /hackathon/directory/browse-grid.js
+  external:
+    - https://unpkg.com/vue@3/dist/vue.global.prod.js
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Browse Utah Startups — Utah Startup State</title>
+  <meta name="description" content="Browse the Utah Startup Directory. Filter by sector, stage, funding, employees, city, hiring status, and more.">
+
+  <meta name="webapp-core-app" content="hackathon">
+
+  {{ .dependenciesImportMap }}
+
+  <!-- Theme tokens are injected by /hackathon/ui-shared/theme.js's applyTheme() side effect on load. -->
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg, #0D192D);
+      color: var(--text, #ffffff);
+      font-family: var(--font-family-base, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+      font-size: var(--font-size-base, 18px);
+      line-height: var(--line-height-base, 1.6);
+      min-height: 100vh;
+    }
+    [v-cloak] { display: none; }
+
+    /* ----- Page heading ----- */
+    .browse-header {
+      margin: 0 0 28px;
+      max-width: 720px;
+    }
+    .browse-eyebrow {
+      display: block;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--brand-green, #11DF81);
+      margin: 0 0 12px;
+    }
+    .browse-title {
+      margin: 0 0 12px;
+      font-size: clamp(1.75rem, 4vw, 2.5rem);
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      line-height: 1.1;
+      color: var(--text, #ffffff);
+      text-transform: uppercase;
+    }
+    .browse-lede {
+      margin: 0 0 18px;
+      color: var(--text-muted, #a8b2d1);
+      font-size: 1rem;
+      line-height: 1.55;
+    }
+    .browse-result-count {
+      margin: 0;
+      color: var(--text-muted, #a8b2d1);
+      font-size: 0.9375rem;
+      display: inline-flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+    .browse-result-count .count-num {
+      color: var(--brand-green, #11DF81);
+      font-weight: 800;
+      font-size: 1.125rem;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.01em;
+    }
+
+    /* ----- Header controls (search + sort + density) ----- */
+    .browse-controls {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 12px;
+      align-items: center;
+      margin: 0 0 20px;
+    }
+    @media (max-width: 720px) {
+      .browse-controls {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Search wrapper hosts the leading icon. */
+    .browse-search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      width: 100%;
+    }
+    .browse-search-wrap > svg {
+      position: absolute;
+      left: 18px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 18px;
+      height: 18px;
+      display: block;
+      color: var(--text-muted, #a8b2d1);
+      pointer-events: none;
+      transition: color 0.15s ease;
+    }
+    .browse-search-wrap:focus-within svg {
+      color: var(--brand-green, #11DF81);
+    }
+    /* Use input[type="search"] selector to win specificity over
+       theme.js's global `input[type="search"] { padding-left: 20px }`
+       rule — we need 46px to clear the leading magnifier icon. */
+    input[type="search"].browse-search {
+      width: 100%;
+      padding: 13px 18px 13px 46px;
+      box-sizing: border-box;
+      background: var(--input-bg, #242d3d);
+      color: var(--input-text-dark, #ffffff);
+      border: 1px solid var(--border, #374355);
+      border-radius: 999px;
+      font-size: 0.9375rem;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .browse-search::placeholder {
+      color: var(--text-muted, #a8b2d1);
+    }
+    .browse-search:focus {
+      border-color: var(--brand-green, #11DF81);
+      box-shadow: 0 0 0 3px rgba(17, 223, 129, 0.15);
+    }
+
+    /* Status bar (between controls and grid) — count + active filters + reset */
+    .browse-status {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 14px;
+      margin: 0 0 18px;
+      padding: 0;
+      min-height: 28px;
+    }
+    .browse-status .divider {
+      width: 1px;
+      height: 18px;
+      background: var(--border, #374355);
+    }
+    .active-pills {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .active-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(17, 223, 129, 0.10);
+      color: var(--brand-green, #11DF81);
+      border: 1px solid var(--brand-green-dark, #04813e);
+      border-radius: 999px;
+      padding: 4px 10px 4px 12px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1.2;
+      font-family: inherit;
+    }
+    .active-pill .label-text {
+      text-transform: uppercase;
+    }
+    .active-pill button {
+      background: transparent;
+      color: inherit;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+      font: inherit;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      line-height: 1;
+      opacity: 0.85;
+      transition: opacity 0.15s ease, background 0.15s ease;
+    }
+    .active-pill button:hover,
+    .active-pill button:focus-visible {
+      opacity: 1;
+      background: rgba(17, 223, 129, 0.20);
+      outline: none;
+    }
+    .reset-link {
+      background: transparent;
+      color: var(--text-muted, #a8b2d1);
+      border: none;
+      cursor: pointer;
+      font: inherit;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      padding: 0;
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+      transition: color 0.15s ease;
+    }
+    .reset-link:hover,
+    .reset-link:focus-visible {
+      color: var(--accent-amber, #E5A11A);
+      outline: none;
+    }
+    .browse-sort {
+      padding: 11px 36px 11px 16px;
+      box-sizing: border-box;
+      background: var(--input-bg, #242d3d);
+      color: var(--input-text-dark, #ffffff);
+      border: 1px solid var(--border, #374355);
+      border-radius: 999px;
+      font-size: 0.9375rem;
+      font-family: inherit;
+      appearance: none;
+      cursor: pointer;
+      background-image:
+        linear-gradient(45deg, transparent 50%, #a8b2d1 50%),
+        linear-gradient(135deg, #a8b2d1 50%, transparent 50%);
+      background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
+    }
+    .density-toggle {
+      display: inline-flex;
+      border: 1px solid var(--border, #374355);
+      border-radius: 999px;
+      padding: 3px;
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .density-toggle button {
+      background: transparent;
+      color: var(--text-muted, #a8b2d1);
+      border: none;
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .density-toggle button.is-active {
+      background: var(--brand-green, #11DF81);
+      color: var(--bg, #0D192D);
+    }
+
+    /* ----- Two-column layout: filter rail + grid ----- */
+    .browse-layout {
+      display: grid;
+      grid-template-columns: 280px minmax(0, 1fr);
+      gap: 32px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .browse-layout {
+        /* On narrow viewports the rail collapses to a top sheet —
+           handled by the rail component itself per its spec. We just
+           switch to a single column so it stacks above the grid. */
+        grid-template-columns: 1fr;
+      }
+    }
+    /* Make the filter rail sticky on tall viewports so it stays in
+       view while scrolling the result list — a key diligence-tool
+       affordance. Disabled on narrow viewports where the rail is a
+       bottom sheet anyway. */
+    @media (min-width: 961px) {
+      .browse-layout > browse-filter-rail {
+        position: sticky;
+        top: 24px;
+        align-self: start;
+        max-height: calc(100vh - 48px);
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: var(--border, #374355) transparent;
+      }
+      .browse-layout > browse-filter-rail::-webkit-scrollbar {
+        width: 8px;
+      }
+      .browse-layout > browse-filter-rail::-webkit-scrollbar-thumb {
+        background: var(--border, #374355);
+        border-radius: 4px;
+      }
+      .browse-layout > browse-filter-rail::-webkit-scrollbar-track {
+        background: transparent;
+      }
+    }
+  </style>
+</head>
+<body>
+  <hackathon-page-shell current-page="directory">
+    <div id="app" v-cloak>
+
+      <header class="browse-header">
+        <span class="browse-eyebrow">Directory</span>
+        <h1 class="browse-title">Browse Utah startups</h1>
+        <p class="browse-lede">
+          Filter the full directory by sector, stage, funding, headcount,
+          and city. Built for diligence — the URL captures every filter so
+          you can share a view in one click.
+        </p>
+      </header>
+
+      <!-- Search / sort / density controls. The search input is the
+           page's own DOM (debounced into the filter object); sort and
+           density are also page state piped into <browse-grid>. -->
+      <div class="browse-controls">
+        <div class="browse-search-wrap">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="2"/>
+            <path d="m13.5 13.5 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <input
+            class="browse-search"
+            type="search"
+            placeholder="Search companies by name or description…"
+            aria-label="Search companies"
+            :value="qInput"
+            @input="onSearchInput"
+          />
+        </div>
+        <select class="browse-sort" :value="sort" @change="onSortChange" aria-label="Sort order">
+          <option value="name_asc">Name (A–Z)</option>
+          <option value="funding_year_desc">Most recently funded</option>
+          <option value="funding_total_desc">Most funding raised</option>
+          <option value="acquired_recency">Most recent acquisitions</option>
+        </select>
+        <div class="density-toggle" role="group" aria-label="Result density">
+          <button
+            type="button"
+            :class="{ 'is-active': density === 'card' }"
+            @click="onDensityChange('card')"
+          >Card</button>
+          <button
+            type="button"
+            :class="{ 'is-active': density === 'row' }"
+            @click="onDensityChange('row')"
+          >Row</button>
+        </div>
+      </div>
+
+      <!-- Status bar: live result count, active-filter pills (each
+           dismissible inline), and a reset shortcut. Sits between the
+           controls and the rail/grid so users always see what they've
+           applied without scrolling the rail. -->
+      <div class="browse-status" role="status" aria-live="polite">
+        <p class="browse-result-count">
+          <template v-if="resultCount === null">
+            <span>Loading…</span>
+          </template>
+          <template v-else>
+            <span class="count-num">{{ resultCount.toLocaleString() }}</span>
+            <span>{{ resultCount === 1 ? 'company' : 'companies' }}</span>
+          </template>
+        </p>
+
+        <span v-if="activePills.length" class="divider" aria-hidden="true"></span>
+
+        <div v-if="activePills.length" class="active-pills">
+          <span
+            v-for="pill in activePills"
+            :key="pill.id"
+            class="active-pill"
+          >
+            <span class="label-text">{{ pill.label }}</span>
+            <button
+              type="button"
+              :aria-label="`Remove filter: ${pill.label}`"
+              @click="removePill(pill)"
+            >×</button>
+          </span>
+        </div>
+
+        <button
+          v-if="activePills.length || q"
+          type="button"
+          class="reset-link"
+          @click="resetAll"
+        >Reset all</button>
+      </div>
+
+      <!-- Two-column layout. Filter rail emits filter-change with the
+           full new filter object (not a delta). Browse-grid fetches
+           list-startups with whatever filter we hand it.
+
+           Per spec Q7 (answered in this batch): browse-grid emits a
+           `loaded` event with detail { count, total }. We listen for
+           it and render `total` into the result-count line above. -->
+      <div class="browse-layout">
+        <browse-filter-rail
+          :value="filter"
+          @filter-change="onFilterChange"
+        ></browse-filter-rail>
+
+        <browse-grid
+          :filter="gridFilter"
+          :sort="sort"
+          :density="density"
+          :page-size="24"
+          @loaded="onGridLoaded"
+        ></browse-grid>
+      </div>
+    </div>
+  </hackathon-page-shell>
+
+  <!-- Vue (production build). Front matter declares it under
+       dependencies.external for the dep graph; this <script> tag is
+       what actually loads the global before the inline module runs. -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+
+  <script type="module">
+    import { applyTheme } from '/hackathon/ui-shared/theme.js';
+    applyTheme();
+  </script>
+  <script type="module" src="/webapp-core/webapp-core.js"></script>
+
+  <!-- Custom-element bundles. Declaring them in front matter feeds
+       the import map and dep graph but does NOT load them — these
+       <script type="module"> tags are what register the elements. -->
+  <script type="module" src="/hackathon/ui-shared/hackathon-page-shell.js"></script>
+  <script type="module" src="/hackathon/ui-shared/hackathon-loading-state.js"></script>
+  <script type="module" src="/hackathon/ui-shared/hackathon-error-state.js"></script>
+  <script type="module" src="/hackathon/directory/browse-filter-rail.js"></script>
+  <script type="module" src="/hackathon/directory/browse-grid.js"></script>
+
+  <script type="module">
+    import api from '/hackathon/api/api.js';
+
+    const { createApp } = Vue;
+
+    // ============================================================
+    // URL <-> state contract
+    // ============================================================
+    //
+    // Every filter is a query param. Page mounts read the URL,
+    // restore filter / sort / density / search state, and on every
+    // change write back via history.replaceState (no reload).
+    //
+    // Param shape:
+    //   q                    string   free-text search
+    //   sector               csv      multi: b2b-software,fintech,...
+    //   stage                csv      multi: seed,series-a,...
+    //   employees            csv      multi: 2-10,11-50,...
+    //   is_hiring            "true"   boolean (presence-only when true)
+    //   has_funding          "true"   boolean
+    //   has_photo            "true"   boolean
+    //   claimed_only         "true"   boolean
+    //   funding_min_usd      int
+    //   funding_max_usd      int
+    //   min_funding_year     int
+    //   max_funding_year     int
+    //   verification_status  csv
+    //   company_status       csv
+    //   program_id           string
+    //   city                 string
+    //   sort                 string   one of: name_asc, funding_year_desc,
+    //                                 funding_total_desc, acquired_recency
+    //   density              string   "card" | "row"
+
+    const ARRAY_KEYS = new Set([
+      'sector', 'stage', 'employees',
+      'verification_status', 'company_status',
+    ]);
+    const BOOL_KEYS = new Set([
+      'is_hiring', 'has_funding', 'has_photo', 'claimed_only',
+    ]);
+    const INT_KEYS = new Set([
+      'funding_min_usd', 'funding_max_usd',
+      'min_funding_year', 'max_funding_year',
+    ]);
+    const STRING_KEYS = new Set([
+      'program_id', 'city',
+    ]);
+
+    // Human-readable labels for the active-filter pills shown in the
+    // status bar. Keys must match the values stored in the filter object.
+    const ARRAY_LABELS = {
+      sector: {
+        'b2b-software':  'B2B Software',
+        'bio-medtech':   'Bio-Medtech',
+        'consumer':      'Consumer',
+        'energy':        'Energy',
+        'fintech':       'Fintech',
+        'marketplaces':  'Marketplaces',
+        'security':      'Security',
+      },
+      stage: {
+        'bootstrapped':   'Bootstrapped',
+        'pre-seed':       'Pre-seed',
+        'seed':           'Seed',
+        'series-a':       'Series A',
+        'series-b':       'Series B',
+        'series-c':       'Series C',
+        'series-d-plus':  'Series D+',
+      },
+      employees: {
+        '2-10':       '2–10 employees',
+        '11-50':      '11–50 employees',
+        '51-200':     '51–200 employees',
+        '201-500':    '201–500 employees',
+        '501-1000':   '501–1000 employees',
+        '1000-5000':  '1000–5000 employees',
+      },
+      company_status: {
+        'active':    'Active',
+        'acquired':  'Acquired',
+        'shutdown':  'Shutdown',
+      },
+      verification_status: {
+        'verified':  'Verified',
+        'imported':  'Imported',
+        'unverified': 'Unverified',
+      },
+    };
+    const BOOL_LABELS = {
+      is_hiring:    'Hiring',
+      has_funding:  'Has funding',
+      has_photo:    'Has photo',
+      claimed_only: 'Claimed only',
+    };
+
+    function formatUsdShort(n) {
+      if (typeof n !== 'number' || !Number.isFinite(n)) return String(n);
+      if (n >= 1_000_000) {
+        const m = n / 1_000_000;
+        const r = Math.round(m * 10) / 10;
+        return `$${Number.isInteger(r) ? r.toFixed(0) : r.toFixed(1)}M`;
+      }
+      if (n >= 1_000) return `$${Math.round(n / 1_000)}K`;
+      return `$${Math.round(n)}`;
+    }
+
+    function parseUrlState() {
+      const params = new URLSearchParams(window.location.search);
+      const filter = {};
+      for (const k of ARRAY_KEYS) {
+        const v = params.get(k);
+        if (v) {
+          const arr = v.split(',').map(s => s.trim()).filter(Boolean);
+          if (arr.length) filter[k] = arr;
+        }
+      }
+      for (const k of BOOL_KEYS) {
+        const v = params.get(k);
+        if (v === 'true') filter[k] = true;
+      }
+      for (const k of INT_KEYS) {
+        const v = params.get(k);
+        if (v != null && v !== '') {
+          const n = parseInt(v, 10);
+          if (!Number.isNaN(n)) filter[k] = n;
+        }
+      }
+      for (const k of STRING_KEYS) {
+        const v = params.get(k);
+        if (v) filter[k] = v;
+      }
+      // Free-text q lives at the page level (search input) but we
+      // also pass it through into the filter for list-startups.
+      const q = params.get('q') || '';
+      const sort = params.get('sort') || 'name_asc';
+      const density = params.get('density') === 'row' ? 'row' : 'card';
+      return { filter, q, sort, density };
+    }
+
+    function writeUrlState({ filter, q, sort, density }) {
+      const params = new URLSearchParams();
+      for (const k of ARRAY_KEYS) {
+        if (Array.isArray(filter[k]) && filter[k].length) {
+          params.set(k, filter[k].join(','));
+        }
+      }
+      for (const k of BOOL_KEYS) {
+        if (filter[k] === true) params.set(k, 'true');
+      }
+      for (const k of INT_KEYS) {
+        if (filter[k] != null && filter[k] !== '' && !Number.isNaN(filter[k])) {
+          params.set(k, String(filter[k]));
+        }
+      }
+      for (const k of STRING_KEYS) {
+        if (filter[k]) params.set(k, filter[k]);
+      }
+      if (q) params.set('q', q);
+      if (sort && sort !== 'name_asc') params.set('sort', sort);
+      if (density === 'row') params.set('density', density);
+
+      const qs = params.toString();
+      const url = window.location.pathname + (qs ? '?' + qs : '');
+      window.history.replaceState({}, '', url);
+    }
+
+    // ============================================================
+
+    const app = createApp({
+      data() {
+        const initial = parseUrlState();
+        return {
+          // Canonical filter object passed into <browse-filter-rail>.
+          filter:      initial.filter,
+          // qInput is what the user types; q (debounced) is what we
+          // commit into the URL + filter merge for the grid.
+          qInput:      initial.q,
+          q:           initial.q,
+          sort:        initial.sort,
+          density:     initial.density,
+          // total from browse-grid's `loaded` event.
+          resultCount: null,
+          // Debounce handle for the search input.
+          _searchTimer: null,
+        };
+      },
+      computed: {
+        // The grid receives filter ⊕ q (free-text search). We keep the
+        // two separate in our state object so the rail's filter prop
+        // doesn't churn on every keystroke, but the grid sees both.
+        gridFilter() {
+          if (!this.q) return this.filter;
+          return { ...this.filter, q: this.q };
+        },
+
+        // Flat list of dismissible pills representing every active
+        // filter. Each pill has { id, label, key, value? } so removePill
+        // can patch the filter object precisely.
+        activePills() {
+          const pills = [];
+          for (const key of ARRAY_KEYS) {
+            const arr = this.filter[key];
+            if (!Array.isArray(arr)) continue;
+            for (const value of arr) {
+              const label = (ARRAY_LABELS[key] && ARRAY_LABELS[key][value]) || value;
+              pills.push({ id: `${key}:${value}`, label, key, value, kind: 'array' });
+            }
+          }
+          for (const key of BOOL_KEYS) {
+            if (this.filter[key] === true) {
+              pills.push({ id: key, label: BOOL_LABELS[key] || key, key, kind: 'bool' });
+            }
+          }
+          if (typeof this.filter.funding_min_usd === 'number' || typeof this.filter.funding_max_usd === 'number') {
+            const min = this.filter.funding_min_usd;
+            const max = this.filter.funding_max_usd;
+            let label;
+            if (typeof min === 'number' && typeof max === 'number') {
+              label = `${formatUsdShort(min)}–${formatUsdShort(max)}`;
+            } else if (typeof min === 'number') {
+              label = `≥ ${formatUsdShort(min)}`;
+            } else {
+              label = `≤ ${formatUsdShort(max)}`;
+            }
+            pills.push({ id: 'funding-range', label: `Funding ${label}`, key: 'funding_range', kind: 'range' });
+          }
+          if (typeof this.filter.city === 'string' && this.filter.city.trim()) {
+            pills.push({ id: 'city', label: this.filter.city.trim(), key: 'city', kind: 'string' });
+          }
+          if (typeof this.filter.program_id === 'string' && this.filter.program_id) {
+            pills.push({ id: 'program', label: `Program: ${this.filter.program_id}`, key: 'program_id', kind: 'string' });
+          }
+          return pills;
+        },
+      },
+      methods: {
+        onFilterChange(ev) {
+          // The rail emits CustomEvent<{ filter: object }> per its
+          // spec. The detail is the FULL new filter object (not a
+          // delta) so we replace wholesale.
+          const next = (ev && ev.detail && ev.detail.filter) || {};
+          this.filter = next;
+          this.syncUrl();
+        },
+        onSearchInput(ev) {
+          this.qInput = ev.target.value || '';
+          // Debounce the URL+grid commit so we don't refire
+          // list-startups on every keystroke. 300ms is the usual
+          // sweet spot — fast enough to feel live, slow enough to
+          // skip mid-word noise.
+          if (this._searchTimer) clearTimeout(this._searchTimer);
+          this._searchTimer = setTimeout(() => {
+            this.q = this.qInput;
+            this.syncUrl();
+          }, 300);
+        },
+        onSortChange(ev) {
+          this.sort = ev.target.value || 'name_asc';
+          this.syncUrl();
+        },
+        onDensityChange(value) {
+          this.density = value === 'row' ? 'row' : 'card';
+          this.syncUrl();
+        },
+        // browse-grid emits `loaded` (per its implementer's contract)
+        // with detail { count, total }. count = items in the current
+        // page, total = total matching the filter. We render `total`
+        // because that's what "{N} companies match" means — full
+        // result-set size, not just the visible page.
+        onGridLoaded(ev) {
+          const d = (ev && ev.detail) || {};
+          if (typeof d.total === 'number') {
+            this.resultCount = d.total;
+          } else if (typeof d.count === 'number') {
+            this.resultCount = d.count;
+          }
+        },
+        syncUrl() {
+          writeUrlState({
+            filter:  this.filter,
+            q:       this.q,
+            sort:    this.sort,
+            density: this.density,
+          });
+        },
+
+        removePill(pill) {
+          const next = { ...this.filter };
+          if (pill.kind === 'array') {
+            const arr = Array.isArray(next[pill.key]) ? next[pill.key] : [];
+            const filtered = arr.filter(v => v !== pill.value);
+            if (filtered.length) next[pill.key] = filtered;
+            else delete next[pill.key];
+          } else if (pill.kind === 'bool') {
+            delete next[pill.key];
+          } else if (pill.kind === 'range') {
+            delete next.funding_min_usd;
+            delete next.funding_max_usd;
+          } else if (pill.kind === 'string') {
+            delete next[pill.key];
+          }
+          this.filter = next;
+          this.syncUrl();
+        },
+
+        resetAll() {
+          this.filter = {};
+          this.qInput = '';
+          this.q = '';
+          if (this._searchTimer) {
+            clearTimeout(this._searchTimer);
+            this._searchTimer = null;
+          }
+          this.syncUrl();
+        },
+      },
+    });
+
+    // browse-filter-rail and browse-grid are unprefixed custom
+    // elements registered by the bundles loaded above; tell Vue not
+    // to warn about them.
+    app.config.compilerOptions.isCustomElement = (tag) => {
+      return tag.startsWith('hackathon-')
+        || tag === 'browse-filter-rail'
+        || tag === 'browse-grid';
+    };
+    app.mount('#app');
+  </script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+name: hackathon-resource-card
+description: Shared resource card. Used by the canonical Resources Navigator and any future product surface that lists resources. Renders a single resource record (full or partial) as an equal-height clickable card with title, truncated description, and a row of closed-vocabulary chips (primary service, stage, geography, free/fee, funding range, application type). Emits `resource-select` with `{ slug, id }`.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js
+  dataModels:
+    - project: hackathon
+      model: resource

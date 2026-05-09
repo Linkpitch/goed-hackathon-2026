@@ -1,0 +1,10 @@
+name: resources-result-list
+description: Personalized resource cards for the Resources Quiz variant — calls api.resources.list(filters) and renders title, short description, top-3 key offerings, application-type badge, and a "Why matched" pill explaining which filter dimensions hit. Variant-private to /hackathon/variants/resources-quiz.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js
+    - /hackathon/api/api.js
+  dataModels:
+    - project: hackathon
+      model: resource

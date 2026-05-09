@@ -1,0 +1,16 @@
+name: resource-filter-rail
+description: >
+  Identity-axis filter rail for the Resources Navigator. Renders multi-
+  select filter sections (Industry, Region, Demographics, Type) plus a
+  Free-only toggle and a free-text search box. Computes facet counts
+  client-side from a single fetch of all resources matching the active
+  posture filter. Emits `identity-change` with a Partial<ListResourcesInput>
+  that the page merges with the posture filter and passes to the result list.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js
+    - /hackathon/api/api.js
+  dataModels:
+    - project: hackathon
+      model: resource

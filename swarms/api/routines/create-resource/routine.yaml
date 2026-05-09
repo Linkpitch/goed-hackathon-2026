@@ -1,0 +1,35 @@
+name: create-resource
+path: /hackathon/api/create-resource
+description: |
+  Admin-only authoring of a new resource entry. Inputs mirror every
+  writable field on the /hackathon/resource data model. Generates id
+  and slug from the title (kebab; collision-suffix with -2, -3).
+  Admin gating is enforced upstream by the
+  /hackathon/admin/admin-required middleware (which itself
+  runs after webapp-core's auth middleware). The routine assumes that
+  enforcement has already happened.
+executionMode: ephemeral
+execute: ./routine
+timeout: 30s
+build:
+  windows: go build -o routine.exe .
+  unix: go build -o routine .
+devWebComponent:
+  file: web-component.js
+  name: create-resource
+swarm:
+  dependencies:
+    - /webapp-core/database/execute-query
+    - /hackathon/admin/admin-required
+  # Wired here so the public /hackathon/api/* traversal also runs the admin
+  # gate; the /hackathon/admin/** traversal already covers it via swarm-level
+  # wiring in /hackathon/admin/swarm.yaml.
+  middleware:
+    routines:
+      - name: admin-required
+        path: /hackathon/admin/admin-required
+        routes:
+          - /**
+dataModels:
+  - project: hackathon
+    model: resource

@@ -1,0 +1,736 @@
+---
+title: Startup Profile — Utah Startup State
+description: Public startup profile. Shows the brief-required fields plus enrichment-derived funding panel when available.
+raw: true
+dependencies:
+  libs:
+    - /hackathon/api/api.js
+    - /hackathon/ui-shared/theme.js
+    - /webapp-core/webapp-core.js
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+    - /hackathon/ui-shared/hackathon-funding-panel.js
+  external:
+    - https://unpkg.com/vue@3/dist/vue.global.prod.js
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Startup — Utah Startup State</title>
+  <meta name="description" content="Startup profile in the Utah Startup State directory.">
+
+  <meta name="webapp-core-app" content="hackathon">
+
+  {{ .dependenciesImportMap }}
+
+  <!-- Theme tokens are injected by /hackathon/ui-shared/theme.js's applyTheme() side effect on load. -->
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg, #0D192D);
+      color: var(--text, #ffffff);
+      font-family: var(--font-family-base, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+      font-size: var(--font-size-base, 18px);
+      line-height: var(--line-height-base, 1.6);
+      min-height: 100vh;
+    }
+    [v-cloak] { display: none; }
+
+    /* ------- Banner (post-create, claim status) ------- */
+    .notice-banner {
+      margin: 0 0 32px;
+      padding: 16px 20px;
+      border-radius: 12px;
+      border: 1px solid var(--accent-amber, #E5A11A);
+      background: rgba(229, 161, 26, 0.08);
+      color: var(--text, #ffffff);
+      font-size: 0.9375rem;
+      line-height: 1.5;
+    }
+    .notice-title {
+      display: block;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent-amber, #E5A11A);
+      font-size: 0.75rem;
+      margin-bottom: 4px;
+    }
+
+    /* ------- Lifecycle status banner (acquired / shutdown) -------
+       Distinct from .notice-banner above (transient post-create UX).
+       This banner is permanent profile state and uses different visual
+       weight per status:
+         - acquired: neutral/muted slate — a positive outcome, not alarm.
+         - shutdown: dimmer red-leaning — end-state, more visible.
+       Colors are inlined here on purpose; if the pattern proves out we
+       can promote them to theme tokens. */
+    .status-banner {
+      margin: 0 0 32px;
+      padding: 16px 20px;
+      border-radius: 12px;
+      border: 1px solid;
+      font-size: 0.9375rem;
+      line-height: 1.5;
+    }
+    .status-banner .status-title {
+      display: block;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      font-size: 0.75rem;
+      margin-bottom: 4px;
+    }
+    .status-banner.is-acquired {
+      border-color: rgba(168, 178, 209, 0.35);
+      background: rgba(168, 178, 209, 0.06);
+      color: var(--text, #ffffff);
+    }
+    .status-banner.is-acquired .status-title {
+      color: var(--text-muted, #a8b2d1);
+    }
+    .status-banner.is-shutdown {
+      border-color: rgba(214, 95, 95, 0.45);
+      background: rgba(214, 95, 95, 0.08);
+      color: var(--text, #ffffff);
+    }
+    .status-banner.is-shutdown .status-title {
+      color: #d65f5f;
+    }
+
+    /* ------- Hero ------- */
+    .hero {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      align-items: center;
+      gap: 24px;
+      margin: 0 0 32px;
+    }
+    @media (max-width: 600px) {
+      .hero { grid-template-columns: 1fr; }
+    }
+    .logo-square {
+      width: 96px;
+      height: 96px;
+      border-radius: 16px;
+      border: 1px solid var(--border, #374355);
+      background: rgba(255, 255, 255, 0.04);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .logo-square img { width: 100%; height: 100%; object-fit: contain; }
+    .logo-fallback {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--brand-green, #11DF81);
+      letter-spacing: -0.02em;
+    }
+
+    .hero-title {
+      margin: 0 0 6px;
+      font-size: clamp(2rem, 4vw, 3rem);
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text, #ffffff);
+    }
+    .hero-link-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-top: 12px;
+      align-items: center;
+    }
+    .hero-link {
+      color: var(--brand-green, #11DF81);
+      font-weight: 600;
+      text-decoration: underline;
+      text-decoration-thickness: 3px;
+      text-underline-offset: 4px;
+      font-size: 0.95rem;
+    }
+    .hero-link:hover { color: var(--brand-green-light, #A3F0AE); }
+
+    /* ------- Section heading ------- */
+    .section-eyebrow {
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--brand-green, #11DF81);
+      margin: 32px 0 12px;
+    }
+
+    .description {
+      font-size: 1.0625rem;
+      line-height: 1.6;
+      color: var(--text, #ffffff);
+      margin: 0 0 32px;
+      max-width: 760px;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      margin: 0 0 32px;
+      padding: 24px;
+      border: 1px solid var(--border, #374355);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .meta-item .meta-label {
+      display: block;
+      text-transform: uppercase;
+      font-size: 0.7rem;
+      letter-spacing: 0.12em;
+      font-weight: 600;
+      color: var(--text-muted, #a8b2d1);
+      margin-bottom: 4px;
+    }
+    .meta-item .meta-value {
+      display: block;
+      font-size: 1rem;
+      color: var(--text, #ffffff);
+    }
+    .meta-item .meta-value.empty { color: var(--text-muted, #a8b2d1); }
+
+    .address-block {
+      margin: 0 0 32px;
+      color: var(--text-muted, #a8b2d1);
+      font-size: 1rem;
+    }
+
+    .program-list {
+      list-style: none;
+      margin: 0 0 32px;
+      padding: 0;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      max-width: 760px;
+    }
+    .program-row {
+      padding: 14px 18px;
+      border: 1px solid var(--border, #374355);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.02);
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .program-row a { color: var(--brand-green, #11DF81); font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; }
+
+    .gallery-strip {
+      display: flex;
+      gap: 12px;
+      overflow-x: auto;
+      padding: 4px 0 12px;
+      margin: 0 0 32px;
+      scroll-snap-type: x mandatory;
+    }
+    .gallery-strip img {
+      width: 240px;
+      height: 160px;
+      object-fit: cover;
+      border-radius: 12px;
+      border: 1px solid var(--border, #374355);
+      flex-shrink: 0;
+      scroll-snap-align: start;
+    }
+
+    /* ------- CTA card ------- */
+    .cta-card {
+      margin: 32px 0 0;
+      padding: 24px 28px;
+      border: 1px solid var(--border, #374355);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.02);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+      justify-content: space-between;
+    }
+    .cta-text {
+      max-width: 520px;
+      color: var(--text, #ffffff);
+      font-size: 1rem;
+    }
+    .btn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 28px;
+      border-radius: 999px;
+      border: 2px solid var(--brand-green, #11DF81);
+      background: var(--brand-green, #11DF81);
+      color: var(--bg, #0D192D);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      text-decoration: none;
+      font-size: 0.875rem;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .btn-pill:hover { background: var(--brand-green-light, #A3F0AE); border-color: var(--brand-green-light, #A3F0AE); }
+    .btn-pill:disabled { opacity: 0.6; cursor: progress; }
+    .btn-outline {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 28px;
+      border-radius: 999px;
+      border: 2px solid var(--brand-green, #11DF81);
+      background: transparent;
+      color: var(--text, #ffffff);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      text-decoration: none;
+      font-size: 0.875rem;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .btn-outline:hover { background: rgba(17, 223, 129, 0.1); }
+  </style>
+</head>
+<body>
+  <hackathon-page-shell current-page="directory">
+    <div id="app" v-cloak>
+      <!-- Loading -->
+      <div v-if="state === 'loading'">
+        <hackathon-loading-state variant="skeleton" lines="6"></hackathon-loading-state>
+      </div>
+
+      <!-- Error -->
+      <hackathon-error-state
+        v-else-if="state === 'error'"
+        title="Couldn&apos;t load this startup"
+        :message="errorMessage"
+        retryable
+        @retry-click="load"
+      ></hackathon-error-state>
+
+      <!-- Loaded -->
+      <template v-else-if="state === 'ready' && startup">
+        <!-- Post-create banner -->
+        <div v-if="bannerCopy" class="notice-banner" role="status">
+          <span class="notice-title">{{ bannerTitle }}</span>
+          {{ bannerCopy }}
+        </div>
+
+        <header class="hero">
+          <div class="logo-square">
+            <img v-if="startup.logo_url" :src="startup.logo_url" :alt="startup.name + ' logo'" />
+            <span v-else class="logo-fallback">{{ initial }}</span>
+          </div>
+          <div>
+            <h1 class="hero-title">{{ startup.name }}</h1>
+            <div class="hero-link-row">
+              <a v-if="startup.website" class="hero-link" :href="startup.website" target="_blank" rel="noopener">
+                Website
+              </a>
+              <a v-if="startup.linkedin_url" class="hero-link" :href="startup.linkedin_url" target="_blank" rel="noopener">
+                LinkedIn
+              </a>
+              <a v-if="showJobPostingsLink" class="hero-link" :href="startup.job_postings_url" target="_blank" rel="noopener">
+                {{ jobPostingsLabel }}
+              </a>
+            </div>
+          </div>
+        </header>
+
+        <!-- Lifecycle status banner. Active companies and unknown
+             statuses render no banner (forward-compat as the
+             company_status vocabulary grows). -->
+        <div
+          v-if="statusBanner"
+          class="status-banner"
+          :class="statusBanner.cssClass"
+          role="status"
+        >
+          <span class="status-title">{{ statusBanner.title }}</span>
+          {{ statusBanner.body }}
+        </div>
+
+        <p v-if="displayDescription" class="description">
+          {{ displayDescription }}
+        </p>
+
+        <div class="meta-grid">
+          <div class="meta-item">
+            <span class="meta-label">Sector</span>
+            <span class="meta-value" :class="{ empty: !sectorLabel }">
+              {{ sectorLabel || '—' }}
+            </span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Stage</span>
+            <span class="meta-value" :class="{ empty: !startup.stage }">
+              {{ stageLabel || '—' }}
+            </span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Employees</span>
+            <span class="meta-value" :class="{ empty: !startup.employees && !startup.employees_count }">
+              {{ employeesLabel || '—' }}
+            </span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Founded</span>
+            <span class="meta-value" :class="{ empty: !startup.founded_year }">
+              {{ startup.founded_year || '—' }}
+            </span>
+          </div>
+        </div>
+
+        <div v-if="addressLine">
+          <p class="section-eyebrow">Where they&rsquo;re based</p>
+          <p class="address-block">{{ addressLine }}</p>
+        </div>
+
+        <div v-if="hasPrograms">
+          <p class="section-eyebrow">Programs attended</p>
+          <ul class="program-list">
+            <li v-for="(p, i) in startup.programs_attended" :key="programKey(p, i)" class="program-row">
+              <a :href="programHref(p)">{{ p.title }}</a>
+              <a v-if="p.source" class="hero-link" :href="p.source" target="_blank" rel="noopener" style="font-size: 0.85rem;">
+                Source ↗
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <hackathon-funding-panel
+          v-if="startup.funding_total_usd"
+          :funding-total-usd="startup.funding_total_usd"
+          :last-round-series="startup.funding_last_round_series || ''"
+          :last-round-year="startup.funding_last_round_year || null"
+        ></hackathon-funding-panel>
+
+        <div v-if="hasGallery" style="margin-top: 32px;">
+          <p class="section-eyebrow">Photos</p>
+          <div class="gallery-strip">
+            <img v-for="(url, i) in startup.photo_gallery" :key="i" :src="url" :alt="startup.name + ' photo ' + (i + 1)" />
+          </div>
+        </div>
+
+        <!-- Conditional CTA -->
+        <div v-if="cta" class="cta-card">
+          <div class="cta-text">{{ cta.text }}</div>
+          <div>
+            <a v-if="cta.kind === 'edit'" class="btn-pill" :href="cta.href">Edit profile</a>
+            <a v-else-if="cta.kind === 'login'" class="btn-pill" :href="cta.href">Sign in to claim</a>
+            <button v-else-if="cta.kind === 'claim'" class="btn-pill" :disabled="claiming" @click="onClaim">
+              {{ claiming ? 'Claiming…' : 'Claim this listing' }}
+            </button>
+          </div>
+        </div>
+        <p v-if="claimError" class="notice-banner" role="alert" style="margin-top: 16px;">
+          <span class="notice-title">Claim failed</span>
+          {{ claimError }}
+        </p>
+      </template>
+    </div>
+  </hackathon-page-shell>
+
+  <!-- Vue (production build). Declared under dependencies.external in front
+       matter, but front matter only documents/feeds the import map — it does
+       not actually load the script. The Vue global must be present before
+       the inline `const { createApp } = Vue;` block below runs. -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+
+  <script type="module">
+    import { applyTheme } from '/hackathon/ui-shared/theme.js';
+    applyTheme();
+  </script>
+  <script type="module" src="/webapp-core/webapp-core.js"></script>
+  <script type="module" src="/hackathon/ui-shared/hackathon-page-shell.js"></script>
+  <script type="module" src="/hackathon/ui-shared/hackathon-loading-state.js"></script>
+  <script type="module" src="/hackathon/ui-shared/hackathon-error-state.js"></script>
+  <script type="module" src="/hackathon/ui-shared/hackathon-funding-panel.js"></script>
+
+  <script type="module">
+    import api, { HackathonApiError } from '/hackathon/api/api.js';
+
+    const { createApp } = Vue;
+
+    const SECTOR_LABELS = {
+      'b2b-software':  'B2B Software',
+      'bio-medtech':   'Bio / Medtech',
+      'consumer':      'Consumer',
+      'energy':        'Energy',
+      'fintech':       'Fintech',
+      'marketplaces':  'Marketplaces',
+      'security':      'Security',
+    };
+    const STAGE_LABELS = {
+      'bootstrapped':  'Bootstrapped',
+      'pre-seed':      'Pre-seed',
+      'seed':          'Seed',
+      'series-a':      'Series A',
+      'series-b':      'Series B',
+      'series-c':      'Series C',
+      'series-d-plus': 'Series D+',
+    };
+
+    // Parse the slug from /hackathon/startup/{slug} \u2014 the project.yaml
+    // urlRewrite delivers every such request to this index.html.
+    function slugFromPathname() {
+      const ROUTE_PREFIX = '/hackathon/startup/';
+      let p = window.location.pathname;
+      if (!p.startsWith(ROUTE_PREFIX)) return '';
+      p = p.slice(ROUTE_PREFIX.length).replace(/^\/+|\/+$/g, '');
+      // Strip a trailing /edit if a stale rewrite-bypass slipped through.
+      if (p.endsWith('/edit')) p = p.slice(0, -'/edit'.length);
+      return p.split('/')[0] || '';
+    }
+
+    const app = createApp({
+      data() {
+        return {
+          state:        'loading',  // 'loading' | 'ready' | 'error'
+          startup:      null,
+          isClaimedByMe: false,
+          errorMessage: '',
+          claiming:     false,
+          claimError:   '',
+          me:           null,
+          bannerTitle:  '',
+          bannerCopy:   '',
+        };
+      },
+      computed: {
+        slug() { return slugFromPathname(); },
+        initial() {
+          const n = (this.startup && this.startup.name) ? this.startup.name : '';
+          return (n.trim().charAt(0) || '·').toUpperCase();
+        },
+        displayDescription() {
+          if (!this.startup) return '';
+          return this.startup.description || '';
+        },
+        sectorLabel() {
+          return this.startup ? (SECTOR_LABELS[this.startup.sector] || this.startup.sector || '') : '';
+        },
+        stageLabel() {
+          return this.startup ? (STAGE_LABELS[this.startup.stage] || this.startup.stage || '') : '';
+        },
+        employeesLabel() {
+          if (!this.startup) return '';
+          if (this.startup.employees_count) return String(this.startup.employees_count) + ' employees';
+          if (this.startup.employees) return this.startup.employees + ' employees';
+          return '';
+        },
+        addressLine() {
+          if (!this.startup) return '';
+          // Legacy rows have a free-text `address` blob — show it as-is.
+          if (this.startup.address) return this.startup.address;
+          // Newer rows compose from structured pieces. Format:
+          //   "<street>, <city>, <state> <postal_code>"
+          // skipping any missing pieces.
+          const street = (this.startup.street || '').trim();
+          const cityState = [this.startup.city, this.startup.state]
+            .filter(Boolean)
+            .join(', ');
+          const cityStateZip = [cityState, this.startup.postal_code || '']
+            .filter(s => s)
+            .join(' ')
+            .trim();
+          return [street, cityStateZip].filter(Boolean).join(', ');
+        },
+        companyStatus() {
+          return (this.startup && this.startup.company_status) || '';
+        },
+        statusBanner() {
+          // Returns { cssClass, title, body } for known non-active
+          // statuses; null otherwise. Unknown values render no banner
+          // (forward-compat — the vocabulary will grow).
+          const status = this.companyStatus;
+          const note = (this.startup && this.startup.status_note) || '';
+          if (status === 'acquired') {
+            return {
+              cssClass: 'is-acquired',
+              title: 'Acquired.',
+              body: note || 'This company has been acquired.',
+            };
+          }
+          if (status === 'shutdown') {
+            return {
+              cssClass: 'is-shutdown',
+              title: 'No longer operating.',
+              body: note || 'This company has shut down.',
+            };
+          }
+          return null;
+        },
+        showJobPostingsLink() {
+          // Only surface the hiring link for active companies that have
+          // an actual careers URL we can send users to. is_hiring=true
+          // alone isn't enough — without a URL we'd be advertising jobs
+          // we can't deliver (a worse UX than not surfacing it at all).
+          // Shutdown / acquired companies never show it, even if
+          // is_hiring is stale-true on the row.
+          return Boolean(
+            this.startup &&
+            this.startup.is_hiring &&
+            this.startup.job_postings_url &&
+            this.companyStatus === 'active'
+          );
+        },
+        jobPostingsLabel() {
+          const n = this.startup && this.startup.open_positions_count;
+          if (typeof n === 'number' && n > 0) {
+            return `Job postings (${n} open)`;
+          }
+          return 'Job postings';
+        },
+        hasPrograms() {
+          return Array.isArray(this.startup && this.startup.programs_attended)
+              && this.startup.programs_attended.length > 0;
+        },
+        hasGallery() {
+          return Array.isArray(this.startup && this.startup.photo_gallery)
+              && this.startup.photo_gallery.length > 0;
+        },
+        cta() {
+          if (!this.startup) return null;
+          const slug = encodeURIComponent(this.startup.slug || this.startup.id);
+
+          // Logged-in primary owner \u2014 edit button.
+          if (this.isClaimedByMe) {
+            return {
+              kind: 'edit',
+              text: 'You manage this profile. Keep it current with new milestones, photos, and hiring status.',
+              href: `/hackathon/startup/${slug}/edit`,
+            };
+          }
+          // Logged-out \u2014 sign-in CTA.
+          if (!this.me) {
+            const back = `/hackathon/startup/${slug}`;
+            return {
+              kind: 'login',
+              text: 'Is this your company? Sign in with a magic link to claim your listing.',
+              href: '/hackathon/login?redirect_uri=' + encodeURIComponent(back),
+            };
+          }
+          // Logged-in but not the claimer \u2014 offer the claim button. The
+          // backend enforces the email-domain match; we show the button
+          // unconditionally and surface the result inline. If the company
+          // already has a primary owner, the API returns claim_status:
+          // 'pending' or rejects \u2014 we surface that as a clear message.
+          return {
+            kind: 'claim',
+            text: 'Work here? Claim this listing so you can edit the profile.',
+          };
+        },
+      },
+      methods: {
+        async load() {
+          this.state = 'loading';
+          this.errorMessage = '';
+          const slug = this.slug;
+          if (!slug) {
+            this.errorMessage = 'No startup slug in the URL.';
+            this.state = 'error';
+            return;
+          }
+          try {
+            // Best-effort: pull the current user too, to drive CTA logic.
+            // auth.me() returns null when signed out; never throws 401.
+            const [meOut, getOut] = await Promise.all([
+              api.auth.me().catch(() => null),
+              api.startups.get({ slug }),
+            ]);
+            this.me = meOut;
+            this.startup = getOut.startup;
+            this.isClaimedByMe = !!getOut.is_claimed_by_me;
+            this.state = 'ready';
+          } catch (e) {
+            console.error('[startup/view] load failed:', e);
+            if (e instanceof HackathonApiError) {
+              this.errorMessage = e.status === 404
+                ? 'We couldn\u2019t find this startup. The link may be out of date.'
+                : (e.message || `Server error (${e.status}).`);
+            } else {
+              this.errorMessage = 'Something went wrong. Please try again.';
+            }
+            this.state = 'error';
+          }
+        },
+        programKey(p, i) { return (p && p.resource_id) || i; },
+        programHref(p) {
+          // The Resources Navigator detail page lives at
+          // /hackathon/resources/{id}. v1 may not have that page yet; still,
+          // a link of this shape is the canonical cross-product target.
+          if (!p || !p.resource_id) return '#';
+          return '/hackathon/resources/' + encodeURIComponent(p.resource_id);
+        },
+        async onClaim() {
+          if (this.claiming || !this.startup) return;
+          this.claiming = true;
+          this.claimError = '';
+          try {
+            const out = await api.startups.claim({ slug: this.startup.slug || this.startup.id });
+            // Reload so the page reflects the new claim status, primary
+            // ownership, and CTA.
+            if (out && (out.claim_status === 'primary' || out.claim_status === 'granted')) {
+              await this.load();
+            } else if (out && out.claim_status === 'domain_mismatch') {
+              this.claimError = 'Your email domain doesn\u2019t match this startup\u2019s website. Sign in from a matching email or contact support to grant access.';
+            } else if (out && out.claim_status === 'pending') {
+              this.claimError = 'Your claim is pending admin review. We\u2019ll notify you when it\u2019s decided.';
+            } else {
+              await this.load();
+            }
+          } catch (e) {
+            if (e instanceof HackathonApiError) {
+              if (e.status === 401) {
+                const slug = encodeURIComponent(this.startup.slug || this.startup.id);
+                window.location.replace('/hackathon/login?redirect_uri=' + encodeURIComponent(`/hackathon/startup/${slug}`));
+                return;
+              }
+              this.claimError = e.message || `Server error (${e.status}).`;
+            } else {
+              console.error('[startup/view] claim failed:', e);
+              this.claimError = 'Something went wrong claiming this listing. Please try again.';
+            }
+          } finally {
+            this.claiming = false;
+          }
+        },
+        readBanner() {
+          const params = new URLSearchParams(window.location.search);
+          if (params.get('notice') === 'created') {
+            const claim = params.get('claim');
+            if (claim === 'domain_mismatch') {
+              this.bannerTitle = 'Profile created — claim pending';
+              this.bannerCopy = 'We created your profile, but your email domain doesn\u2019t match the website you listed. You don\u2019t currently have edit rights — an admin will review your claim, or you can sign in from an email that matches the website domain.';
+            } else {
+              this.bannerTitle = 'Profile created';
+              this.bannerCopy = 'Your startup is now in the directory. Edit rights depend on your verified ownership.';
+            }
+          }
+        },
+      },
+      mounted() {
+        this.readBanner();
+        this.load();
+      },
+    });
+    app.config.compilerOptions.isCustomElement = (tag) => tag.startsWith('hackathon-');
+    app.mount('#app');
+  </script>
+</body>
+</html>

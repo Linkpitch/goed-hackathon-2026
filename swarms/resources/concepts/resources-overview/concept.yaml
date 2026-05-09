@@ -1,0 +1,10 @@
+id: resources-overview
+name: Resources Navigator Overview
+shortDescription: Orienting document for the canonical Resources Navigator — what it is, the chips-only contract, and what was cut
+content: concept.md
+tags:
+  - overview
+  - resources
+  - product
+relatedConcepts:
+  - /hackathon/resources/posture-bundles

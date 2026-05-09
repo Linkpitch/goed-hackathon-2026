@@ -1,0 +1,9 @@
+name: mini-map-embed
+description: Compact Utah outline with six city-cluster badges (counts from list-startup-stats) for the Directory magazine homepage. No pan/zoom, no individual pins — clusters only. Each cluster wraps a real anchor to /directory/cities/{slug} so middle-click and cmd-click work natively.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js
+    - /hackathon/api/api.js
+  external:
+    - npm:maplibre-gl

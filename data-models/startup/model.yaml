@@ -1,0 +1,244 @@
+name: startup
+description: A single Utah startup in the directory. Backs the `startups` Postgres table. Includes enrichment fields from the enrichment pipeline and a funding panel.
+
+type: object
+
+properties:
+
+  # === Identity ===
+
+  id:
+    type: string
+    description: Slug-form primary key. Derived from the company name (e.g. "alcomy", "altitude-ai"). Identical to slug at import time. Text, not UUID — the source data uses human-readable slugs.
+
+  slug:
+    type: string
+    description: URL-safe slug used for routing (e.g. /startups/altitude-ai). Unique. Identical to id at import; may diverge if a company is renamed without changing its canonical id.
+
+  name:
+    type: string
+    description: Company display name (e.g. "Alcomy", "Altitude AI"). Taken from the source spreadsheet; may be updated by the owner via the claim flow.
+
+  # === Description ===
+
+  description:
+    type: string
+    description: Free-text company description from the source spreadsheet. May be null. Known data quality issue — at least one row (alcomy) carries a description written for a different company.
+
+  # === Web links ===
+
+  website:
+    type: string
+    format: uri
+    description: Company website URL. Null for a small number of rows. One known bad value (thymeless-enterprises) contains a multi-URL blob — treat as opaque text if URI parsing fails.
+
+  linkedin_url:
+    type: string
+    format: uri
+    description: LinkedIn company page URL. Null for a small number of rows (e.g. avy). Used as the source for enrichment scrapes.
+
+  # === Address ===
+
+  address:
+    type: string
+    description: Full address string as provided in the source spreadsheet. May be a partial address (e.g. "Salt Lake City, UT") or contain formatting artifacts. Not normalized.
+
+  street:
+    type: string
+    description: Parsed street portion of the address. May contain the full address blob when parsing failed (e.g. "250 E 200 S, Salt Lake City UT 84111"). Nullable.
+
+  city:
+    type: string
+    description: Parsed city. Nullable — many rows have null city. Some rows have garbage values (e.g. "Utah", "UT 84043", "dr. Park City") inherited from the source spreadsheet.
+
+  state:
+    type: string
+    description: Parsed state abbreviation. Nullable. Some rows contain zip codes or full state names (e.g. "UT 84043", "Utah 84041") due to source data quality issues.
+
+  postal_code:
+    type: string
+    description: Postal / ZIP code. Always null on rows imported from the source spreadsheet (which had no postal column); populated only via founder self-edit. Stored as plain text — postal codes are international and display-only.
+
+  lat:
+    type: number
+    format: double
+    description: Latitude from Nominatim geocoding. Null if geocoding failed entirely. Precision varies — see lat_lng_precision.
+
+  lng:
+    type: number
+    format: double
+    description: Longitude from Nominatim geocoding. Null if geocoding failed entirely. Precision varies — see lat_lng_precision.
+
+  lat_lng_precision:
+    type: string
+    enum: [city-jittered, state-fallback]
+    description: "Geocoding precision qualifier. Null (146 rows) means the address was precisely geocoded via Nominatim. city-jittered (64 rows) means the pin is at the city center plus ~2-mile deterministic jitter — the company is not actually at this coordinate. state-fallback (10 rows) means no city was available and the pin is at downtown SLC. UI must either hide imprecise pins or style them differently to avoid deceiving users at high zoom."
+
+  # === Classification ===
+
+  stage:
+    type: string
+    enum: [bootstrapped, pre-seed, seed, series-a, series-b, series-c, series-d-plus]
+    description: "Funding stage from the source spreadsheet. Null for the majority of rows (~146 of 220). Enum values: bootstrapped (self-funded, no outside capital), pre-seed (angel/friends-and-family round), seed through series-d-plus (institutional rounds). Source wins for this field — stage is not derived from the enrichment pipeline's funding panel."
+
+  employees:
+    type: string
+    enum: [2-10, 11-50, 51-200, 201-500, 501-1000, 1000-5000]
+    description: "Headcount bucket from the source spreadsheet. Distribution: 2-10 (73), 11-50 (87), 51-200 (41), 201-500 (13), 501-1000 (5), 1000-5000 (1). The enrichment pipeline may provide a real employee count in employees_count without changing this bucket — the bucket stays source-authoritative unless a scrape explicitly updates it."
+
+  sector:
+    type: string
+    enum: [b2b-software, bio-medtech, consumer, energy, fintech, marketplaces, security]
+    description: "Industry sector. Seven values — that's the complete vocabulary. Not null on any source row. b2b-software is overloaded (covers SaaS, edtech, legaltech, etc.). bio-medtech collapses biotech, medical devices, and diagnostics. security mixes cybersecurity and physical security. This enum does NOT reconcile with the industry_focus vocabulary in the resources model (22 values, different taxonomy)."
+
+  # === Brief-required / placeholder fields ===
+
+  founded_year:
+    type: integer
+    description: Year the company was founded. Null on many source rows. May be populated by the enrichment pipeline.
+    minimum: 1900
+    maximum: 2030
+
+  is_hiring:
+    type: boolean
+    description: Whether the company currently has open roles. Null on many source rows. May be populated by the enrichment pipeline.
+
+  job_postings_url:
+    type: string
+    format: uri
+    description: URL to the company's job listings page. Null on many source rows. May be populated by the enrichment pipeline.
+
+  logo_url:
+    type: string
+    format: uri
+    description: URL to the company logo image. Null on many source rows. Candidates include Clearbit logo.clearbit.com/{domain} or the enrichment pipeline.
+
+  photo_gallery:
+    type: array
+    items:
+      type: string
+      format: uri
+    description: Array of photo URLs for the company profile gallery. Empty array on all source rows. Populated via self-service profile flow or manual curation.
+
+  tags:
+    type: array
+    items:
+      type: string
+    description: Freeform tags for filtering and discovery. Empty array on all source rows. Populated via self-service profile flow or admin tagging.
+
+  # === Programs / cross-links ===
+
+  programs_attended:
+    type: array
+    description: "Array of accelerator, VC, and program cross-links. 63 of 220 rows have at least one entry; 83 total cross-links across those 63 companies. Each entry links to a resource in the resources table by resource_id. Source wins for this field — LinkedIn does not surface programs attended."
+    items:
+      type: object
+      description: A single program or resource cross-link.
+      properties:
+        resource_id:
+          type: string
+          description: String ID of the linked resource (e.g. "2611"). Matches the id field in the resource model. String type even though values look numeric.
+        title:
+          type: string
+          description: Display name of the resource at the time the cross-link was created (e.g. "Kickstart Fund"). Denormalized for read performance.
+        source:
+          type: string
+          format: uri
+          description: URL of the portfolio/alumni page that evidences this cross-link (e.g. "https://kickstart.com/companies").
+      required: [resource_id, title, source]
+
+  # === Enrichment ===
+
+  employees_count:
+    type: integer
+    description: Real employee count from the enrichment pipeline (source field employee_count_exact). More precise than the employees bucket. Null until enriched.
+    minimum: 1
+
+  # === Company lifecycle ===
+
+  company_status:
+    type: string
+    description: "Lifecycle status of the company itself. Values seen in source: active (operating normally), acquired (company was acquired), shutdown (company has ceased operations). Distinct from verification_status, which tracks data quality, not company state."
+
+  status_note:
+    type: string
+    description: Free-text note explaining a non-active company_status (e.g. "Acquired by Motorola Solutions in Nov 2025."). Null for active companies.
+
+  # === Funding panel ===
+
+  funding_total_usd:
+    type: integer
+    description: Total funding raised, in whole US dollars (not cents). Sourced from the enrichment pipeline. Null if no funding data is available.
+    minimum: 0
+
+  funding_last_round_series:
+    type: string
+    enum: [Bootstrapped, Pre-seed, Seed, Series A, Series B, Series C, Series D, Series E+, Acquired]
+    description: "Series label for the most recent funding round. Mixed-case display strings sourced verbatim from the enrichment pipeline (e.g. LinkedIn's own labels). Null if no funding round data is available. Note: these values use mixed-case display style (e.g. \"Series A\"), not the lowercased-hyphenated style used by the stage field."
+
+  funding_last_round_year:
+    type: integer
+    description: Year of the most recent funding round (e.g. 2023). Sourced from the enrichment pipeline. Null if no funding round year is available.
+    minimum: 1900
+    maximum: 2030
+
+  open_positions_count:
+    type: integer
+    description: Count of currently-open job postings as of the last enrichment run. Null if not yet determined. Zero means the company was checked and had no open roles.
+    minimum: 0
+
+  # === Provenance / verification ===
+
+  verification_status:
+    type: string
+    enum: [imported, scraped, verified]
+    description: "Verification ladder for this row. imported: row was loaded from the source spreadsheet, no additional verification. scraped: at least one field has been enriched via the enrichment pipeline. verified: a human (owner or admin) has reviewed and confirmed the data. Transitions are one-way: imported → scraped → verified. All 220 source rows start as imported."
+
+  source:
+    type: string
+    description: "Free-text provenance label for the row's origin. Always 'state-provided' at import. New values will appear as additional data sources are added (e.g. 'manual', 'linkedin-import'). Not an enum — vocabulary will grow."
+
+  # === Timestamps ===
+
+  created_at:
+    type: string
+    format: date-time
+    description: When this row was first inserted. Set by the database (DEFAULT now()), not by the application.
+
+  updated_at:
+    type: string
+    format: date-time
+    description: When this row was last modified. Application must update this on every write. Set to now() on insert.
+
+required:
+  - id
+  - slug
+  - name
+  - sector
+  - verification_status
+  - source
+  - company_status
+  - photo_gallery
+  - tags
+  - programs_attended
+  - created_at
+  - updated_at
+
+naming:
+  database: startups
+  api: startup
+  frontend: Startup
+  display: Startup
+  plural:
+    database: startups
+    api: startups
+    frontend: Startups
+    display: Startups
+
+examples:
+  - file: example-funded.json
+    description: A startup with a full funding panel — series-a, scraped status, enrichment fields populated.
+  - file: example-bootstrapped.json
+    description: A bootstrapped startup — imported status only, no enrichment, minimal fields.
+  - file: example-claimed.json
+    description: A startup that has been through the full lifecycle — imported, enriched, then verified by the owner via the claim flow.

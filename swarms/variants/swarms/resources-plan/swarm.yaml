@@ -1,0 +1,6 @@
+uri: /hackathon/variants/resources-plan
+name: Resources Plan
+description: |
+  Plan workspace for the Resources Navigator variants under /hackathon/variants.
+references:
+  artifact-controller: /alera/planning

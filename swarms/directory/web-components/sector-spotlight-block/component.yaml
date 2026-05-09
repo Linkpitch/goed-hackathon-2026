@@ -1,0 +1,14 @@
+name: sector-spotlight-block
+description: Editorial block spotlighting a single sector on the Directory homepage — sector headline, host-supplied editorial blurb, 4–6 representative startup cards, and a "See all N {Sector} companies →" link. Blurb rotation is the host page's responsibility.
+dependencies:
+  routines:
+    - /hackathon/api/list-startups
+    - /hackathon/api/get-startup
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/api/api.js
+  components:
+    - /hackathon/ui-shared/hackathon-startup-card.js
+  dataModels:
+    - project: hackathon
+      model: startup

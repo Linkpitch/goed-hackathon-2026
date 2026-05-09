@@ -1,0 +1,44 @@
+uri: /hackathon/api
+name: Hackathon API
+description: |
+  The single backend swarm for the hackathon. Owns all HTTP routines for
+  the Resources Navigator and Startup Directory — public read endpoints,
+  founder self-service profile creation/editing and email-domain claim
+  flows, and admin CRUD — plus the typed `api` JS lib that founder pages,
+  admin pages, and design-variant frontends import.
+
+  Frontend swarms call this swarm only through the `api` lib; they never
+  touch routines directly. This swarm is the sole consumer of
+  webapp-core's `execute-query` (Postgres gateway) and `object-storage`
+  (the `hackathon-assets` bucket). Auth is enforced via webapp-core's
+  auth middleware, with three role tiers: public, founder, and admin
+  (plus a per-startup "founder owner" check via the startup-owner-claim
+  table).
+
+  Underlying data models live at /hackathon (project root): `resource`,
+  `startup`, `startup-owner-claim`, `admin-user`. All filterable fields
+  are backed by closed enums defined in those data models.
+
+  Boundaries:
+    - No filesystem reads or external HTTP from API routines.
+    - All persistence through webapp-core/execute-query and
+      webapp-core/object-storage.
+    - Auth via webapp-core/middleware/auth.
+
+  Planned members (created by separate child dispatches; auto-discovered
+  from this swarm's directory once they exist):
+    Routines (public reads):
+      - list-resources, get-resource
+      - list-startups, get-startup
+    Routines (founder self-service):
+      - create-startup, update-startup, claim-startup,
+        list-my-startups, upload-startup-asset
+    Routines (admin):
+      - create-resource, update-resource, delete-resource
+      - list-startup-claims, revoke-startup-claim
+      - list-admins, add-admin, deactivate-admin
+    JS lib:
+      - api  (typed fetch wrappers for every routine above)
+    Concept:
+      - hackathon-api-overview  (auth model, closed-enum philosophy,
+        per-routine ownership rules)

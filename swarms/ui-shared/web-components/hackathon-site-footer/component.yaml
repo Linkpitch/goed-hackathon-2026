@@ -1,0 +1,6 @@
+name: hackathon-site-footer
+description: Minimal site-wide footer matching the Startup State look — Let's-connect social bar, attribution block, Journey link list pointing to product pages, Utah.gov bar.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js

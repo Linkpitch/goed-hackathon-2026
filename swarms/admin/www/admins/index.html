@@ -1,0 +1,260 @@
+---
+layout: admin
+title: Manage Admins
+description: GOEO admin account list — add new admins by email, deactivate existing ones.
+currentSection: admins
+raw: true
+dependencies:
+  libs:
+    - /hackathon/api/api.js
+    - /hackathon/ui-shared/theme.js
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-empty-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+---
+
+<!--
+  Manage Admins
+  =============
+
+  GOEO admin-account management. Lists active admins via api.admins.list(),
+  with an inline form to add a new admin by email. Each row offers a
+  deactivate button.
+
+  Last-active-admin guard
+  -----------------------
+  The deactivate-admin routine returns 409 with a "cannot deactivate
+  the last active admin" message if it would leave the table empty.
+  We pre-disable the deactivate button when there is exactly one active
+  admin in the list to surface this rule before the round-trip.
+
+  We also surface the current user's row visually so an admin can see
+  which one is "you", though the API currently doesn't return is_self
+  per-row — we infer it by matching api.auth.me().email against the
+  row's email at page-load time.
+-->
+<section style="margin: 0 auto; max-width: 1000px;" id="manage-admins">
+  <header style="margin-bottom: 24px;">
+    <h1 style="
+      font-size: clamp(1.8rem, 3vw, 2.5rem);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #ffffff;
+      margin: 0 0 6px;
+    ">Admins</h1>
+    <p style="margin: 0; color: #a8b2d1;">
+      <span v-if="!loading">{{ admins.length }} active admin<span v-if="admins.length !== 1">s</span>{{ myEmail ? ` · signed in as ${myEmail}` : '' }}</span>
+      <span v-else>Loading…</span>
+    </p>
+  </header>
+
+  <!-- Add admin form -->
+  <div style="background: rgba(255,255,255,0.02); border: 1px solid #374355; border-radius: 12px; padding: 18px 20px; margin-bottom: 24px;">
+    <div style="font-size: 0.78rem; color: #11DF81; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; margin-bottom: 10px;">Add admin</div>
+    <p style="margin: 0 0 12px; color: #a8b2d1; font-size: 0.85rem;">
+      The target user must already exist in webapp-core's <code style="color: #A3F0AE; background: rgba(255,255,255,0.04); padding: 1px 6px; border-radius: 4px;">users</code> table — i.e. they must have signed in via magic link at least once. If they're already a deactivated admin, this will reactivate them.
+    </p>
+    <form @submit.prevent="addAdmin" style="display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap;">
+      <input
+        v-model="addEmail"
+        type="email"
+        required
+        placeholder="alice@goeo.utah.gov"
+        :disabled="adding"
+        style="flex: 1; min-width: 240px; background: #242d3d; color: #ffffff; border: 1px solid #374355; border-radius: 6px; padding: 10px 12px;"
+      />
+      <button
+        type="submit"
+        :disabled="adding || !addEmail.trim()"
+        style="background: #11DF81; border: 2px solid #11DF81; color: #0D192D; padding: 10px 22px; border-radius: 999px; cursor: pointer; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.85rem;"
+      >
+        <span v-if="adding">Adding…</span>
+        <span v-else>+ Add admin</span>
+      </button>
+    </form>
+    <p v-if="addError" style="margin: 10px 0 0; color: #ff6b6b;">{{ addError }}</p>
+    <p v-if="addSuccess" style="margin: 10px 0 0; color: #11DF81;">{{ addSuccess }}</p>
+  </div>
+
+  <hackathon-loading-state v-if="loading"></hackathon-loading-state>
+  <hackathon-error-state
+    v-else-if="loadError"
+    :title="'Failed to load admins'"
+    :message="loadError"
+  ></hackathon-error-state>
+  <hackathon-empty-state
+    v-else-if="admins.length === 0"
+    :title="'No admins'"
+    :message="'There are no active admins. Add one above.'"
+  ></hackathon-empty-state>
+
+  <div v-else style="border: 1px solid #374355; border-radius: 12px; overflow: hidden;">
+    <p v-if="actionError" style="background: rgba(255,107,107,0.1); border-bottom: 1px solid #ff6b6b; color: #ff6b6b; padding: 12px 16px; margin: 0;">{{ actionError }}</p>
+    <p v-if="actionSuccess" style="background: rgba(17,223,129,0.1); border-bottom: 1px solid #11DF81; color: #11DF81; padding: 12px 16px; margin: 0;">{{ actionSuccess }}</p>
+
+    <div
+      v-for="(a, i) in admins"
+      :key="a.user_id"
+      style="display: grid; grid-template-columns: 1fr auto; gap: 16px; padding: 16px 20px;"
+      :style="{
+        borderTop: i === 0 ? 'none' : '1px solid #2a3344',
+        background: a.email === myEmail ? 'rgba(17,223,129,0.04)' : 'transparent',
+      }"
+    >
+      <div>
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <strong style="font-size: 1.05rem; color: #ffffff;">{{ a.email }}</strong>
+          <span
+            v-if="a.email === myEmail"
+            style="background: #11DF81; color: #0D192D; padding: 2px 10px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;"
+          >You</span>
+        </div>
+        <div style="margin-top: 6px; color: #a8b2d1; font-size: 0.85rem;">
+          Added {{ formatDate(a.created_at) }}
+          <span v-if="a.added_by_email"> · by {{ a.added_by_email }}</span>
+          <span v-else> · bootstrap</span>
+        </div>
+        <div style="margin-top: 4px; color: #5a6982; font-size: 0.72rem; font-family: ui-monospace, Menlo, Consolas, monospace;">
+          user id: {{ a.user_id }}
+        </div>
+      </div>
+
+      <div style="display: flex; align-items: center;">
+        <button
+          type="button"
+          @click="confirmDeactivate(a)"
+          :disabled="deactivateDisabled(a) || actionInFlight"
+          :title="deactivateTooltip(a)"
+          style="background: transparent; border: 2px solid #ff6b6b; color: #ff6b6b; padding: 6px 14px; border-radius: 999px; cursor: pointer; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.75rem;"
+          :style="(deactivateDisabled(a)) ? 'opacity:0.4;cursor:not-allowed' : ''"
+        >Deactivate</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script type="module">
+  import api, { HackathonApiError } from 'hackathon--api--api';
+  const { createApp } = window.Vue;
+
+  createApp({
+    data() {
+      return {
+        admins: [],
+        loading: true,
+        loadError: null,
+
+        myEmail: '',
+
+        addEmail: '',
+        adding: false,
+        addError: null,
+        addSuccess: null,
+
+        actionInFlight: false,
+        actionError: null,
+        actionSuccess: null,
+      };
+    },
+    async mounted() {
+      // Resolve our own identity in parallel with the admin list — the
+      // layout's auth.me() check guarantees we're authenticated, but
+      // it doesn't expose the user object to the page. Cheap call.
+      const [me] = await Promise.all([
+        api.auth.me().catch(() => null),
+        this.refresh(),
+      ]);
+      if (me) this.myEmail = me.email;
+    },
+    methods: {
+      async refresh() {
+        this.loading = true;
+        this.loadError = null;
+        try {
+          this.admins = await api.admins.list();
+        } catch (e) {
+          this.loadError = formatError(e);
+        } finally {
+          this.loading = false;
+        }
+      },
+      async addAdmin() {
+        const email = this.addEmail.trim();
+        if (!email) return;
+        this.adding = true;
+        this.addError = null;
+        this.addSuccess = null;
+        try {
+          const r = await api.admins.add(email);
+          this.addSuccess = `Added ${r.email} as admin.`;
+          this.addEmail = '';
+          await this.refresh();
+        } catch (e) {
+          this.addError = formatError(e);
+        } finally {
+          this.adding = false;
+        }
+      },
+      deactivateDisabled(a) {
+        // Disable when:
+        // - There is exactly one active admin (cannot leave system without one).
+        // - This row is the current user AND only one active admin exists.
+        // The API enforces the first rule with a 409; we pre-disable so
+        // the operator sees the constraint without a round-trip.
+        if (this.admins.length <= 1) return true;
+        return false;
+      },
+      deactivateTooltip(a) {
+        if (this.admins.length <= 1) return 'Cannot deactivate the last active admin.';
+        if (a.email === this.myEmail) return 'Deactivate yourself — you will be locked out immediately.';
+        return 'Deactivate this admin.';
+      },
+      async confirmDeactivate(a) {
+        if (this.deactivateDisabled(a)) return;
+        const isSelf = a.email === this.myEmail;
+        const msg = isSelf
+          ? `Deactivate yourself (${a.email})? You will lose admin access immediately and need another admin to re-add you.`
+          : `Deactivate ${a.email}? They will lose admin access on their next request.`;
+        if (!confirm(msg)) return;
+
+        this.actionInFlight = true;
+        this.actionError = null;
+        this.actionSuccess = null;
+        try {
+          await api.admins.deactivate(a.user_id);
+          this.actionSuccess = `Deactivated ${a.email}.`;
+          if (isSelf) {
+            // Self-deactivation: redirect to login (the next request
+            // will 403 anyway, but we don't want to leave the user
+            // on a now-broken page).
+            setTimeout(() => { window.location.href = '/hackathon/login'; }, 800);
+          } else {
+            await this.refresh();
+          }
+        } catch (e) {
+          this.actionError = formatError(e);
+        } finally {
+          this.actionInFlight = false;
+        }
+      },
+      formatDate(s) {
+        if (!s) return '';
+        try { return new Date(s).toLocaleString(); } catch { return s; }
+      },
+    },
+  }).mount('#manage-admins');
+
+  function formatError(e) {
+    if (e instanceof HackathonApiError) {
+      if (e.status === 401) return 'Session expired.';
+      if (e.status === 403) return 'Admin access required.';
+      if (e.status === 404) return 'User not found. They must sign in via magic link at least once before being added as an admin.';
+      if (e.status === 409) return e.message;
+      if (e.field) return `${e.field}: ${e.message}`;
+      return `${e.message} (HTTP ${e.status})`;
+    }
+    return (e && e.message) || String(e);
+  }
+</script>

@@ -1,0 +1,9 @@
+name: hackathon-startup-card
+description: Shared startup card — the visual identity for any startup anywhere on the site. Used by Directory rows, sector pages, browse grid, map popups, and program-page alumni grids. Variant prop controls which signal is foregrounded.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js
+  dataModels:
+    - project: hackathon
+      model: startup

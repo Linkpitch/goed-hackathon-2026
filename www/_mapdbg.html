@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html><head><title>map dbg</title></head>
+<body style="margin:0;background:#0d192d;color:#fff;font:11px monospace">
+<pre id="log" style="background:#000;padding:6px;margin:0;max-height:40vh;overflow:auto"></pre>
+<div id="m" style="width:100vw;height:60vh;border:1px solid lime"></div>
+<script type="module">
+const log=document.getElementById('log');
+const p=(...a)=>{log.textContent += a.map(x=>typeof x==='string'?x:JSON.stringify(x)).join(' ')+'\n'};
+window.onerror=(m,s,l)=>p('ERR',m,s,l);
+window.onunhandledrejection=e=>p('REJ',e.reason && (e.reason.stack||e.reason.message||String(e.reason)));
+p('boot, importing maplibre via full-map.js path...');
+
+// Check WebGL support
+const c=document.createElement('canvas');
+const gl=c.getContext('webgl2')||c.getContext('webgl');
+p('webgl?', !!gl, gl && gl.constructor.name);
+
+p('loading full-map.js module to expose maplibregl side-effect...');
+try{
+  // The full-map.js bundle uses commonJS internally — maplibregl global is assigned by its UMD factory
+  await import('/hackathon/directory/full-map.js');
+  p('full-map.js loaded, custom element defined?', !!customElements.get('full-map'));
+  p('window.maplibregl?', typeof window.maplibregl);
+}catch(e){ p('import err', e.message); }
+
+// Try directly creating a full-map and seeing what happens
+p('creating full-map element...');
+const fm=document.createElement('full-map');
+document.getElementById('m').appendChild(fm);
+fm.addEventListener('full-map:loaded', e=>p('LOADED detail', JSON.stringify(e.detail)));
+fm.addEventListener('full-map:error', e=>p('FM ERROR', JSON.stringify(e.detail)));
+
+// poll
+async function tick(label){
+  await new Promise(r=>setTimeout(r,1));
+  const sr=fm.shadowRoot;
+  p(`[${label}] shadowRoot?`, !!sr);
+  if(sr){
+    const m=sr.querySelector('.map');
+    const r=m && m.getBoundingClientRect();
+    p(`  .map size`, r && `${Math.round(r.width)}x${Math.round(r.height)}`);
+    p(`  canvas?`, !!sr.querySelector('canvas'));
+    p(`  loading text?`, (sr.querySelector('.loading')||{}).textContent || '');
+    p(`  error text?`, (sr.querySelector('.error')||{}).textContent || '');
+  }
+}
+setTimeout(()=>tick('1s'), 1000);
+setTimeout(()=>tick('3s'), 3000);
+setTimeout(()=>tick('6s'), 6000);
+</script>
+</body></html>

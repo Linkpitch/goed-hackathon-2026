@@ -1,0 +1,1158 @@
+---
+title: City — Utah Startup Directory
+description: Utah startups by city. Funding totals, hiring activity, sector mix, and the full company list.
+dependencies:
+  libs:
+    - /hackathon/ui-shared/theme.js
+    - /hackathon/api/api.js
+    - /webapp-core/webapp-core.js
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-empty-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+    - /hackathon/directory/browse-grid.js
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>City — Utah Startup Directory</title>
+  <meta name="description" content="Utah startups by city. Funding totals, hiring activity, sector mix, and the full company list.">
+
+  <meta name="webapp-core-app" content="hackathon">
+
+  {{ .dependenciesImportMap }}
+
+  <!-- Editorial accent serif. Same pairing as the directory homepage. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..800&display=swap"
+  >
+
+  <style>
+    /* ─────────────────────────────────────────────────────────────
+       City page — editorial filtered-view of the directory.
+       Visual system mirrors the directory homepage and the sector
+       page: serif Fraunces headlines, alternating navy bands,
+       hairline rules, brand-only palette. Where a section is
+       identical to the sector page's, it uses the same class names
+       and value scales for consistency.
+       ───────────────────────────────────────────────────────────── */
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg, #0d192d);
+      color: var(--text, #ffffff);
+      font-family: var(--font-family-base, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+      font-size: var(--font-size-base, 18px);
+      line-height: var(--line-height-base, 1.55);
+      min-height: 100vh;
+    }
+
+    :root {
+      --serif: 'Fraunces', 'Times New Roman', Georgia, serif;
+      --bg-band:  #101e36;
+      --bg-deep:  #0a1424;
+      --hairline: rgba(255, 255, 255, 0.08);
+      --hairline-strong: rgba(255, 255, 255, 0.14);
+      --green:        #11df81;
+      --green-soft:   rgba(17, 223, 129, 0.14);
+    }
+
+    .dir-bleed { width: 100%; }
+    .dir-container,
+    .dir-bleed-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 clamp(20px, 4vw, 48px);
+    }
+
+    .dir-section { padding: clamp(48px, 7vw, 96px) 0; }
+    .dir-section--band {
+      background: var(--bg-band);
+      border-top: 1px solid var(--hairline);
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    /* ── Section header pattern ─────────────────────────────────── */
+    .dir-sechead {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: clamp(28px, 3vw, 44px);
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--hairline-strong);
+    }
+    .dir-sechead__title-wrap {
+      display: flex; flex-direction: column; gap: 8px; min-width: 0;
+    }
+    .dir-eyebrow {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--green);
+    }
+    .dir-sechead__title {
+      margin: 0;
+      font-family: var(--serif);
+      font-weight: 400;
+      font-variation-settings: "opsz" 144;
+      font-size: clamp(1.7rem, 3.2vw, 2.6rem);
+      line-height: 1.05;
+      letter-spacing: -0.015em;
+      color: #ffffff;
+      text-transform: none;
+    }
+    .dir-sechead__title em { font-style: italic; color: var(--green); }
+    .dir-sechead__lede {
+      margin: 6px 0 0 0;
+      font-size: 1rem;
+      line-height: 1.55;
+      color: rgba(255, 255, 255, 0.7);
+      max-width: 60ch;
+    }
+    a.dir-sechead__link[href] {
+      flex: 0 0 auto;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--green);
+      text-decoration: none;
+      white-space: nowrap;
+      padding-bottom: 2px;
+      border-bottom: 1px solid transparent;
+      transition: border-color 120ms ease;
+    }
+    a.dir-sechead__link[href]:hover {
+      color: var(--green);
+      border-bottom-color: var(--green);
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       1. HERO — city header with editorial intro + map preview
+       The city hero is split: editorial copy + stat strip on the
+       left, mini Utah map highlighting THIS city on the right.
+       Geography is the load-bearing thing for a city page, so the
+       map gets first-class real estate.
+       ════════════════════════════════════════════════════════════ */
+    .dir-page-hero {
+      position: relative;
+      padding: clamp(56px, 8vw, 96px) 0 clamp(40px, 5vw, 64px) 0;
+      background:
+        radial-gradient(ellipse at 90% 0%, rgba(17, 223, 129, 0.12), transparent 55%),
+        radial-gradient(ellipse at 10% 100%, rgba(17, 223, 129, 0.06), transparent 55%),
+        var(--bg-deep);
+      border-bottom: 1px solid var(--hairline);
+      overflow: hidden;
+    }
+    .dir-page-hero__crumbs {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.6);
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .dir-page-hero__crumbs a[href] {
+      color: rgba(255, 255, 255, 0.6);
+      text-decoration: none;
+      transition: color 120ms ease;
+    }
+    .dir-page-hero__crumbs a[href]:hover { color: var(--green); }
+    .dir-page-hero__crumbs-sep {
+      width: 4px; height: 4px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.3);
+      flex: 0 0 auto;
+    }
+    .dir-page-hero__crumbs-current { color: var(--green); }
+
+    .dir-city-hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+      gap: clamp(32px, 5vw, 80px);
+      align-items: center;
+    }
+    @media (max-width: 960px) { .dir-city-hero { grid-template-columns: 1fr; } }
+
+    .dir-page-hero__title {
+      font-family: var(--serif);
+      font-weight: 300;
+      font-variation-settings: "opsz" 144;
+      font-size: clamp(2.4rem, 5.5vw, 4.8rem);
+      line-height: 0.98;
+      letter-spacing: -0.03em;
+      color: #ffffff;
+      margin: 0 0 22px 0;
+      max-width: 18ch;
+      text-transform: none;
+    }
+    .dir-page-hero__title em {
+      font-style: italic;
+      font-weight: 300;
+      color: var(--green);
+    }
+    .dir-page-hero__intro {
+      font-size: clamp(1.05rem, 1.4vw, 1.2rem);
+      line-height: 1.55;
+      color: rgba(255, 255, 255, 0.82);
+      max-width: 56ch;
+      margin: 0;
+    }
+
+    /* Mini Utah map for the hero — same SVG approach as the homepage's
+       "Where they are" section, but with this city highlighted and
+       all others rendered as faint reference dots. */
+    .dir-hero-map {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 5 / 6;
+      max-height: 460px;
+      border-radius: 14px;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 50% 30%, rgba(17, 223, 129, 0.06), transparent 60%),
+        rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--hairline);
+    }
+    .dir-hero-map svg {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+    }
+    .dir-hero-map__state {
+      fill: rgba(17, 223, 129, 0.04);
+      stroke: rgba(17, 223, 129, 0.45);
+      stroke-width: 1.4;
+    }
+    .dir-hero-map__pin-faint {
+      fill: rgba(255, 255, 255, 0.2);
+    }
+    .dir-hero-map__pin-faint-label {
+      fill: rgba(255, 255, 255, 0.35);
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .dir-hero-map__pin-active-glow {
+      fill: var(--green);
+      opacity: 0.3;
+    }
+    .dir-hero-map__pin-active-ring {
+      fill: none;
+      stroke: var(--green);
+      stroke-width: 1;
+      opacity: 0.6;
+    }
+    .dir-hero-map__pin-active-core {
+      fill: var(--green);
+    }
+    .dir-hero-map__pin-active-label {
+      fill: #ffffff;
+      font-family: var(--serif);
+      font-style: italic;
+      font-size: 16px;
+      font-weight: 500;
+      letter-spacing: 0.005em;
+    }
+    .dir-hero-map__pulse {
+      fill: var(--green);
+      opacity: 0.5;
+      transform-origin: center;
+      animation: dir-hero-map-pulse 2.4s ease-out infinite;
+    }
+    @keyframes dir-hero-map-pulse {
+      0%   { transform: scale(1);   opacity: 0.5; }
+      80%  { transform: scale(2.6); opacity: 0;   }
+      100% { transform: scale(2.6); opacity: 0;   }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .dir-hero-map__pulse { animation: none; opacity: 0; }
+    }
+
+    /* ── Stat strip ─────────────────────────────────────────────── */
+    .dir-stats {
+      margin-top: clamp(32px, 4vw, 56px);
+      padding-top: clamp(24px, 3vw, 36px);
+      border-top: 1px solid var(--hairline-strong);
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: clamp(20px, 3vw, 56px);
+    }
+    @media (max-width: 720px) {
+      .dir-stats { grid-template-columns: repeat(2, 1fr); }
+    }
+    .dir-stat { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .dir-stat__value {
+      font-family: var(--serif);
+      font-weight: 300;
+      font-variation-settings: "opsz" 144;
+      font-size: clamp(2rem, 3.4vw, 2.8rem);
+      line-height: 1;
+      letter-spacing: -0.025em;
+      color: #ffffff;
+      font-feature-settings: "tnum";
+      text-transform: none;
+    }
+    .dir-stat__value--green { color: var(--green); }
+    .dir-stat__label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.6);
+    }
+    .dir-stat__detail {
+      font-size: 0.78rem;
+      color: rgba(255, 255, 255, 0.5);
+      margin-top: 2px;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       2. LEADERS + SECTOR MIX
+       ════════════════════════════════════════════════════════════ */
+    .dir-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      gap: clamp(32px, 5vw, 72px);
+      align-items: start;
+    }
+    @media (max-width: 880px) { .dir-split { grid-template-columns: 1fr; } }
+
+    .dir-leaders {
+      display: flex; flex-direction: column;
+      background: var(--bg-band);
+      border: 1px solid var(--hairline);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    a.dir-leader[href] {
+      display: grid;
+      grid-template-columns: 36px 1fr auto auto;
+      align-items: baseline;
+      gap: 18px;
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--hairline);
+      text-decoration: none;
+      color: inherit;
+      font-weight: inherit;
+      transition: background-color 140ms ease;
+    }
+    a.dir-leader[href]:last-child { border-bottom: 0; }
+    a.dir-leader[href]:hover { color: inherit; background: rgba(17, 223, 129, 0.05); }
+    .dir-leader__rank {
+      font-family: var(--serif);
+      font-feature-settings: "tnum";
+      font-size: 1.1rem;
+      font-weight: 400;
+      color: rgba(255, 255, 255, 0.4);
+      line-height: 1;
+    }
+    .dir-leader__name {
+      font-family: var(--serif);
+      font-weight: 500;
+      font-variation-settings: "opsz" 144;
+      font-size: 1.15rem;
+      color: #ffffff;
+      letter-spacing: -0.005em;
+      text-transform: none;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .dir-leader__sector {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.55);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .dir-leader__amount {
+      font-family: var(--serif);
+      font-feature-settings: "tnum";
+      font-size: 1.4rem;
+      font-weight: 400;
+      color: var(--green);
+      line-height: 1;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    /* Sector-mix distribution panel (analogue of the sector page's
+       "Companies by city" panel — this one breaks down the city's
+       companies by sector). */
+    .dir-dist {
+      background: var(--bg-band);
+      border: 1px solid var(--hairline);
+      border-radius: 14px;
+      padding: 28px;
+    }
+    .dir-dist__heading {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--green);
+      margin: 0 0 4px 0;
+    }
+    .dir-dist__title {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-variation-settings: "opsz" 144;
+      font-size: 1.4rem;
+      line-height: 1.15;
+      letter-spacing: -0.015em;
+      color: #ffffff;
+      margin: 0 0 22px 0;
+      text-transform: none;
+    }
+    .dir-dist__row {
+      display: grid;
+      grid-template-columns: 110px 1fr 36px;
+      align-items: center;
+      gap: 14px;
+      padding: 9px 0;
+      font-size: 0.92rem;
+    }
+    .dir-dist__label {
+      color: rgba(255, 255, 255, 0.78);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dir-dist__bar-wrap {
+      position: relative;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .dir-dist__bar {
+      position: absolute;
+      inset: 0;
+      width: var(--pct, 0%);
+      background: linear-gradient(90deg, rgba(17, 223, 129, 0.6), var(--green));
+      border-radius: 4px;
+      transition: width 600ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    .dir-dist__count {
+      font-family: var(--serif);
+      font-feature-settings: "tnum";
+      font-size: 1.05rem;
+      font-weight: 400;
+      color: var(--green);
+      text-align: right;
+      line-height: 1;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       3. RECENT ACTIVITY — funded + hiring side-by-side
+       ════════════════════════════════════════════════════════════ */
+    .dir-twocol-activity {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: clamp(24px, 4vw, 48px);
+      align-items: start;
+    }
+    @media (max-width: 880px) { .dir-twocol-activity { grid-template-columns: 1fr; } }
+
+    .dir-activity-list {
+      display: flex; flex-direction: column;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--hairline);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    a.dir-activity-row[href] {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: baseline;
+      gap: 16px;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--hairline);
+      text-decoration: none;
+      color: inherit;
+      font-weight: inherit;
+      transition: background-color 140ms ease;
+    }
+    a.dir-activity-row[href]:last-child { border-bottom: 0; }
+    a.dir-activity-row[href]:hover { color: inherit; background: rgba(17, 223, 129, 0.05); }
+    .dir-activity-row__body {
+      display: flex; flex-direction: column; gap: 4px; min-width: 0;
+    }
+    .dir-activity-row__name {
+      font-family: var(--serif);
+      font-weight: 500;
+      font-variation-settings: "opsz" 144;
+      font-size: 1.05rem;
+      color: #ffffff;
+      letter-spacing: -0.005em;
+      text-transform: none;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .dir-activity-row__meta {
+      font-size: 0.78rem;
+      color: rgba(255, 255, 255, 0.55);
+      letter-spacing: 0.04em;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .dir-activity-row__amount {
+      font-family: var(--serif);
+      font-feature-settings: "tnum";
+      font-size: 1.2rem;
+      font-weight: 400;
+      color: var(--green);
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .dir-activity-row__amount small {
+      display: block;
+      font-family: var(--font-family-base, system-ui);
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.5);
+      margin-top: 4px;
+      text-align: right;
+    }
+    .dir-activity-empty {
+      padding: 28px;
+      text-align: center;
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 0.92rem;
+      font-style: italic;
+    }
+
+    /* ── Browse grid section ────────────────────────────────────── */
+    .dir-section--grid browse-grid { display: block; width: 100%; }
+
+    /* ── Not-found state ───────────────────────────────────────── */
+    .dir-not-found {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: clamp(64px, 12vw, 160px) 0;
+    }
+    .dir-not-found[hidden] { display: none; }
+    .dir-not-found__inner { text-align: center; max-width: 560px; }
+    .dir-not-found__title {
+      font-family: var(--serif);
+      font-weight: 300;
+      font-variation-settings: "opsz" 144;
+      font-size: clamp(1.6rem, 3.5vw, 2.4rem);
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      margin: 0 0 14px 0;
+      text-transform: none;
+    }
+    .dir-not-found__copy {
+      font-size: 1rem;
+      line-height: 1.55;
+      color: rgba(255, 255, 255, 0.7);
+      margin: 0 0 28px 0;
+    }
+    a.dir-not-found__back[href] {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 26px;
+      background: var(--green);
+      color: #0d192d;
+      border-radius: 999px;
+      text-decoration: none;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      font-size: 0.92rem;
+    }
+    a.dir-not-found__back[href]:hover {
+      color: #0d192d;
+      filter: brightness(1.08);
+    }
+
+    /* Override aggressive global theme rules on owned elements */
+    h1, h2, h3 { text-transform: none; color: inherit; margin: 0; }
+    a[href] { text-decoration: none; }
+
+    .visually-hidden {
+      position: absolute; left: -9999px;
+      width: 1px; height: 1px;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body>
+
+<hackathon-page-shell current-page="directory" full-bleed>
+
+  <!-- Valid-city branch -->
+  <div id="city-page" hidden>
+
+    <!-- ════════════════════════════════════════════════════════════
+         1. HERO — split layout: editorial copy + mini Utah map
+         ════════════════════════════════════════════════════════════ -->
+    <section class="dir-bleed dir-page-hero" aria-labelledby="city-hero-title">
+      <div class="dir-bleed-inner">
+        <nav class="dir-page-hero__crumbs" aria-label="Breadcrumb">
+          <a href="/hackathon/directory">Utah Startup Directory</a>
+          <span class="dir-page-hero__crumbs-sep" aria-hidden="true"></span>
+          <span>City</span>
+          <span class="dir-page-hero__crumbs-sep" aria-hidden="true"></span>
+          <span class="dir-page-hero__crumbs-current" id="city-hero-current"></span>
+        </nav>
+
+        <div class="dir-city-hero">
+          <div>
+            <h1 id="city-hero-title" class="dir-page-hero__title"></h1>
+            <p id="city-hero-intro" class="dir-page-hero__intro"></p>
+          </div>
+
+          <!-- Mini Utah with this city highlighted -->
+          <div class="dir-hero-map" aria-label="Utah map highlighting this city">
+            <svg viewBox="0 0 500 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">
+              <path class="dir-hero-map__state"
+                d="M 25 30 L 360 30 L 360 130 L 480 130 L 480 530 L 130 565 L 25 540 Z" />
+              <g id="city-hero-map-faint"></g>
+              <g id="city-hero-map-active"></g>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Scoped stat strip -->
+        <div class="dir-stats" aria-label="City by the numbers">
+          <div class="dir-stat">
+            <div class="dir-stat__value dir-stat__value--green" id="stat-funding">$—</div>
+            <div class="dir-stat__label">Funding raised</div>
+            <div class="dir-stat__detail" id="stat-funding-detail">in this city</div>
+          </div>
+          <div class="dir-stat">
+            <div class="dir-stat__value" id="stat-companies">—</div>
+            <div class="dir-stat__label">Companies</div>
+            <div class="dir-stat__detail" id="stat-companies-detail">tracked in directory</div>
+          </div>
+          <div class="dir-stat">
+            <div class="dir-stat__value" id="stat-stage">—</div>
+            <div class="dir-stat__label">Median stage</div>
+            <div class="dir-stat__detail" id="stat-stage-detail"></div>
+          </div>
+          <div class="dir-stat">
+            <div class="dir-stat__value" id="stat-hiring">—</div>
+            <div class="dir-stat__label">Currently hiring</div>
+            <div class="dir-stat__detail" id="stat-hiring-detail"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════════
+         2. LEADERS + SECTOR MIX
+         ════════════════════════════════════════════════════════════ -->
+    <section class="dir-section" aria-labelledby="city-leaders-heading">
+      <div class="dir-container">
+        <header class="dir-sechead">
+          <div class="dir-sechead__title-wrap">
+            <div class="dir-eyebrow">By capital raised</div>
+            <h2 id="city-leaders-heading" class="dir-sechead__title">
+              The <em>top of the table.</em>
+            </h2>
+            <p class="dir-sechead__lede">
+              The most-funded companies in this city, ranked by total
+              capital raised across all rounds.
+            </p>
+          </div>
+        </header>
+        <div class="dir-split">
+          <div class="dir-leaders" id="leaders" aria-busy="true">
+            <div class="dir-activity-empty">Loading leaders…</div>
+          </div>
+          <aside class="dir-dist" aria-labelledby="city-dist-title">
+            <div class="dir-dist__heading">Sector mix</div>
+            <h3 id="city-dist-title" class="dir-dist__title">
+              What the city builds
+            </h3>
+            <div id="distribution" aria-busy="true">
+              <div class="dir-activity-empty">Loading…</div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════════
+         3. RECENT ACTIVITY
+         ════════════════════════════════════════════════════════════ -->
+    <section class="dir-bleed dir-section dir-section--band" aria-labelledby="city-activity-heading">
+      <div class="dir-bleed-inner">
+        <header class="dir-sechead">
+          <div class="dir-sechead__title-wrap">
+            <div class="dir-eyebrow">What's moving</div>
+            <h2 id="city-activity-heading" class="dir-sechead__title">
+              Recent <em>activity.</em>
+            </h2>
+            <p class="dir-sechead__lede">
+              The latest priced rounds and the open roles tagged to
+              companies in this city.
+            </p>
+          </div>
+        </header>
+        <div class="dir-twocol-activity">
+          <div>
+            <h3 class="dir-eyebrow" style="margin-bottom: 12px;">Recently funded</h3>
+            <div class="dir-activity-list" id="recent-funded" aria-busy="true">
+              <div class="dir-activity-empty">Loading…</div>
+            </div>
+          </div>
+          <div>
+            <h3 class="dir-eyebrow" style="margin-bottom: 12px;">Open roles</h3>
+            <div class="dir-activity-list" id="recent-hiring" aria-busy="true">
+              <div class="dir-activity-empty">Loading…</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════════
+         4. ALL COMPANIES — full grid for filtering / browsing
+         ════════════════════════════════════════════════════════════ -->
+    <section class="dir-section dir-section--grid" aria-labelledby="city-grid-heading">
+      <div class="dir-container">
+        <header class="dir-sechead">
+          <div class="dir-sechead__title-wrap">
+            <div class="dir-eyebrow">The full list</div>
+            <h2 id="city-grid-heading" class="dir-sechead__title">
+              Every company, <em>in order.</em>
+            </h2>
+            <p class="dir-sechead__lede">
+              A paginated grid of every company in the directory tagged
+              to this city. Sortable, filterable, clickable.
+            </p>
+          </div>
+          <a class="dir-sechead__link" id="city-browse-link" href="/hackathon/directory/browse">
+            Open in browse →
+          </a>
+        </header>
+        <browse-grid id="grid" paginated></browse-grid>
+      </div>
+    </section>
+  </div>
+
+  <!-- Not-found branch -->
+  <div id="city-not-found" class="dir-not-found" hidden>
+    <div class="dir-not-found__inner">
+      <h1 class="dir-not-found__title">City not found</h1>
+      <p class="dir-not-found__copy">
+        The directory currently covers Salt Lake City, Lehi, Provo,
+        Park City, Ogden, and St. George. Other Utah cities may show
+        up in company listings but don't have their own page yet.
+      </p>
+      <a class="dir-not-found__back" href="/hackathon/directory">
+        ← Back to the directory
+      </a>
+    </div>
+  </div>
+
+</hackathon-page-shell>
+
+<!-- Side-effect loads. -->
+<script type="module">
+  import { applyTheme } from '/hackathon/ui-shared/theme.js';
+  applyTheme();
+</script>
+<script type="module" src="/webapp-core/webapp-core.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-page-shell.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-loading-state.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-empty-state.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-error-state.js"></script>
+<script type="module" src="/hackathon/directory/browse-grid.js"></script>
+
+<script type="module">
+  import api from '/hackathon/api/api.js';
+
+  // ── City allowlist + display copy ────────────────────────────
+  const VALID_CITIES = new Set([
+    'salt-lake-city','lehi','provo','park-city','ogden','st-george',
+  ]);
+
+  const CITY_DISPLAY = {
+    'salt-lake-city': 'Salt Lake City',
+    'lehi':           'Lehi',
+    'provo':          'Provo',
+    'park-city':      'Park City',
+    'ogden':          'Ogden',
+    'st-george':      'St. George',
+  };
+
+  // Editorial title fragments — one per city. Each is rendered as
+  // "{prefix} <em>{emphasis}</em>." with the emphasis in green serif
+  // italic per the homepage system. Pulled to short lines that
+  // wrap cleanly in the hero column.
+  const CITY_TITLE = {
+    'salt-lake-city': { prefix: 'Salt Lake', emphasis: 'anchors the state.' },
+    'lehi':           { prefix: 'Lehi is',   emphasis: 'Silicon Slopes.' },
+    'provo':          { prefix: 'Provo runs', emphasis: 'on early-stage.' },
+    'park-city':      { prefix: 'Park City punches', emphasis: 'above its weight.' },
+    'ogden':          { prefix: 'Ogden\u2019s the directory\u2019s', emphasis: 'quietest node.' },
+    'st-george':      { prefix: 'St. George is the', emphasis: 'southern outlier.' },
+  };
+
+  // City intros — pulled directly from the magazine-architecture
+  // concept's "City allowlist + intros" section. Editorial source
+  // of truth; refresh quarterly per the editorial-debt cap.
+  const CITY_INTRO = {
+    'salt-lake-city':
+      'Salt Lake City anchors the state with the broadest sector mix \u2014 B2B-software leads, but SLC also carries Utah\u2019s deepest bio-medtech bench and its biggest energy plays in Torus and Zanskar. Filevine sits at $545M; Cotopaxi, Vanilla, and Music AI anchor a long Series A\u2013C tier. The city\u2019s real strength is breadth: every sector has a real entry here.',
+    'lehi':
+      'Lehi is Silicon Slopes \u2014 skewed hard to B2B-software and marketplaces, and the state\u2019s densest concentration of late-stage scale. MX, JobNimbus, Route, Lendio, Neighbor, and Nectar HR all sit here, alongside a deep Series A\u2013B bench and the operator alumni who seeded the next wave.',
+    'provo':
+      'Provo is the early-stage city. B2B-software leads (Boostly, Paramify, Bacon), with Hypercraft\u2019s $32.5M energy raise and After.com\u2019s $16.4M Series A as outliers. Most of Provo\u2019s companies sit at seed; BYU and the Lassonde-Founder-Catalyst pipeline keep the founder count higher than the company count suggests.',
+    'park-city':
+      'Park City is small and sharp \u2014 the companies here punch above their count. Limit Break\u2019s $200M consumer Series B leads; Oka and Stay AI add B2B-software depth; Treads, Pale Blue, and Powder Watts give the cluster its outdoor-and-climate flavor. Sector mix splits evenly between consumer-lifestyle and B2B-software.',
+    'ogden':
+      'Ogden is the directory\u2019s quietest node. No companies currently tag Ogden as their city in the data, which reflects messy import sources more than absence. Hill AFB adjacency and Weber State seed a security and aerospace-adjacent talent pipeline that surfaces in nearby Wasatch-Front rows. Better Ogden coverage is a known data-quality gap, not a verdict.',
+    'st-george':
+      'St. George is Utah\u2019s southern outlier. Two companies in the directory \u2014 both B2B-software at Series A: Zonos\u2019 $69M cross-border commerce and Vasion\u2019s $15M document automation. Small sample, but the per-capita signal is unusually strong for a region this far from the Wasatch Front, and the founders are a real node, not a footnote.',
+  };
+
+  // City coordinates for the hero map (mirrors the homepage map's
+  // viewBox 0..500 / 0..600 projection of Utah).
+  const CITY_COORDS = {
+    'ogden':          { x: 195, y: 105, label: 'Ogden',          anchor: 'left'  },
+    'salt-lake-city': { x: 197, y: 168, label: 'Salt Lake City', anchor: 'left'  },
+    'park-city':      { x: 248, y: 180, label: 'Park City',      anchor: 'right' },
+    'lehi':           { x: 200, y: 220, label: 'Lehi',           anchor: 'left'  },
+    'provo':          { x: 230, y: 248, label: 'Provo',          anchor: 'right' },
+    'st-george':      { x: 90,  y: 525, label: 'St. George',     anchor: 'left'  },
+  };
+
+  const SECTOR_DISPLAY = {
+    'b2b-software':  'B2B Software',
+    'bio-medtech':   'Bio-Medtech',
+    'consumer':      'Consumer',
+    'energy':        'Energy',
+    'fintech':       'Fintech',
+    'marketplaces':  'Marketplaces',
+    'security':      'Security',
+  };
+
+  // ── Helpers ──────────────────────────────────────────────────
+  const fmtCount = (n) => n == null || isNaN(n) ? '—' : new Intl.NumberFormat('en-US').format(n);
+  const fmtFundingShort = (usd) => {
+    if (!usd || isNaN(usd)) return '$—';
+    if (usd >= 1e9)  return `$${(usd / 1e9).toFixed(usd >= 1e10 ? 0 : 1)}B`;
+    if (usd >= 1e6)  return `$${(usd / 1e6).toFixed(usd >= 1e7 ? 0 : 1)}M`;
+    if (usd >= 1e3)  return `$${(usd / 1e3).toFixed(0)}K`;
+    return `$${usd}`;
+  };
+  const escapeText = (s) => String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const formatStage = (s) => ({
+    'bootstrapped':'Bootstrapped','pre-seed':'Pre-seed','seed':'Seed',
+    'series-a':'Series A','series-b':'Series B','series-c':'Series C','series-d-plus':'Series D+',
+  }[s] || s);
+  const formatSector = (s) => SECTOR_DISPLAY[s] || s;
+  const STAGE_RANK = {
+    'bootstrapped': 0, 'pre-seed': 1, 'seed': 2,
+    'series-a': 3, 'series-b': 4, 'series-c': 5, 'series-d-plus': 6,
+  };
+  const STAGE_FROM_RANK = ['Bootstrapped','Pre-seed','Seed','Series A','Series B','Series C','Series D+'];
+
+  // ── Slug parse ───────────────────────────────────────────────
+  function citySlugFromPathname() {
+    const PREFIX = '/hackathon/directory/cities/';
+    let p = window.location.pathname;
+    if (!p.startsWith(PREFIX)) return '';
+    p = p.slice(PREFIX.length).replace(/^\/+|\/+$/g, '');
+    return p.split('/')[0] || '';
+  }
+
+  const city = citySlugFromPathname();
+
+  if (!VALID_CITIES.has(city)) {
+    document.getElementById('city-not-found').hidden = false;
+  } else {
+    initCityPage(city);
+  }
+
+  function initCityPage(slug) {
+    const displayName = CITY_DISPLAY[slug];
+    const titleParts = CITY_TITLE[slug];
+    const intro = CITY_INTRO[slug];
+
+    document.title = `${displayName} — Utah Startup Directory`;
+    document.getElementById('city-hero-current').textContent = displayName;
+    document.getElementById('city-hero-title').innerHTML =
+      `${escapeText(titleParts.prefix)} <em>${titleParts.emphasis}</em>`;
+    document.getElementById('city-hero-intro').textContent = intro;
+
+    document.getElementById('city-browse-link').href =
+      `/hackathon/directory/browse?city=${encodeURIComponent(slug)}`;
+
+    // Browse-grid filter set as a property (not attribute).
+    // The list-startups routine’s `city` filter does a
+    // LOWER(city) = LOWER($1) match against the column — the column
+    // stores the display form (e.g. "Salt Lake City"), so we send
+    // the display form, not the slug.
+    const grid = document.getElementById('grid');
+    grid.filter = { city: displayName };
+    grid.sort   = 'funding_total_desc';
+
+    renderHeroMap(slug);
+    fetchAndRender(slug);
+  }
+
+  // ── Hero map: faint reference dots + one active city ─────────
+  function renderHeroMap(activeSlug) {
+    const faintEl = document.getElementById('city-hero-map-faint');
+    const activeEl = document.getElementById('city-hero-map-active');
+    if (!faintEl || !activeEl) return;
+
+    // Faint reference dots for every other city
+    faintEl.innerHTML = Object.entries(CITY_COORDS)
+      .filter(([slug]) => slug !== activeSlug)
+      .map(([slug, c]) => `
+        <g>
+          <circle class="dir-hero-map__pin-faint" cx="${c.x}" cy="${c.y}" r="3" />
+        </g>
+      `).join('');
+
+    // Active city: pulsing dot + ring + name label
+    const a = CITY_COORDS[activeSlug];
+    if (!a) return;
+    const labelOffsetX = a.anchor === 'left' ? -10 : 10;
+    const labelAnchor  = a.anchor === 'left' ? 'end' : 'start';
+    activeEl.innerHTML = `
+      <circle class="dir-hero-map__pulse" cx="${a.x}" cy="${a.y}" r="6" />
+      <circle class="dir-hero-map__pin-active-glow" cx="${a.x}" cy="${a.y}" r="14" />
+      <circle class="dir-hero-map__pin-active-ring" cx="${a.x}" cy="${a.y}" r="22" />
+      <circle class="dir-hero-map__pin-active-core" cx="${a.x}" cy="${a.y}" r="6" />
+      <text class="dir-hero-map__pin-active-label"
+            x="${a.x + labelOffsetX}"
+            y="${a.y + 5}"
+            style="text-anchor: ${labelAnchor}">${escapeText(a.label)}</text>
+    `;
+  }
+
+  // ── Bulk fetch for hero stats + leaderboard + lists ──────────
+  // The API’s city filter matches case-insensitively on the column,
+  // which stores the display form ("Salt Lake City"), not slugs.
+  // We translate via CITY_DISPLAY before calling.
+  async function fetchAndRender(slug) {
+    const cityValue = CITY_DISPLAY[slug] || slug;
+    let all = [];
+    try {
+      const res = await api.startups.list({
+        city: cityValue,
+        company_status: ['active', 'acquired'],
+        sort: 'funding_total_desc',
+        limit: 250,
+      });
+      all = res.startups || [];
+    } catch (err) {
+      console.warn('[city page] fetch failed:', err);
+      renderEmptyEverywhere();
+      return;
+    }
+
+    if (all.length === 0) {
+      renderEmptyEverywhere();
+      return;
+    }
+
+    renderStats(all);
+    renderLeaders(all);
+    renderDistribution(all);
+    renderRecentFunded(all);
+    renderRecentHiring(all);
+  }
+
+  function renderEmptyEverywhere() {
+    document.getElementById('stat-funding').textContent = '$0';
+    document.getElementById('stat-companies').textContent = '0';
+    document.getElementById('stat-stage').textContent = '—';
+    document.getElementById('stat-hiring').textContent = '0';
+    document.getElementById('leaders').innerHTML =
+      '<div class="dir-activity-empty">No companies tag this city in the data yet.</div>';
+    document.getElementById('distribution').innerHTML =
+      '<div class="dir-activity-empty">—</div>';
+    document.getElementById('recent-funded').innerHTML =
+      '<div class="dir-activity-empty">No recent rounds.</div>';
+    document.getElementById('recent-hiring').innerHTML =
+      '<div class="dir-activity-empty">No active hiring.</div>';
+  }
+
+  // ── Stat strip ───────────────────────────────────────────────
+  function renderStats(rows) {
+    const fundingTotal = rows.reduce((s, r) => s + (r.funding_total_usd || 0), 0);
+    const companies = rows.length;
+    const hiring = rows.filter(r => r.is_hiring).length;
+    const openRoles = rows.reduce((s, r) => s + (r.open_positions_count || 0), 0);
+
+    const ranks = rows
+      .map(r => STAGE_RANK[r.stage])
+      .filter(n => n != null)
+      .sort((a, b) => a - b);
+    const medianStage = ranks.length === 0
+      ? '—'
+      : STAGE_FROM_RANK[ranks[Math.floor(ranks.length / 2)]];
+
+    document.getElementById('stat-funding').textContent = fmtFundingShort(fundingTotal);
+    document.getElementById('stat-companies').textContent = fmtCount(companies);
+    document.getElementById('stat-stage').textContent = medianStage;
+    document.getElementById('stat-hiring').textContent = fmtCount(hiring);
+
+    document.getElementById('stat-funding-detail').textContent =
+      `across ${fmtCount(companies)} ${companies === 1 ? 'company' : 'companies'}`;
+    document.getElementById('stat-companies-detail').textContent =
+      'tracked in this city';
+    document.getElementById('stat-stage-detail').textContent =
+      ranks.length > 0 ? `from ${ranks.length} known-stage rows` : '';
+    document.getElementById('stat-hiring-detail').textContent =
+      openRoles > 0 ? `${fmtCount(openRoles)} open roles tracked` : '';
+  }
+
+  // ── Leaders list ─────────────────────────────────────────────
+  function renderLeaders(rows) {
+    const top = rows
+      .filter(r => (r.funding_total_usd || 0) > 0)
+      .sort((a, b) => (b.funding_total_usd || 0) - (a.funding_total_usd || 0))
+      .slice(0, 8);
+
+    const el = document.getElementById('leaders');
+    el.removeAttribute('aria-busy');
+    if (top.length === 0) {
+      el.innerHTML = '<div class="dir-activity-empty">No funding data for this city.</div>';
+      return;
+    }
+    el.innerHTML = top.map((s, i) => `
+      <a class="dir-leader" href="/hackathon/directory/companies/${encodeURIComponent(s.slug)}">
+        <span class="dir-leader__rank">${String(i + 1).padStart(2, '0')}</span>
+        <span class="dir-leader__name">${escapeText(s.name)}</span>
+        <span class="dir-leader__sector">${escapeText(formatSector(s.sector))}</span>
+        <span class="dir-leader__amount">${fmtFundingShort(s.funding_total_usd)}</span>
+      </a>
+    `).join('');
+  }
+
+  // ── Sector mix distribution ─────────────────────────────────
+  function renderDistribution(rows) {
+    const buckets = {};
+    for (const r of rows) {
+      const s = r.sector || 'Unknown';
+      buckets[s] = (buckets[s] || 0) + 1;
+    }
+    const list = Object.entries(buckets)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 7);
+    const max = list.length > 0 ? list[0][1] : 1;
+
+    const el = document.getElementById('distribution');
+    el.removeAttribute('aria-busy');
+    if (list.length === 0) {
+      el.innerHTML = '<div class="dir-activity-empty">—</div>';
+      return;
+    }
+    el.innerHTML = list.map(([sector, count]) => {
+      const pct = Math.max(4, Math.round((count / max) * 100));
+      const label = SECTOR_DISPLAY[sector] || sector;
+      return `
+        <div class="dir-dist__row">
+          <span class="dir-dist__label">${escapeText(label)}</span>
+          <span class="dir-dist__bar-wrap">
+            <span class="dir-dist__bar" style="--pct: ${pct}%"></span>
+          </span>
+          <span class="dir-dist__count">${count}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ── Recently funded list ────────────────────────────────────
+  function renderRecentFunded(rows) {
+    const recent = rows
+      .filter(r => r.funding_last_round_year && r.funding_last_round_usd)
+      .sort((a, b) => {
+        const ay = a.funding_last_round_year || 0;
+        const by = b.funding_last_round_year || 0;
+        if (by !== ay) return by - ay;
+        return (b.funding_last_round_usd || 0) - (a.funding_last_round_usd || 0);
+      })
+      .slice(0, 6);
+
+    const el = document.getElementById('recent-funded');
+    el.removeAttribute('aria-busy');
+    if (recent.length === 0) {
+      el.innerHTML = '<div class="dir-activity-empty">No recent priced rounds.</div>';
+      return;
+    }
+    el.innerHTML = recent.map(s => {
+      const stage = s.stage ? formatStage(s.stage) : '';
+      const year  = s.funding_last_round_year || '';
+      const meta  = [stage, year].filter(Boolean).join(' · ');
+      return `
+        <a class="dir-activity-row" href="/hackathon/directory/companies/${encodeURIComponent(s.slug)}">
+          <span class="dir-activity-row__body">
+            <span class="dir-activity-row__name">${escapeText(s.name)}</span>
+            ${meta ? `<span class="dir-activity-row__meta">${escapeText(meta)}</span>` : ''}
+          </span>
+          <span class="dir-activity-row__amount">
+            ${fmtFundingShort(s.funding_last_round_usd)}
+            <small>last round</small>
+          </span>
+        </a>
+      `;
+    }).join('');
+  }
+
+  // ── Now hiring list ─────────────────────────────────────────
+  function renderRecentHiring(rows) {
+    const hiring = rows
+      .filter(r => r.is_hiring && (r.open_positions_count || 0) > 0)
+      .sort((a, b) => (b.open_positions_count || 0) - (a.open_positions_count || 0))
+      .slice(0, 6);
+
+    const el = document.getElementById('recent-hiring');
+    el.removeAttribute('aria-busy');
+    if (hiring.length === 0) {
+      el.innerHTML = '<div class="dir-activity-empty">No active hiring tracked here.</div>';
+      return;
+    }
+    el.innerHTML = hiring.map(s => {
+      const stage = s.stage ? formatStage(s.stage) : '';
+      const sectorLabel = formatSector(s.sector);
+      const meta  = [sectorLabel, stage].filter(Boolean).join(' · ');
+      const positions = s.open_positions_count || 0;
+      return `
+        <a class="dir-activity-row" href="/hackathon/directory/companies/${encodeURIComponent(s.slug)}">
+          <span class="dir-activity-row__body">
+            <span class="dir-activity-row__name">${escapeText(s.name)}</span>
+            ${meta ? `<span class="dir-activity-row__meta">${escapeText(meta)}</span>` : ''}
+          </span>
+          <span class="dir-activity-row__amount">
+            ${positions}
+            <small>${positions === 1 ? 'role' : 'roles'}</small>
+          </span>
+        </a>
+      `;
+    }).join('');
+  }
+
+  document.getElementById('city-page').hidden = false;
+</script>
+
+</body>
+</html>

@@ -1,0 +1,87 @@
+uri: /hackathon
+name: hackathon
+description: |
+  Utah Startup State hackathon build — founder-facing Resources Navigator,
+  Startup Directory, and admin tooling. The www/ directory hosts the
+  Vue-driven founder pages; the API surface lives under /hackathon/api,
+  shared UI lives under /hackathon/ui-shared.
+# Routines are auto-discovered from each child swarm's routines/ directory
+routines:
+  autoDiscover: true
+www:
+  path: /hackathon
+  domains:
+    - hackathon.localhost
+  # Dynamic routes — every {slug}/edit and {slug} request is served by the
+  # matching www/startup/edit/index.html or www/startup/view/index.html
+  # template. The page reads the slug from window.location.pathname and
+  # uses history.pushState for in-page navigation. This mirrors the
+  # /pulse-ratings/analyst-review pattern. Rules are first-match-wins,
+  # so the literal /hackathon/startup/new no-op rewrite must come first
+  # to keep the create page from being captured by the {slug} pattern.
+  urlRewrites:
+    - originalPath: /hackathon/startup/new
+      rewritePath: /hackathon/startup/new/index.html
+    - originalPath: /hackathon/startup/{slug}/edit
+      rewritePath: /hackathon/startup/edit/index.html
+    - originalPath: /hackathon/startup/{slug}
+      rewritePath: /hackathon/startup/view/index.html
+    # Directory dynamic-slug routes. The /directory pages live under
+    # swarms/directory/www/. Each dynamic-slug page parses the slug
+    # from window.location.pathname at runtime, mirroring the
+    # /hackathon/startup/{slug} pattern above.
+    - originalPath: /hackathon/directory/sectors/{sector}
+      rewritePath: /hackathon/directory/sectors/index.html
+    - originalPath: /hackathon/directory/cities/{city}
+      rewritePath: /hackathon/directory/cities/index.html
+    - originalPath: /hackathon/directory/programs/{slug}
+      rewritePath: /hackathon/directory/programs/index.html
+    - originalPath: /hackathon/directory/companies/{slug}
+      rewritePath: /hackathon/directory/companies/index.html
+
+members:
+  - id: webapp-core
+    path: /webapp-core
+
+middleware:
+  routines:
+    - routine: ./webapp-core/auth
+      routes:
+        - /**
+      excludeRoutes:
+        - /login
+        - /api/list-resources
+        - /api/list-startups
+        - /api/list-startup-stats
+        - /api/get-resource
+        - /api/get-startup
+        - /webapp-core/**
+      runOnInternal: false
+    - name: admin-detect
+      path: /hackathon/admin/admin-detect
+      routes:
+        - /**
+      excludeRoutes:
+        - /login
+        - /api/list-resources
+        - /api/list-startups
+        - /api/list-startup-stats
+        - /api/get-resource
+        - /api/get-startup
+        - /webapp-core/**
+      runOnInternal: false
+    - name: admin-required
+      path: /hackathon/admin/admin-required
+      routes:
+        - /api/list-admins
+        - /api/add-admin
+        - /api/create-resource
+        - /api/deactivate-admin
+        - /api/delete-resource
+        - /api/list-admins
+        - /api/list-startup-claims
+        - /api/promote-claim-to-primary
+        - /api/revoke-startup-claim
+        - /api/update-resource
+      runOnInternal: false
+

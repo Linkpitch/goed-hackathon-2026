@@ -1,0 +1,17 @@
+uri: /hackathon/variants/directory-funding-bubbles
+name: Directory — Funding Bubbles
+description: |
+  First directory variant. Bubble-chart visualization of the startup directory:
+  each bubble is a startup, sized by funding_total_usd and colored by sector.
+  Investor-legible at a glance — funding scale and sector composition jump out
+  before any filtering happens.
+
+  Members (scaffolded under web-components/ and www/):
+    - index web page at www/index.html — the variant's main page.
+    - funding-bubble-chart web component — D3 force-simulation bubble chart.
+    - variant.yaml declaring {kind: directory, name: "Funding Bubbles",
+      description, owner_email}.
+
+  Dependencies (informational, not declared):
+    - /hackathon/ui-shared (theme tokens + page shell)
+    - /hackathon/api (startup data)

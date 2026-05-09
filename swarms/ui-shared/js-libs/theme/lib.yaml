@@ -1,0 +1,9 @@
+name: Hackathon Theme
+description: >
+  Design tokens and base styles distilled from the Startup State design system —
+  colors, typography, button/link rules. Consumed by every hackathon component and page.
+
+swarm:
+  uri: /hackathon/ui-shared/theme
+  memberOf:
+    - /hackathon/ui-shared

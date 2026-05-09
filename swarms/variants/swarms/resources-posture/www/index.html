@@ -1,0 +1,376 @@
+---
+title: Resources — Find what's right for your business
+description: Identity-first resource finder for Utah founders. Pick your posture — Just Starting, Growing, Raising, Scaling, or Just Exploring — and get a curated shortlist of state programs, grants, mentors, and accelerators.
+dependencies:
+  libs:
+    - /hackathon/ui-shared/theme.js
+    - /hackathon/api/api.js
+    - /webapp-core/webapp-core.js
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-empty-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+    - /hackathon/variants/resources-posture/posture-chip-grid.js
+    - /hackathon/variants/resources-posture/resource-result-list.js
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Resources — Find what's right for your business</title>
+  <meta name="description" content="Identity-first resource finder for Utah founders. Pick your posture and get a curated shortlist of state programs, grants, mentors, and accelerators.">
+
+  <meta name="webapp-core-app" content="hackathon">
+
+  <!--
+    Import map for this page's declared dependencies. REQUIRED — variant
+    pages load individual component bundles (not a self-contained swarm
+    bundle), and those bundles use bare specifiers like
+    `alera--shared-js--lit` for cross-swarm imports. Without this tag the
+    browser fails to resolve those specifiers and the page renders blank
+    with a "Failed to resolve module specifier" console error.
+
+    Must come BEFORE any <script type="module"> tag.
+  -->
+  {{ .dependenciesImportMap }}
+
+  <!--
+    Theme tokens are applied to :root by /hackathon/ui-shared/theme.js's
+    applyTheme() side effect, invoked in the first inline module below.
+    Components also fall back to literal hex values via var(--token, #hex).
+  -->
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg, #0d192d);
+      color: var(--text, #ffffff);
+      font-family: var(--font-family-base, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+      font-size: var(--font-size-base, 18px);
+      line-height: var(--line-height-base, 1.55);
+      min-height: 100vh;
+    }
+
+    /* ── Hero (above the fold: identity-by-posture) ─────────────────
+       The hero fills the viewport so the chip grid is the only
+       decision visible above the fold on a fresh load. The hero is
+       not full-bleed — it sits inside <hackathon-page-shell>'s
+       max-width container, matching the rest of the brand chrome. */
+    .rp-hero {
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      padding: clamp(8px, 4vw, 24px) 0 clamp(48px, 8vw, 96px) 0;
+      min-height: calc(100vh - 220px); /* leave room for header */
+    }
+
+    .rp-hero__eyebrow {
+      margin: 0;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--text, #ffffff);
+    }
+
+    .rp-hero__title {
+      margin: 0;
+      font-size: clamp(2rem, 6vw, 3.75rem);
+      line-height: 1.05;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      color: var(--text, #ffffff);
+    }
+
+    .rp-hero__where {
+      margin: 8px 0 0 0;
+      font-size: clamp(1rem, 1.6vw, 1.15rem);
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--brand-green, #11df81);
+    }
+
+    posture-chip-grid {
+      display: block;
+      width: 100%;
+    }
+
+    /* ── Results section (below the fold) ───────────────────────────
+       The result list is always present. We swap loading / empty /
+       error cards into #state-host above it; the list element stays
+       mounted but is hidden via the [hidden] attribute while a state
+       card is showing. Section rhythm matches the style guide's 65px. */
+    .rp-results {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      padding: 0 0 65px 0;
+    }
+
+    .rp-section-heading {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--brand-green, #11df81);
+      text-align: center;
+    }
+
+    .rp-state-host:empty { display: none; }
+    .rp-state-host {
+      display: flex;
+      justify-content: center;
+    }
+
+    /* The variant-private result list paints its own cards; we just
+       give it room to breathe. */
+    resource-result-list {
+      display: block;
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+
+<hackathon-page-shell current-page="resources">
+
+  <!-- ── Above the fold: identity-by-posture ───────────────────── -->
+  <section class="rp-hero" aria-labelledby="rp-hero-title">
+    <p class="rp-hero__eyebrow">/ Resources Navigator · Posture variant /</p>
+    <h1 id="rp-hero-title" class="rp-hero__title">
+      Find what's right<br>for your business
+    </h1>
+    <p class="rp-hero__where">Where are you?</p>
+
+    <!--
+      <posture-chip-grid> is variant-private (lives in this swarm).
+      Contract this page assumes:
+        - property `value: string` — the active posture id, one of:
+            'just-starting' | 'growing' | 'raising' | 'scaling' | 'just-exploring'
+        - event `posture-change` with detail `{ posture: string }`,
+          bubbles + composed, fired when the user taps a chip.
+      This contract is what the parallel scaffold of posture-chip-grid
+      should match. Defaults to 'just-exploring' when no value is set.
+    -->
+    <posture-chip-grid id="chips"></posture-chip-grid>
+  </section>
+
+  <!-- ── Below the fold: results, always there ─────────────────── -->
+  <section class="rp-results" aria-labelledby="rp-results-heading">
+    <h2 id="rp-results-heading" class="rp-section-heading">Your shortlist</h2>
+
+    <!--
+      State host: <hackathon-loading-state>, <hackathon-empty-state>,
+      or <hackathon-error-state> swap in here while results load or
+      when the active bundle is empty. Hidden when empty (CSS :empty).
+    -->
+    <div id="state-host" class="rp-state-host" aria-live="polite"></div>
+
+    <!--
+      <resource-result-list> is variant-private (lives in this swarm).
+      Contract this page assumes:
+        - property `resources: Resource[]` — array of /hackathon/resource
+          rows; setting it triggers a re-render.
+      Stays mounted across posture changes; we hide it with the
+      [hidden] attribute while a state card is up so the list isn't
+      shown alongside a loading spinner.
+    -->
+    <resource-result-list id="results" hidden></resource-result-list>
+  </section>
+
+</hackathon-page-shell>
+
+<!--
+  Side-effect loads. Front-matter declarations populate the dependency
+  graph and the import map ABOVE; they do NOT load anything. Each
+  module load below actually fetches + executes the bundle, which
+  registers the custom element or runs the lib's side effect.
+
+  Order matters only loosely: the theme is applied first so tokens
+  resolve before components paint, then webapp-core, then components.
+-->
+<script type="module">
+  import { applyTheme } from '/hackathon/ui-shared/theme.js';
+  applyTheme();
+</script>
+<script type="module" src="/webapp-core/webapp-core.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-page-shell.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-loading-state.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-empty-state.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-error-state.js"></script>
+<script type="module" src="/hackathon/variants/resources-posture/posture-chip-grid.js"></script>
+<script type="module" src="/hackathon/variants/resources-posture/resource-result-list.js"></script>
+
+<!-- ── Page glue ───────────────────────────────────────────────── -->
+<script type="module">
+  import api, { HackathonApiError } from '/hackathon/api/api.js';
+
+  // ── Posture → ListResourcesInput filter mapping ──────────────────
+  //
+  // STARTER CLAY. Editorial team will replace this with hand-curated
+  // bundles in a CMS. The shape is `Partial<ListResourcesInput>` from
+  // /hackathon/api/api so the spread into api.resources.list() below
+  // stays type-honest.
+  //
+  // - just-starting  → idea / pre-seed stage resources
+  // - growing        → seed / early stage resources
+  // - raising        → accelerators, incubators, equity-funding programs
+  // - scaling        → growth / late stage resources
+  // - just-exploring → no filter; default browse view
+  //
+  // Editing rules:
+  //   1. Keys must remain in the VALID set below (UI couples to ids).
+  //   2. Use closed-enum values from /hackathon/api/api's
+  //      ResourceServiceType / ResourceTargetStage / ResourceFundingType
+  //      unions — invalid values are silently dropped server-side.
+  const POSTURE_BUNDLES = {
+    'just-starting':  { target_stage: ['idea', 'pre-seed'] },
+    'growing':        { target_stage: ['seed', 'early'] },
+    'raising':        { service_type: ['accelerator', 'incubator'], funding_type: ['equity'] },
+    'scaling':        { target_stage: ['growth', 'late'] },
+    'just-exploring': { /* no filter — default browse view */ },
+  };
+
+  const VALID_POSTURES = new Set(Object.keys(POSTURE_BUNDLES));
+  const DEFAULT_POSTURE = 'just-exploring';
+  const STORAGE_KEY = 'hackathon.resources-posture.posture.v1';
+  const PAGE_LIMIT = 24;
+
+  // ── Persistence helpers ──────────────────────────────────────────
+  // Tolerate disabled localStorage (incognito, quota) and stale values
+  // from earlier mapping versions — anything not in VALID_POSTURES
+  // falls back to the default rather than throwing.
+
+  function loadStoredPosture() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw && VALID_POSTURES.has(raw)) return raw;
+    } catch { /* non-fatal */ }
+    return null;
+  }
+
+  function saveStoredPosture(posture) {
+    try {
+      if (VALID_POSTURES.has(posture)) {
+        localStorage.setItem(STORAGE_KEY, posture);
+      }
+    } catch { /* non-fatal */ }
+  }
+
+  // ── DOM refs ─────────────────────────────────────────────────────
+
+  const chips = document.getElementById('chips');
+  const results = document.getElementById('results');
+  const stateHost = document.getElementById('state-host');
+
+  // ── State ────────────────────────────────────────────────────────
+
+  let activePosture = loadStoredPosture() || DEFAULT_POSTURE;
+
+  // Seed the chip grid with the persisted (or default) posture so the
+  // visual selection matches the bundle we're about to load.
+  chips.value = activePosture;
+
+  // Posture-chip-grid emits posture-change on tap. We update local
+  // state, persist it, and refetch.
+  chips.addEventListener('posture-change', (e) => {
+    const next = e?.detail?.posture;
+    if (!VALID_POSTURES.has(next)) return;
+    if (next === activePosture) return;
+    activePosture = next;
+    saveStoredPosture(activePosture);
+    loadResults();
+  });
+
+  // ── State-card helpers ───────────────────────────────────────────
+
+  function clearStateHost() {
+    while (stateHost.firstChild) stateHost.removeChild(stateHost.firstChild);
+  }
+
+  function showLoading() {
+    clearStateHost();
+    const el = document.createElement('hackathon-loading-state');
+    el.setAttribute('variant', 'spinner');
+    stateHost.appendChild(el);
+    results.hidden = true;
+  }
+
+  function showEmpty() {
+    clearStateHost();
+    const el = document.createElement('hackathon-empty-state');
+    el.setAttribute('title', 'No matches yet');
+    el.setAttribute(
+      'description',
+      'Nothing in this bundle right now. Try another posture, or pick "Just Exploring" to browse everything.',
+    );
+    el.setAttribute('icon', 'search');
+    stateHost.appendChild(el);
+    results.hidden = true;
+  }
+
+  function showError(message) {
+    clearStateHost();
+    const el = document.createElement('hackathon-error-state');
+    el.setAttribute('title', "Couldn't load resources");
+    el.setAttribute('message', message || 'Something went wrong fetching the list. Please try again.');
+    el.setAttribute('retryable', '');
+    el.addEventListener('retry-click', loadResults);
+    stateHost.appendChild(el);
+    results.hidden = true;
+  }
+
+  function showResults(resources) {
+    clearStateHost();
+    // Set the property (not an attribute) so the component receives
+    // the array reference, not a stringified attribute. The component
+    // re-renders on assignment.
+    results.resources = resources;
+    results.hidden = false;
+  }
+
+  // ── The fetch ────────────────────────────────────────────────────
+  //
+  // listResources is the ONLY data path on this page (per the design
+  // brief). Any in-flight or failure state is shown via the ui-shared
+  // state cards above the result list.
+
+  let fetchSeq = 0;
+
+  async function loadResults() {
+    const mySeq = ++fetchSeq;
+    const filters = POSTURE_BUNDLES[activePosture] || {};
+    showLoading();
+    try {
+      const out = await api.resources.list({ ...filters, limit: PAGE_LIMIT });
+      // Stale-response guard: if the user tapped a different chip
+      // while this request was in flight, drop the older result.
+      if (mySeq !== fetchSeq) return;
+      if (!out.resources || out.resources.length === 0) {
+        showEmpty();
+        return;
+      }
+      showResults(out.resources);
+    } catch (e) {
+      if (mySeq !== fetchSeq) return;
+      const msg = e instanceof HackathonApiError
+        ? e.message
+        : (e && e.message) || 'Network error';
+      showError(msg);
+      // Lightweight audit trace for hackathon-week debugging.
+      console.warn('[resources-posture] list failed:', e);
+    }
+  }
+
+  // Kick off the initial load — defaults to "Just Exploring" when no
+  // chip has been tapped, exactly matching the design brief.
+  loadResults();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,1067 @@
+---
+layout: admin
+title: Edit Resource
+description: Admin edit form for a single resource. All writable fields, closed-enum dropdowns, soft-delete.
+currentSection: resources
+raw: true
+dependencies:
+  libs:
+    - /hackathon/api/api.js
+    - /hackathon/ui-shared/theme.js
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+---
+
+<!--
+  Edit Resource
+  =============
+
+  URL: /hackathon/admin/resources/edit?id={id}
+
+  Path-style URLs (.../resources/{id}/edit) would require either a
+  staticFileRoute pattern in the project config or a custom route
+  handler; for hackathon scope we use a query param. The "edit" page
+  is single-purpose so this is a clear, debuggable mapping.
+
+  Loads the resource via api.resources.get({id, include: 'deleted'})
+  so admins can edit soft-deleted rows too. Renders every writable
+  field declared on the data model:
+
+    Singletons (text/number):
+      title, short_description, long_description,
+      address, lat, lng, link, application_url, email, phone,
+      fee_summary, deadlines, eligibility_summary,
+      funding_amount_range, verification_notes,
+      alumni_source_url, alumni_check_notes,
+      description_original, communities_original,
+      industries_original, locations_original, topics_original
+
+    Singleton enums (<select>):
+      primary_service, geographic_scope, application_type,
+      verification_status, source_added_by
+
+    Multi-value enums (chip pickers):
+      service_type, target_stage, target_demographics, industry_focus,
+      goals_served, regions_served, funding_type
+
+    Multi-value free text (comma-separated input):
+      counties_served, cities_served, tags
+
+    Structured editor (list of {text, when?}):
+      key_offerings — each offering has a text input and an optional
+      `when` predicate authored either via a faceted chip-picker UI
+      (default — keys: stage / industry / demographics / goals) or an
+      "Edit as JSON" textarea escape hatch for non-standard predicates.
+
+    Boolean: is_free (yes / no / unknown)
+
+    JSON pass-through (advanced; textarea showing JSON):
+      notable_alumni, programs_attended
+
+  Save calls api.resources.update with a partial patch — only fields
+  the admin actually changed are sent. Delete calls
+  api.resources.delete after a confirm dialog.
+-->
+<section style="margin: 0 auto; max-width: 1100px;" id="edit-resource">
+  <header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 24px;">
+    <div>
+      <a href="/hackathon/admin/resources" style="color: #A3F0AE; font-size: 0.85rem; text-decoration: underline;">← All resources</a>
+      <h1 style="
+        font-size: clamp(1.6rem, 3vw, 2.3rem);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #ffffff;
+        margin: 6px 0 0;
+      ">
+        <span v-if="loading">Edit resource</span>
+        <span v-else>{{ resource.title || '(no title)' }}</span>
+      </h1>
+      <p v-if="!loading && resource.deleted_at" style="margin: 6px 0 0; color: #E5A11A; font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em;">
+        Soft-deleted at {{ resource.deleted_at }}
+      </p>
+    </div>
+    <div v-if="!loading" style="display: flex; gap: 10px;">
+      <button
+        type="button"
+        @click="confirmDelete"
+        :disabled="saving || resource.deleted_at"
+        style="background: transparent; border: 2px solid #ff6b6b; color: #ff6b6b; padding: 10px 20px; border-radius: 999px; cursor: pointer; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.85rem;"
+      >Delete</button>
+      <button
+        type="button"
+        @click="save"
+        :disabled="saving || !dirty"
+        style="background: #11DF81; border: 2px solid #11DF81; color: #0D192D; padding: 10px 22px; border-radius: 999px; cursor: pointer; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.85rem;"
+      >
+        <span v-if="saving">Saving…</span>
+        <span v-else-if="!dirty">No changes</span>
+        <span v-else>Save</span>
+      </button>
+    </div>
+  </header>
+
+  <hackathon-loading-state v-if="loading"></hackathon-loading-state>
+  <hackathon-error-state
+    v-else-if="loadError"
+    :title="'Failed to load resource'"
+    :message="loadError"
+  ></hackathon-error-state>
+
+  <div v-else>
+    <!-- Save banner -->
+    <p v-if="saveError" style="background: rgba(255,107,107,0.1); border: 1px solid #ff6b6b; color: #ff6b6b; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px;">{{ saveError }}</p>
+    <p v-if="saveSuccess" style="background: rgba(17,223,129,0.1); border: 1px solid #11DF81; color: #11DF81; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px;">Saved.</p>
+
+    <!-- Identity / display section -->
+    <fieldset style="border: 1px solid #374355; border-radius: 12px; padding: 18px 22px 24px; margin-bottom: 20px;">
+      <legend style="padding: 0 10px; color: #11DF81; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.8rem; font-weight: 700;">Identity &amp; display</legend>
+
+      <div class="grid">
+        <field label="ID (read-only)">
+          <input :value="resource.id" disabled style="background: #1a2230; color: #a8b2d1; border: 1px solid #374355; border-radius: 6px; padding: 10px;" />
+        </field>
+        <field label="Slug (read-only)">
+          <input :value="resource.slug" disabled style="background: #1a2230; color: #a8b2d1; border: 1px solid #374355; border-radius: 6px; padding: 10px;" />
+        </field>
+      </div>
+
+      <field label="Title">
+        <input v-model="form.title" type="text" />
+      </field>
+
+      <field label="Short description">
+        <input v-model="form.short_description" type="text" placeholder="≤140 characters card blurb" />
+      </field>
+
+      <field label="Long description">
+        <textarea v-model="form.long_description" rows="4"></textarea>
+      </field>
+    </fieldset>
+
+    <!-- Service classification -->
+    <fieldset style="border: 1px solid #374355; border-radius: 12px; padding: 18px 22px 24px; margin-bottom: 20px;">
+      <legend style="padding: 0 10px; color: #11DF81; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.8rem; font-weight: 700;">Service classification</legend>
+
+      <field label="Primary service">
+        <select v-model="form.primary_service">
+          <option value="">— pick one —</option>
+          <option v-for="v in serviceTypes" :key="v" :value="v">{{ v }}</option>
+        </select>
+      </field>
+
+      <field label="All service types (multi)">
+        <chip-picker :options="serviceTypes" :selected="form.service_type" @change="form.service_type = $event"></chip-picker>
+      </field>
+    </fieldset>
+
+    <!-- Audience -->
+    <fieldset style="border: 1px solid #374355; border-radius: 12px; padding: 18px 22px 24px; margin-bottom: 20px;">
+      <legend style="padding: 0 10px; color: #11DF81; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.8rem; font-weight: 700;">Audience</legend>
+
+      <field label="Target stages">
+        <chip-picker :options="targetStages" :selected="form.target_stage" @change="form.target_stage = $event"></chip-picker>
+      </field>
+
+      <field label="Target demographics">
+        <chip-picker :options="targetDemographics" :selected="form.target_demographics" @change="form.target_demographics = $event"></chip-picker>
+      </field>
+
+      <field label="Industry focus">
+        <chip-picker :options="industryFocus" :selected="form.industry_focus" @change="form.industry_focus = $event"></chip-picker>
+      </field>
+
+      <field label="Goals served (required)">
+        <chip-picker :options="goalsServed" :selected="form.goals_served" @change="form.goals_served = $event"></chip-picker>
+      </field>
+    </fieldset>
+
+    <!-- Geography -->
+    <fieldset style="border: 1px solid #374355; border-radius: 12px; padding: 18px 22px 24px; margin-bottom: 20px;">
+      <legend style="padding: 0 10px; color: #11DF81; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.8rem; font-weight: 700;">Geography</legend>
+
+      <div class="grid">
+        <field label="Geographic scope">
+          <select v-model="form.geographic_scope">
+            <option value="">— pick one —</option>
+            <option v-for="v in geographicScopes" :key="v" :value="v">{{ v }}</option>
+          </select>
+        </field>
+        <field label="Address">
+          <input v-model="form.address" type="text" />
+        </field>
+        <field label="Latitude">
+          <input v-model.number="form.lat" type="number" step="0.000001" />
+        </field>
+        <field label="Longitude">
+          <input v-model.number="form.lng" type="number" step="0.000001" />
+        </field>
+      </div>
+
+      <field label="Regions served">
+        <chip-picker :options="regionsServed" :selected="form.regions_served" @change="form.regions_served = $event"></chip-picker>
+      </field>
+
+      <field label="Counties served (comma-separated)">
+        <input v-model="countiesServedText" type="text" placeholder="Salt Lake, Utah, Davis" />
+      </field>
+
+      <field label="Cities served (comma-separated)">
+        <input v-model="citiesServedText" type="text" placeholder="Salt Lake City, Provo" />
+      </field>
+    </fieldset>
+
+    <!-- Contact & application -->
+    <fieldset style="border: 1px solid #374355; border-radius: 12px; padding: 18px 22px 24px; margin-bottom: 20px;">
+      <legend style="padding: 0 10px; color: #11DF81; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.8rem; font-weight: 700;">Contact &amp; application</legend>
+
+      <div class="grid">
+        <field label="Website">
+          <input v-model="form.link" type="url" />
+        </field>
+        <field label="Application URL">
+          <input v-model="form.application_url" type="url" />
+        </field>
+        <field label="Application type">
+          <select v-model="form.application_type">
+            <option value="">— none —</option>
+            <option v-for="v in applicationTypes" :key="v" :value="v">{{ v }}</option>
+          </select>
+        </field>
+        <field label="Email">
+          <input v-model="form.email" type="email" />
+        </field>
+        <field label="Phone">
+          <input v-model="form.phone" type="text" placeholder="+1-801-…" />
+        </field>
+      </div>
+    </fieldset>
+
+    <!-- Cost & eligibility -->
+    <fieldset style="border: 1px solid #374355; border-radius: 12px; padding: 18px 22px 24px; margin-bottom: 20px;">
+      <legend style="padding: 0 10px; color: #11DF81; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.8rem; font-weight: 700;">Cost &amp; eligibility</legend>
+
+      <field label="Is free?">
+        <select v-model="form.is_free">
+          <option :value="null">— unknown —</option>
+          <option :value="true">Yes</option>
+          <option :value="false">No</option>
+        </select>
+      </field>
+
+      <field label="Fee summary">
+        <input v-model="form.fee_summary" type="text" />
+      </field>
+
+      <field label="Deadlines">
+        <input v-model="form.deadlines" type="text" placeholder="rolling, annual cohort: applications open Mar/Sep, …" />
+      </field>
+
+      <field label="Eligibility summary">
+        <textarea v-model="form.eligibility_summary" rows="2"></textarea>
+      </field>
+    </fieldset>
+
+    <!-- Offerings & funding -->
+    <fieldset style="border: 1px solid #374355; border-radius: 12px; padding: 18px 22px 24px; margin-bottom: 20px;">
+      <legend style="padding: 0 10px; color: #11DF81; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.8rem; font-weight: 700;">Offerings &amp; funding</legend>
+
+      <field label="Key offerings">
+        <key-offerings-editor
+          :offerings="form.key_offerings"
+          :stage-options="targetStages"
+          :industry-options="industryFocus"
+          :demographics-options="targetDemographics"
+          :goals-options="goalsServed"
+          @change="form.key_offerings = $event"
+        ></key-offerings-editor>
+      </field>
+
+      <field label="Funding amount range">
+        <input v-model="form.funding_amount_range" type="text" placeholder="5000-50000" />
+      </field>
+
+      <field label="Funding types">
+        <chip-picker :options="fundingTypes" :selected="form.funding_type" @change="form.funding_type = $event"></chip-picker>
+      </field>
+
+      <field label="Tags (comma-separated)">
+        <input v-model="tagsText" type="text" placeholder="women-owned, scaling, b2b" />
+      </field>
+    </fieldset>
+
+    <!-- Provenance -->
+    <fieldset style="border: 1px solid #374355; border-radius: 12px; padding: 18px 22px 24px; margin-bottom: 20px;">
+      <legend style="padding: 0 10px; color: #11DF81; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.8rem; font-weight: 700;">Provenance &amp; verification</legend>
+
+      <div class="grid">
+        <field label="Verification status">
+          <select v-model="form.verification_status">
+            <option value="">— pick one —</option>
+            <option v-for="v in verificationStatuses" :key="v" :value="v">{{ v }}</option>
+            <!--
+              If the loaded record carries a verification_status that is no
+              longer in the closed enum (e.g. legacy "imported" / "scraped"
+              from before the schema trim), surface it as a disabled option
+              so the admin can see the current value rather than have it
+              silently render blank. The DB was rebuilt destructively so
+              this should be unreachable today, but it's the right defense
+              against re-imports.
+            -->
+            <option
+              v-if="form.verification_status && !verificationStatuses.includes(form.verification_status)"
+              :value="form.verification_status"
+              disabled
+            >{{ form.verification_status }} (legacy)</option>
+          </select>
+        </field>
+        <field label="Source added by">
+          <select v-model="form.source_added_by">
+            <option :value="null">— unknown —</option>
+            <option v-for="v in sourceAddedBys" :key="v" :value="v">{{ v }}</option>
+          </select>
+        </field>
+      </div>
+
+      <field label="Verification notes (curator-facing)">
+        <textarea v-model="form.verification_notes" rows="2"></textarea>
+      </field>
+    </fieldset>
+
+    <!-- Alumni (advanced JSON) -->
+    <fieldset style="border: 1px solid #374355; border-radius: 12px; padding: 18px 22px 24px; margin-bottom: 20px;">
+      <legend style="padding: 0 10px; color: #11DF81; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.8rem; font-weight: 700;">Alumni</legend>
+
+      <field label="Alumni source URL">
+        <input v-model="form.alumni_source_url" type="url" />
+      </field>
+
+      <field label="Alumni check notes">
+        <textarea v-model="form.alumni_check_notes" rows="2"></textarea>
+      </field>
+
+      <field label="Notable alumni (JSON)">
+        <textarea
+          v-model="notableAlumniText"
+          rows="6"
+          spellcheck="false"
+          style="font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem;"
+          placeholder='[{"map_id":"acme","name":"Acme","match_confidence":"high","source":"https://…"}]'
+        ></textarea>
+        <p v-if="notableAlumniError" style="margin: 6px 0 0; color: #ff6b6b; font-size: 0.85rem;">{{ notableAlumniError }}</p>
+      </field>
+
+      <field label="Programs attended (JSON)">
+        <textarea
+          v-model="programsAttendedText"
+          rows="6"
+          spellcheck="false"
+          style="font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem;"
+          placeholder='[{"resource_id":"ABC","title":"Cohort 5","source":"https://…"}]'
+        ></textarea>
+        <p v-if="programsAttendedError" style="margin: 6px 0 0; color: #ff6b6b; font-size: 0.85rem;">{{ programsAttendedError }}</p>
+      </field>
+    </fieldset>
+
+    <!-- Audit / raw -->
+    <fieldset style="border: 1px solid #374355; border-radius: 12px; padding: 18px 22px 24px; margin-bottom: 30px;">
+      <legend style="padding: 0 10px; color: #11DF81; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.8rem; font-weight: 700;">Audit (raw, original-source)</legend>
+
+      <field label="Description original">
+        <textarea v-model="form.description_original" rows="2"></textarea>
+      </field>
+      <field label="Communities original">
+        <input v-model="form.communities_original" type="text" />
+      </field>
+      <field label="Industries original">
+        <input v-model="form.industries_original" type="text" />
+      </field>
+      <field label="Locations original">
+        <input v-model="form.locations_original" type="text" />
+      </field>
+      <field label="Topics original">
+        <input v-model="form.topics_original" type="text" />
+      </field>
+    </fieldset>
+
+    <!-- Sticky save bar at bottom for long forms -->
+    <div style="position: sticky; bottom: 16px; display: flex; justify-content: flex-end; gap: 10px;">
+      <button
+        type="button"
+        @click="save"
+        :disabled="saving || !dirty"
+        style="background: #11DF81; border: 2px solid #11DF81; color: #0D192D; padding: 12px 28px; border-radius: 999px; cursor: pointer; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; box-shadow: 0 8px 24px rgba(0,0,0,0.4);"
+      >
+        <span v-if="saving">Saving…</span>
+        <span v-else-if="!dirty">No changes</span>
+        <span v-else>Save changes</span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<style>
+  /* Page-local form styles. The fieldsets use the dark-bg pattern with
+     light input text (theme override for inputs). */
+  #edit-resource fieldset .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+  }
+  #edit-resource label.field-label {
+    display: flex; flex-direction: column; gap: 4px;
+    margin-bottom: 14px;
+  }
+  #edit-resource label.field-label > .field-label-text {
+    font-size: 0.72rem;
+    color: #a8b2d1;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-weight: 600;
+  }
+  #edit-resource input[type="text"],
+  #edit-resource input[type="url"],
+  #edit-resource input[type="email"],
+  #edit-resource input[type="number"],
+  #edit-resource textarea {
+    background: #242d3d;
+    color: #ffffff;
+    border: 1px solid #374355;
+    border-radius: 6px;
+    padding: 10px;
+    font-size: 0.95rem;
+    font-family: inherit;
+  }
+  #edit-resource select {
+    padding: 10px;
+    border-radius: 6px;
+    border: 1px solid #374355;
+    background: #ffffff;
+    color: #474747;
+    font-size: 0.95rem;
+  }
+  #edit-resource input:focus,
+  #edit-resource textarea:focus,
+  #edit-resource select:focus {
+    outline: 2px solid #11DF81;
+    outline-offset: 1px;
+  }
+
+  /* key-offerings-editor — list of {text, when?} rows. */
+  #edit-resource .ko-list { display: flex; flex-direction: column; gap: 12px; }
+  #edit-resource .ko-row {
+    border: 1px solid #374355;
+    border-radius: 10px;
+    padding: 12px 14px;
+    background: rgba(36, 45, 61, 0.4);
+  }
+  #edit-resource .ko-row-header {
+    display: flex; gap: 10px; align-items: flex-start;
+  }
+  #edit-resource .ko-row-header > input.ko-text {
+    flex: 1;
+  }
+  #edit-resource .ko-row-actions {
+    display: flex; gap: 6px; flex-wrap: wrap;
+  }
+  #edit-resource .ko-btn {
+    background: transparent;
+    border: 1px solid #374355;
+    color: #a8b2d1;
+    padding: 6px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  #edit-resource .ko-btn:hover { color: #ffffff; border-color: #11DF81; }
+  #edit-resource .ko-btn-danger { color: #ff6b6b; border-color: #4a2a2a; }
+  #edit-resource .ko-btn-danger:hover { color: #ffffff; border-color: #ff6b6b; }
+  #edit-resource .ko-btn-add {
+    color: #11DF81;
+    border-color: #11DF81;
+    align-self: flex-start;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  #edit-resource .ko-when {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed #374355;
+  }
+  #edit-resource .ko-when-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 10px;
+    gap: 10px;
+  }
+  #edit-resource .ko-when-title {
+    font-size: 0.72rem;
+    color: #a8b2d1;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-weight: 600;
+  }
+  #edit-resource .ko-facet { margin-bottom: 10px; }
+  #edit-resource .ko-facet-label {
+    display: block;
+    font-size: 0.7rem;
+    color: #a8b2d1;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  #edit-resource .ko-json-error {
+    margin: 6px 0 0;
+    color: #ff6b6b;
+    font-size: 0.85rem;
+  }
+</style>
+
+<script type="module">
+  import api, { HackathonApiError } from 'hackathon--api--api';
+  const { createApp, h, defineComponent } = window.Vue;
+
+  // ---- Closed enums (mirror data-models/resource/model.yaml) ----
+  const SERVICE_TYPES = ['funding-grant','funding-loan','funding-equity','funding-prize','tax-incentive','mentorship','accelerator','incubator','coworking','makerspace','training','education','talent','legal','marketing-sales','export-trade','chamber','trade-association','ecosystem-org','gov-agency','econ-dev','event','data-research','real-estate','networking'];
+  const TARGET_STAGES = ['idea','pre-seed','seed','early','growth','late','any'];
+  const TARGET_DEMOGRAPHICS = ['women','veteran','minority','latino','black','native','aapi','pacific-islander','korean','chinese','lgbtq','muslim','new-american','student','youth','rural','any'];
+  // industry_focus: extended with 'retail-ecommerce' and 'service-trades'.
+  const INDUSTRY_FOCUS = ['any','aerospace-defense','agriculture','arts-entertainment','bio','construction','consumer','cpg','cybersecurity','education','energy','film','financial-services','fintech','healthcare-life-sciences','hospitality-food','manufacturing','medtech','other','outdoor-rec','retail-ecommerce','service-trades','software-it','tourism'];
+  const GEOGRAPHIC_SCOPES = ['national','statewide','multi-county','county','city','region'];
+  const REGIONS_SERVED = ['wasatch-front','northern-utah','southern-utah','central-utah','eastern-utah','uinta-basin','bear-lake','san-juan','statewide','national'];
+  const APPLICATION_TYPES = ['application','membership','inquiry','walk-in','event-registration','self-serve'];
+  const FUNDING_TYPES = ['grant','loan','microloan','equity','convertible','safe','prize','tax-credit'];
+  // verification_status: trimmed to the two values the schema now allows.
+  // Any record carrying a legacy value (imported/scraped) is surfaced as
+  // a disabled "(legacy)" option in the <select> at render time.
+  const VERIFICATION_STATUSES = ['verified','inferred'];
+  const SOURCE_ADDED_BYS = ['original','net-new'];
+  // goals_served: new required facet (13 values).
+  const GOALS_SERVED = ['validate-idea','learn-business-basics','find-customers','find-space','get-grant','get-investment','get-loan','get-sbir-research-funding','hire-and-train','legal-and-ip','scale-operations','win-government-contracts','export-international'];
+
+  // Shorthand `when`-key → top-level facet vocabulary mapping. The data
+  // model deliberately uses different (shorter) keys inside `when` than
+  // the top-level field names — `stage` not `target_stage`, etc.
+  const WHEN_FACETS = ['stage', 'industry', 'demographics', 'goals'];
+
+  // ---- Helper components ----
+
+  const Field = defineComponent({
+    props: { label: { type: String, required: true } },
+    template: `
+      <label class="field-label">
+        <span class="field-label-text">{{ label }}</span>
+        <slot></slot>
+      </label>
+    `,
+  });
+
+  const ChipPicker = defineComponent({
+    props: {
+      options: { type: Array, required: true },
+      selected: { type: Array, required: true },
+    },
+    emits: ['change'],
+    methods: {
+      toggle(v) {
+        const next = this.selected.includes(v)
+          ? this.selected.filter((x) => x !== v)
+          : [...this.selected, v];
+        this.$emit('change', next);
+      },
+    },
+    template: `
+      <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+        <button
+          v-for="v in options"
+          :key="v"
+          type="button"
+          @click="toggle(v)"
+          :style="selected.includes(v)
+            ? 'background:#11DF81;color:#0D192D;border:1px solid #11DF81;font-weight:700;padding:4px 12px;border-radius:999px;cursor:pointer;font-size:0.85rem;'
+            : 'background:transparent;color:#a8b2d1;border:1px solid #374355;padding:4px 12px;border-radius:999px;cursor:pointer;font-size:0.85rem;'"
+        >{{ v }}</button>
+      </div>
+    `,
+  });
+
+  /**
+   * key-offerings-editor
+   * --------------------
+   * Renders a list of { text, when? } offerings. Each row has:
+   *   - a text input for the offering text (required)
+   *   - a collapsible "Conditions (when)" section
+   *   - within Conditions, two modes:
+   *       * Faceted (default): four chip-pickers (stage, industry,
+   *         demographics, goals) bound to the closed vocabularies passed
+   *         in via props. Empty facets are omitted from the serialized
+   *         `when` object; if all four are empty the offering's `when`
+   *         is dropped entirely.
+   *       * JSON: a free-form textarea for non-standard predicates.
+   *         Validated on every keystroke; the parsed object is what
+   *         gets emitted upward. Invalid JSON keeps the textarea state
+   *         but does not propagate (the parent receives the previous
+   *         valid value until the textarea parses cleanly again).
+   *
+   * The editor owns per-row local state for two things only — the
+   * collapsed/expanded flag and the JSON textarea draft / error — kept
+   * in a parallel `rowMeta` array indexed by position. The
+   * authoritative offering data lives on the parent's form.key_offerings
+   * and is emitted via @change on every edit.
+   */
+  const KeyOfferingsEditor = defineComponent({
+    props: {
+      offerings: { type: Array, required: true },
+      stageOptions: { type: Array, required: true },
+      industryOptions: { type: Array, required: true },
+      demographicsOptions: { type: Array, required: true },
+      goalsOptions: { type: Array, required: true },
+    },
+    emits: ['change'],
+    data() {
+      return {
+        // Per-row UI state. Length matches this.offerings.length, indexed
+        // identically. We mutate this in lockstep with add/remove.
+        rowMeta: this.offerings.map((o) => initialRowMeta(o)),
+      };
+    },
+    watch: {
+      // If the parent reloads the form (e.g. after save), re-sync the
+      // rowMeta array so length and JSON drafts match.
+      offerings: {
+        handler(next) {
+          if (next.length !== this.rowMeta.length) {
+            this.rowMeta = next.map((o, i) => this.rowMeta[i] || initialRowMeta(o));
+          }
+        },
+        deep: false,
+      },
+    },
+    methods: {
+      facetOptionsFor(key) {
+        switch (key) {
+          case 'stage':        return this.stageOptions;
+          case 'industry':     return this.industryOptions;
+          case 'demographics': return this.demographicsOptions;
+          case 'goals':        return this.goalsOptions;
+          default:             return [];
+        }
+      },
+      whenValuesFor(offering, key) {
+        const w = offering.when;
+        if (!w || typeof w !== 'object') return [];
+        return Array.isArray(w[key]) ? w[key] : [];
+      },
+      emitNext(next) {
+        this.$emit('change', next);
+      },
+      addOffering() {
+        const next = [...this.offerings, { text: '' }];
+        this.rowMeta = [...this.rowMeta, initialRowMeta({ text: '' })];
+        this.emitNext(next);
+      },
+      removeOffering(i) {
+        const next = this.offerings.filter((_, idx) => idx !== i);
+        this.rowMeta = this.rowMeta.filter((_, idx) => idx !== i);
+        this.emitNext(next);
+      },
+      updateText(i, value) {
+        const next = this.offerings.map((o, idx) =>
+          idx === i ? { ...o, text: value } : o,
+        );
+        this.emitNext(next);
+      },
+      toggleWhenSection(i) {
+        this.rowMeta[i].whenOpen = !this.rowMeta[i].whenOpen;
+      },
+      toggleJsonMode(i) {
+        const meta = this.rowMeta[i];
+        if (!meta.jsonMode) {
+          // Entering JSON mode — seed textarea from current `when`.
+          const w = this.offerings[i].when;
+          meta.jsonText = w ? JSON.stringify(w, null, 2) : '';
+          meta.jsonError = null;
+          meta.jsonMode = true;
+        } else {
+          // Leaving JSON mode — accept whatever has parsed cleanly.
+          // (If the draft is invalid, fall back to the live value.)
+          meta.jsonMode = false;
+        }
+      },
+      onJsonInput(i, value) {
+        const meta = this.rowMeta[i];
+        meta.jsonText = value;
+        const trimmed = value.trim();
+        if (!trimmed) {
+          meta.jsonError = null;
+          this.setOfferingWhen(i, undefined);
+          return;
+        }
+        try {
+          const parsed = JSON.parse(trimmed);
+          if (parsed === null) {
+            meta.jsonError = null;
+            this.setOfferingWhen(i, null);
+            return;
+          }
+          if (typeof parsed !== 'object' || Array.isArray(parsed)) {
+            meta.jsonError = '`when` must be a JSON object or null.';
+            return;
+          }
+          meta.jsonError = null;
+          this.setOfferingWhen(i, parsed);
+        } catch (e) {
+          meta.jsonError = 'Invalid JSON: ' + e.message;
+          // Don't propagate broken JSON — keep last valid value upstream.
+        }
+      },
+      onFacetChange(i, key, values) {
+        const offering = this.offerings[i];
+        const currentWhen = (offering.when && typeof offering.when === 'object') ? { ...offering.when } : {};
+        if (Array.isArray(values) && values.length > 0) {
+          currentWhen[key] = values;
+        } else {
+          delete currentWhen[key];
+        }
+        const nextWhen = Object.keys(currentWhen).length > 0 ? currentWhen : undefined;
+        this.setOfferingWhen(i, nextWhen);
+      },
+      setOfferingWhen(i, nextWhen) {
+        const next = this.offerings.map((o, idx) => {
+          if (idx !== i) return o;
+          // Build a fresh object so dirty-tracking via JSON.stringify
+          // sees the change. Omit `when` entirely when undefined.
+          const out = { text: o.text };
+          if (nextWhen !== undefined) out.when = nextWhen;
+          return out;
+        });
+        this.emitNext(next);
+      },
+      whenSummary(offering) {
+        const w = offering.when;
+        if (!w || typeof w !== 'object' || Array.isArray(w)) return 'always applies';
+        const keys = Object.keys(w);
+        if (keys.length === 0) return 'always applies';
+        return keys.map((k) => {
+          const arr = Array.isArray(w[k]) ? w[k] : [];
+          return `${k}: ${arr.length} value${arr.length === 1 ? '' : 's'}`;
+        }).join(' · ');
+      },
+    },
+    template: `
+      <div class="ko-list">
+        <div v-for="(offering, i) in offerings" :key="i" class="ko-row">
+          <div class="ko-row-header">
+            <input
+              type="text"
+              class="ko-text"
+              :value="offering.text"
+              @input="updateText(i, $event.target.value)"
+              placeholder="e.g. $5K–$50K microloans"
+            />
+            <div class="ko-row-actions">
+              <button type="button" class="ko-btn" @click="toggleWhenSection(i)">
+                {{ rowMeta[i] && rowMeta[i].whenOpen ? '− conditions' : '+ conditions' }}
+              </button>
+              <button type="button" class="ko-btn ko-btn-danger" @click="removeOffering(i)">remove</button>
+            </div>
+          </div>
+
+          <p v-if="!(rowMeta[i] && rowMeta[i].whenOpen) && offering.when"
+             style="margin: 6px 2px 0; font-size: 0.78rem; color: #a8b2d1;">
+            <em>Applies when</em> — {{ whenSummary(offering) }}
+          </p>
+
+          <div v-if="rowMeta[i] && rowMeta[i].whenOpen" class="ko-when">
+            <div class="ko-when-header">
+              <span class="ko-when-title">Conditions (when this offering applies)</span>
+              <button type="button" class="ko-btn" @click="toggleJsonMode(i)">
+                {{ rowMeta[i].jsonMode ? 'use facets' : 'edit as JSON' }}
+              </button>
+            </div>
+
+            <div v-if="!rowMeta[i].jsonMode">
+              <div v-for="key in ['stage', 'industry', 'demographics', 'goals']" :key="key" class="ko-facet">
+                <span class="ko-facet-label">{{ key }}</span>
+                <chip-picker
+                  :options="facetOptionsFor(key)"
+                  :selected="whenValuesFor(offering, key)"
+                  @change="onFacetChange(i, key, $event)"
+                ></chip-picker>
+              </div>
+              <p style="margin: 4px 2px 0; font-size: 0.75rem; color: #a8b2d1;">
+                Empty facets are omitted. If no facet has any value, the
+                offering applies unconditionally.
+              </p>
+            </div>
+
+            <div v-else>
+              <textarea
+                :value="rowMeta[i].jsonText"
+                @input="onJsonInput(i, $event.target.value)"
+                rows="6"
+                spellcheck="false"
+                style="font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem; width: 100%;"
+                placeholder='{"stage":["growth","late"],"industry":["agriculture"]}'
+              ></textarea>
+              <p v-if="rowMeta[i].jsonError" class="ko-json-error">{{ rowMeta[i].jsonError }}</p>
+              <p v-else style="margin: 4px 2px 0; font-size: 0.75rem; color: #a8b2d1;">
+                Free-form predicate. Object keys may be the documented
+                shorthands (stage / industry / demographics / goals) or
+                anything else the routine accepts. Use null or empty to
+                clear.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="ko-btn ko-btn-add" @click="addOffering">+ add offering</button>
+      </div>
+    `,
+  });
+
+  function initialRowMeta(_offering) {
+    return {
+      whenOpen: false,
+      jsonMode: false,
+      jsonText: '',
+      jsonError: null,
+    };
+  }
+
+  // ---- Main app ----
+
+  function getQueryId() {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('id') || '';
+  }
+
+  function emptyForm() {
+    return {
+      title: '', short_description: '', long_description: '',
+      primary_service: '', service_type: [],
+      target_stage: [], target_demographics: [], industry_focus: [],
+      goals_served: [],
+      geographic_scope: '', regions_served: [], counties_served: [], cities_served: [],
+      address: '', lat: null, lng: null,
+      link: '', application_url: '', application_type: '', email: '', phone: '',
+      is_free: null, fee_summary: '', deadlines: '', eligibility_summary: '',
+      key_offerings: [], funding_amount_range: '', funding_type: [], tags: [],
+      verification_status: '', verification_notes: '', source_added_by: null,
+      notable_alumni: null, alumni_source_url: '', alumni_check_notes: '',
+      programs_attended: null,
+      description_original: '', communities_original: '',
+      industries_original: '', locations_original: '', topics_original: '',
+    };
+  }
+
+  const app = createApp({
+    components: {
+      Field,
+      'chip-picker': ChipPicker,
+      'key-offerings-editor': KeyOfferingsEditor,
+    },
+    data() {
+      return {
+        id: getQueryId(),
+        loading: true,
+        loadError: null,
+        saving: false,
+        saveError: null,
+        saveSuccess: false,
+
+        // Original (authoritative copy from server) and editable form copy.
+        resource: {},
+        form: emptyForm(),
+
+        // List-string mirrors (kept in sync via watchers).
+        countiesServedText: '',
+        citiesServedText: '',
+        tagsText: '',
+
+        // JSON pass-through editors.
+        notableAlumniText: '',
+        notableAlumniError: null,
+        programsAttendedText: '',
+        programsAttendedError: null,
+
+        serviceTypes: SERVICE_TYPES,
+        targetStages: TARGET_STAGES,
+        targetDemographics: TARGET_DEMOGRAPHICS,
+        industryFocus: INDUSTRY_FOCUS,
+        goalsServed: GOALS_SERVED,
+        geographicScopes: GEOGRAPHIC_SCOPES,
+        regionsServed: REGIONS_SERVED,
+        applicationTypes: APPLICATION_TYPES,
+        fundingTypes: FUNDING_TYPES,
+        verificationStatuses: VERIFICATION_STATUSES,
+        sourceAddedBys: SOURCE_ADDED_BYS,
+      };
+    },
+    computed: {
+      dirty() {
+        // Cheap deep diff. JSON.stringify is fine for our shape sizes.
+        if (!this.resource || !this.resource.id) return false;
+        return JSON.stringify(this.snapshot()) !== JSON.stringify(this.serverSnapshot());
+      },
+    },
+    async mounted() {
+      if (!this.id) {
+        this.loading = false;
+        this.loadError = 'Missing ?id= query parameter.';
+        return;
+      }
+      try {
+        const r = await api.resources.get({ id: this.id, include: 'deleted' });
+        this.resource = r;
+        this.populateForm(r);
+      } catch (e) {
+        this.loadError = formatError(e);
+      } finally {
+        this.loading = false;
+      }
+    },
+    methods: {
+      populateForm(r) {
+        const form = emptyForm();
+        for (const key of Object.keys(form)) {
+          if (r[key] !== undefined && r[key] !== null) form[key] = r[key];
+        }
+        // Normalize array-shaped fields that may come back as null.
+        for (const k of ['service_type','target_stage','target_demographics','industry_focus','goals_served','regions_served','counties_served','cities_served','key_offerings','funding_type','tags']) {
+          if (!Array.isArray(form[k])) form[k] = [];
+        }
+        // Normalize key_offerings entries — defensive against legacy
+        // string-shaped data accidentally landing here. Each entry must
+        // be an object with a `text` field; coerce strings to {text}.
+        form.key_offerings = form.key_offerings.map((item) => {
+          if (typeof item === 'string') return { text: item };
+          if (item && typeof item === 'object') return item;
+          return { text: '' };
+        });
+        this.form = form;
+
+        this.countiesServedText = (form.counties_served || []).join(', ');
+        this.citiesServedText = (form.cities_served || []).join(', ');
+        this.tagsText = (form.tags || []).join(', ');
+
+        this.notableAlumniText = form.notable_alumni
+          ? JSON.stringify(form.notable_alumni, null, 2)
+          : '';
+        this.programsAttendedText = form.programs_attended
+          ? JSON.stringify(form.programs_attended, null, 2)
+          : '';
+      },
+      snapshot() {
+        // Reflect editable state back into the form object the same
+        // way `save` would, so dirty-tracking compares apples to apples.
+        const f = { ...this.form };
+        f.counties_served = splitCsv(this.countiesServedText);
+        f.cities_served = splitCsv(this.citiesServedText);
+        // key_offerings: drop entries with empty/whitespace text. Pass
+        // through the {text, when?} shape the editor produces.
+        f.key_offerings = (this.form.key_offerings || [])
+          .filter((o) => o && typeof o.text === 'string' && o.text.trim().length > 0)
+          .map((o) => {
+            const out = { text: o.text.trim() };
+            if (o.when !== undefined) out.when = o.when;
+            return out;
+          });
+        f.tags = splitCsv(this.tagsText);
+        f.notable_alumni = parseJsonOrUndef(this.notableAlumniText) ?? null;
+        f.programs_attended = parseJsonOrUndef(this.programsAttendedText) ?? null;
+        return f;
+      },
+      serverSnapshot() {
+        const f = emptyForm();
+        for (const key of Object.keys(f)) {
+          if (this.resource[key] !== undefined && this.resource[key] !== null) f[key] = this.resource[key];
+        }
+        for (const k of ['service_type','target_stage','target_demographics','industry_focus','goals_served','regions_served','counties_served','cities_served','key_offerings','funding_type','tags']) {
+          if (!Array.isArray(f[k])) f[k] = [];
+        }
+        // Same defensive shape-normalization as populateForm so dirty
+        // diff doesn't false-positive on string-vs-object entries.
+        f.key_offerings = f.key_offerings.map((item) => {
+          if (typeof item === 'string') return { text: item };
+          if (item && typeof item === 'object') {
+            const out = { text: item.text };
+            if (item.when !== undefined && item.when !== null) out.when = item.when;
+            return out;
+          }
+          return { text: '' };
+        });
+        return f;
+      },
+      async save() {
+        // Validate JSON fields before sending.
+        this.notableAlumniError = null;
+        this.programsAttendedError = null;
+        if (this.notableAlumniText.trim()) {
+          try { JSON.parse(this.notableAlumniText); }
+          catch (e) { this.notableAlumniError = 'Invalid JSON: ' + e.message; return; }
+        }
+        if (this.programsAttendedText.trim()) {
+          try { JSON.parse(this.programsAttendedText); }
+          catch (e) { this.programsAttendedError = 'Invalid JSON: ' + e.message; return; }
+        }
+
+        this.saving = true;
+        this.saveError = null;
+        this.saveSuccess = false;
+        try {
+          const patch = this.snapshot();
+          patch.id = this.id;
+          // Coerce empty strings back to "" rather than dropping —
+          // the routine accepts those as clears for nullable text fields.
+          const updated = await api.resources.update(patch);
+          this.resource = updated;
+          this.populateForm(updated);
+          this.saveSuccess = true;
+          setTimeout(() => { this.saveSuccess = false; }, 2500);
+        } catch (e) {
+          this.saveError = formatError(e);
+        } finally {
+          this.saving = false;
+        }
+      },
+      async confirmDelete() {
+        if (!confirm(`Soft-delete "${this.resource.title || this.id}"? This is reversible from a DB query but not exposed in the UI.`)) return;
+        this.saving = true;
+        this.saveError = null;
+        try {
+          await api.resources.delete({ id: this.id });
+          window.location.href = '/hackathon/admin/resources';
+        } catch (e) {
+          this.saveError = formatError(e);
+          this.saving = false;
+        }
+      },
+    },
+  });
+
+  app.mount('#edit-resource');
+
+  // ---- helpers ----
+
+  function splitCsv(s) {
+    return (s || '').split(',').map((x) => x.trim()).filter(Boolean);
+  }
+  function parseJsonOrUndef(s) {
+    s = (s || '').trim();
+    if (!s) return undefined;
+    try { return JSON.parse(s); } catch { return undefined; }
+  }
+  function formatError(e) {
+    if (e instanceof HackathonApiError) {
+      if (e.status === 401) return 'Session expired.';
+      if (e.status === 403) return 'Admin access required.';
+      if (e.field) return `${e.field}: ${e.message}`;
+      return `${e.message} (HTTP ${e.status})`;
+    }
+    return (e && e.message) || String(e);
+  }
+</script>

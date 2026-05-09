@@ -1,0 +1,6 @@
+name: hackathon-error-state
+description: Error card with title, message, and an optional retry CTA
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js

@@ -1,0 +1,54 @@
+name: add-admin
+path: /hackathon/api/add-admin
+description: Admin-only — promote an existing webapp-core user to admin by email, or reactivate a previously deactivated admin.
+executionMode: ephemeral
+execute: ./routine
+timeout: 30s
+build:
+  windows: go build -o routine.exe .
+  unix: go build -o routine .
+devWebComponent:
+  file: web-component.js
+  name: add-admin
+toolDefinition:
+  name: add_admin
+  description: |
+    Admin-only. Promote a webapp-core user to admin by email. The target email
+    must already exist in the webapp-core users table — i.e. the person has
+    logged in via magic-link at least once. We deliberately do NOT create
+    placeholder user rows for not-yet-signed-up emails.
+
+    Behavior:
+      - 404 with {"error":"user not found"} if no users row matches the email
+      - 409 with {"error":"already an admin"} if an active admin row exists
+      - Reactivate (is_active=true, deactivated_at=NULL, added_by_user_id=caller)
+        if a deactivated admin row exists for the user
+      - Otherwise insert a new admin_users row
+
+    Audit: added_by_user_id is set to ctx.Metadata.adminUserId (the calling
+    admin's webapp-core user id, populated by the admin-required middleware).
+  inputSchema:
+    type: object
+    properties:
+      email:
+        type: string
+        format: email
+        description: Email of the user to promote. Case-insensitive lookup against webapp-core users.
+    required:
+      - email
+swarm:
+  dependencies:
+    - /webapp-core/database/execute-query
+    - /hackathon/admin/admin-required
+  # Wired here so the public /hackathon/api/* traversal also runs the admin
+  # gate; the /hackathon/admin/** traversal already covers it via swarm-level
+  # wiring in /hackathon/admin/swarm.yaml.
+  middleware:
+    routines:
+      - name: admin-required
+        path: /hackathon/admin/admin-required
+        routes:
+          - /**
+dataModels:
+  - project: hackathon
+    model: admin-user

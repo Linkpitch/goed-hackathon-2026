@@ -1,0 +1,55 @@
+name: promote-claim-to-primary
+path: /hackathon/api/promote-claim-to-primary
+description: |
+  Admin-only transfer of the primary role from one active claim to another for
+  the same startup. Used to resolve ownership disputes from the admin claims
+  page. The previous primary stays active (granted, not revoked) but loses
+  is_primary = true. Demote + promote run in a single transaction so the
+  partial unique index uq_startup_owner_claims_primary never observes two
+  primaries simultaneously. Requires an authenticated admin session.
+executionMode: ephemeral
+execute: ./routine
+timeout: 30s
+build:
+  windows: go build -o routine.exe .
+  unix: go build -o routine .
+devWebComponent:
+  file: web-component.js
+  name: promote-claim-to-primary
+toolDefinition:
+  name: promote_claim_to_primary
+  description: |
+    Admin-only — transfer the primary role to a non-primary, non-revoked
+    claim. Demotes the existing primary (if any) in the same transaction.
+    Used to resolve ownership disputes without revoking either party.
+  inputSchema:
+    type: object
+    properties:
+      claim_id:
+        type: string
+        description: UUID of the active, non-primary claim to promote.
+      reason:
+        type: string
+        description: Optional audit note explaining the promotion.
+    required:
+      - claim_id
+swarm:
+  dependencies:
+    - /webapp-core/config/watcher
+    - /webapp-core/auth/validate-session
+    - /webapp-core/database/execute-query
+    - /hackathon/admin/admin-required
+  # Wired here so the public /hackathon/api/* traversal also runs the admin
+  # gate; the /hackathon/admin/** traversal already covers it via swarm-level
+  # wiring in /hackathon/admin/swarm.yaml.
+  middleware:
+    routines:
+      - name: admin-required
+        path: /hackathon/admin/admin-required
+        routes:
+          - /**
+dataModels:
+  - project: hackathon
+    model: startup-owner-claim
+  - project: hackathon
+    model: admin-user

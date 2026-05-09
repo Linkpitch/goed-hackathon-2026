@@ -1,0 +1,9 @@
+name: browse-filter-rail
+description: Filter rail for the Directory browse page — sector, stage, funding range (min/max numeric inputs), employees, city autocomplete, hiring/has-photo/claimed-only toggles, expandable company-status section. Collapses to a top "Filter" button + bottom sheet on mobile. Emits filter-change with the full new filter object.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js
+  dataModels:
+    - project: hackathon
+      model: startup

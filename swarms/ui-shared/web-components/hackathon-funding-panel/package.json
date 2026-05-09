@@ -1,0 +1,7 @@
+{
+  "name": "hackathon-funding-panel",
+  "version": "1.0.0",
+  "dependencies": {
+    "lit": "^3.0.0"
+  }
+}

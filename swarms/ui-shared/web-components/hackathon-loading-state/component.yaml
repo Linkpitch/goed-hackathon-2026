@@ -1,0 +1,6 @@
+name: hackathon-loading-state
+description: Branded loading spinner or skeleton placeholder for hackathon pages
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js

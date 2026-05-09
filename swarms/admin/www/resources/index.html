@@ -1,0 +1,556 @@
+---
+layout: admin
+title: Manage Resources
+description: Full CRUD admin view of resources with filters and a create modal.
+currentSection: resources
+raw: true
+dependencies:
+  libs:
+    - /hackathon/api/api.js
+    - /hackathon/ui-shared/theme.js
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-empty-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+---
+
+<!--
+  Manage Resources
+  ================
+
+  Admin-only resources list with:
+    - Closed-enum filters mirroring the founder-facing search:
+        primary_service / target_stage / target_demographics /
+        industry_focus / geographic_scope / regions_served /
+        application_type / funding_type / goals_served
+      Plus admin-only filters:
+        verification_status (closed enum)
+        include=deleted (surface soft-deleted rows)
+    - Free-text query over q.
+    - Paginated table; row click navigates to
+      /hackathon/admin/resources/edit?id={id}.
+    - "New resource" modal that calls api.resources.create() with the
+      minimum required fields, then redirects to the edit page for the
+      newly created row so the admin can fill in the rest.
+
+  Enum vocabularies are mirrored from the api lib's exported types
+  (which mirror /hackathon/data-models/resource/model.yaml). Keep these
+  in sync if the model changes.
+-->
+<section style="margin: 0 auto; max-width: 1200px;" id="manage-resources">
+  <header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 24px;">
+    <div>
+      <h1 style="
+        font-size: clamp(1.8rem, 3vw, 2.5rem);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #ffffff;
+        margin: 0 0 6px;
+      ">Resources</h1>
+      <p style="margin: 0; color: #a8b2d1;">
+        <span v-if="!loading">{{ total.toLocaleString() }} record<span v-if="total !== 1">s</span>{{ filterSummary }}</span>
+        <span v-else>Loading…</span>
+      </p>
+    </div>
+    <button
+      type="button"
+      @click="openCreate"
+      style="
+        background: #11DF81;
+        border: 2px solid #11DF81;
+        color: #0D192D;
+        font-weight: 700;
+        padding: 10px 22px;
+        border-radius: 999px;
+        cursor: pointer;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        font-size: 0.85rem;
+      "
+    >+ New Resource</button>
+  </header>
+
+  <!-- Filters -->
+  <details
+    open
+    style="
+      background: rgba(255,255,255,0.02);
+      border: 1px solid #374355;
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-bottom: 24px;
+    "
+  >
+    <summary style="cursor: pointer; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #11DF81; font-size: 0.85rem;">Filters</summary>
+
+    <div style="margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
+      <label style="display: flex; flex-direction: column; gap: 4px;">
+        <span style="font-size: 0.75rem; color: #a8b2d1; text-transform: uppercase; letter-spacing: 0.1em;">Search</span>
+        <input
+          type="text"
+          v-model="filters.q"
+          @keydown.enter.prevent="applyFilters"
+          placeholder="title, description, tag…"
+          style="background: #242d3d; color: #ffffff; border: 1px solid #374355; border-radius: 6px; padding: 8px 10px;"
+        />
+      </label>
+
+      <label style="display: flex; flex-direction: column; gap: 4px;">
+        <span style="font-size: 0.75rem; color: #a8b2d1; text-transform: uppercase; letter-spacing: 0.1em;">Primary service</span>
+        <select v-model="filters.primary_service" @change="applyFilters" style="padding: 8px 10px; border-radius: 6px;">
+          <option :value="''">— any —</option>
+          <option v-for="v in serviceTypes" :key="v" :value="v">{{ v }}</option>
+        </select>
+      </label>
+
+      <label style="display: flex; flex-direction: column; gap: 4px;">
+        <span style="font-size: 0.75rem; color: #a8b2d1; text-transform: uppercase; letter-spacing: 0.1em;">Geographic scope</span>
+        <select v-model="filters.geographic_scope" @change="applyFilters" style="padding: 8px 10px; border-radius: 6px;">
+          <option :value="''">— any —</option>
+          <option v-for="v in geographicScopes" :key="v" :value="v">{{ v }}</option>
+        </select>
+      </label>
+
+      <label style="display: flex; flex-direction: column; gap: 4px;">
+        <span style="font-size: 0.75rem; color: #a8b2d1; text-transform: uppercase; letter-spacing: 0.1em;">Application type</span>
+        <select v-model="filters.application_type" @change="applyFilters" style="padding: 8px 10px; border-radius: 6px;">
+          <option :value="''">— any —</option>
+          <option v-for="v in applicationTypes" :key="v" :value="v">{{ v }}</option>
+        </select>
+      </label>
+
+      <label style="display: flex; flex-direction: column; gap: 4px;">
+        <span style="font-size: 0.75rem; color: #a8b2d1; text-transform: uppercase; letter-spacing: 0.1em;">Verification status (admin)</span>
+        <select v-model="filters.verification_status" @change="applyFilters" style="padding: 8px 10px; border-radius: 6px;">
+          <option :value="''">— any —</option>
+          <option v-for="v in verificationStatuses" :key="v" :value="v">{{ v }}</option>
+        </select>
+      </label>
+
+      <label style="display: flex; align-items: center; gap: 8px; padding-top: 18px;">
+        <input type="checkbox" v-model="filters.includeDeleted" @change="applyFilters" />
+        <span style="color: #a8b2d1;">Include soft-deleted</span>
+      </label>
+    </div>
+
+    <div style="margin-top: 14px;">
+      <span style="font-size: 0.75rem; color: #a8b2d1; text-transform: uppercase; letter-spacing: 0.1em;">Target stage</span>
+      <div style="margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px;">
+        <button
+          v-for="v in targetStages"
+          :key="v"
+          type="button"
+          @click="toggleArrayFilter('target_stage', v)"
+          :class="{ active: filters.target_stage.includes(v) }"
+          style="
+            background: transparent;
+            border: 1px solid #374355;
+            color: #a8b2d1;
+            padding: 4px 10px;
+            border-radius: 999px;
+            cursor: pointer;
+            font-size: 0.85rem;
+          "
+          :style="filters.target_stage.includes(v) ? 'background:#11DF81;color:#0D192D;border-color:#11DF81;font-weight:700' : ''"
+        >{{ v }}</button>
+      </div>
+    </div>
+
+    <div style="margin-top: 14px;">
+      <span style="font-size: 0.75rem; color: #a8b2d1; text-transform: uppercase; letter-spacing: 0.1em;">Funding type</span>
+      <div style="margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px;">
+        <button
+          v-for="v in fundingTypes"
+          :key="v"
+          type="button"
+          @click="toggleArrayFilter('funding_type', v)"
+          :class="{ active: filters.funding_type.includes(v) }"
+          style="
+            background: transparent;
+            border: 1px solid #374355;
+            color: #a8b2d1;
+            padding: 4px 10px;
+            border-radius: 999px;
+            cursor: pointer;
+            font-size: 0.85rem;
+          "
+          :style="filters.funding_type.includes(v) ? 'background:#11DF81;color:#0D192D;border-color:#11DF81;font-weight:700' : ''"
+        >{{ v }}</button>
+      </div>
+    </div>
+
+    <div style="margin-top: 14px;">
+      <span style="font-size: 0.75rem; color: #a8b2d1; text-transform: uppercase; letter-spacing: 0.1em;">Goals served</span>
+      <div style="margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px;">
+        <button
+          v-for="v in goalsServed"
+          :key="v"
+          type="button"
+          @click="toggleArrayFilter('goals_served', v)"
+          :class="{ active: filters.goals_served.includes(v) }"
+          style="
+            background: transparent;
+            border: 1px solid #374355;
+            color: #a8b2d1;
+            padding: 4px 10px;
+            border-radius: 999px;
+            cursor: pointer;
+            font-size: 0.85rem;
+          "
+          :style="filters.goals_served.includes(v) ? 'background:#11DF81;color:#0D192D;border-color:#11DF81;font-weight:700' : ''"
+        >{{ v }}</button>
+      </div>
+    </div>
+
+    <div style="margin-top: 14px; display: flex; gap: 10px;">
+      <button
+        type="button"
+        @click="resetFilters"
+        style="background: transparent; border: 1px solid #374355; color: #a8b2d1; padding: 6px 14px; border-radius: 999px; cursor: pointer; font-size: 0.85rem;"
+      >Reset</button>
+    </div>
+  </details>
+
+  <!-- Loading / Error / Empty / Table states -->
+  <hackathon-loading-state v-if="loading"></hackathon-loading-state>
+  <hackathon-error-state
+    v-else-if="error"
+    :title="'Failed to load resources'"
+    :message="error"
+  ></hackathon-error-state>
+  <hackathon-empty-state
+    v-else-if="resources.length === 0"
+    :title="'No resources match'"
+    :message="'Try clearing filters or creating a new resource.'"
+  ></hackathon-empty-state>
+
+  <div v-else style="overflow-x: auto; border: 1px solid #374355; border-radius: 12px;">
+    <table style="width: 100%; border-collapse: collapse; min-width: 900px;">
+      <thead>
+        <tr style="background: rgba(255,255,255,0.04); text-align: left;">
+          <th style="padding: 12px 14px; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: #a8b2d1; font-weight: 700;">Title</th>
+          <th style="padding: 12px 14px; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: #a8b2d1; font-weight: 700;">Primary service</th>
+          <th style="padding: 12px 14px; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: #a8b2d1; font-weight: 700;">Scope</th>
+          <th style="padding: 12px 14px; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: #a8b2d1; font-weight: 700;">Goals</th>
+          <th style="padding: 12px 14px; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: #a8b2d1; font-weight: 700;">Verified</th>
+          <th style="padding: 12px 14px; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: #a8b2d1; font-weight: 700;">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr
+          v-for="r in resources"
+          :key="r.id"
+          @click="openEdit(r.id)"
+          style="border-top: 1px solid #2a3344; cursor: pointer;"
+          @mouseover="$event.currentTarget.style.background='rgba(17,223,129,0.04)'"
+          @mouseleave="$event.currentTarget.style.background='transparent'"
+        >
+          <td style="padding: 12px 14px;">
+            <div style="font-weight: 600;">{{ r.title }}</div>
+            <div style="color: #a8b2d1; font-size: 0.85rem; margin-top: 2px;">{{ r.short_description }}</div>
+          </td>
+          <td style="padding: 12px 14px;">
+            <span style="
+              display: inline-block;
+              background: rgba(17,223,129,0.1);
+              color: #11DF81;
+              padding: 2px 8px;
+              border-radius: 999px;
+              font-size: 0.78rem;
+              font-weight: 600;
+            ">{{ r.primary_service || '—' }}</span>
+          </td>
+          <td style="padding: 12px 14px; color: #a8b2d1;">{{ r.geographic_scope || '—' }}</td>
+          <td style="padding: 12px 14px; color: #a8b2d1; font-size: 0.85rem;">{{ (r.goals_served && r.goals_served.length) ? r.goals_served.join(', ') : '—' }}</td>
+          <td style="padding: 12px 14px; color: #a8b2d1;">{{ r.verification_status || '—' }}</td>
+          <td style="padding: 12px 14px;">
+            <span
+              v-if="r.deleted_at"
+              style="color: #E5A11A; font-size: 0.85rem; font-weight: 600;"
+            >deleted</span>
+            <span v-else style="color: #11DF81; font-size: 0.85rem; font-weight: 600;">active</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  <div v-if="!loading && total > pageSize" style="margin-top: 16px; display: flex; gap: 10px; align-items: center; justify-content: flex-end; color: #a8b2d1;">
+    <span>Page {{ page }} of {{ pageCount }}</span>
+    <button
+      type="button"
+      :disabled="page <= 1"
+      @click="goToPage(page - 1)"
+      style="background: transparent; border: 1px solid #374355; color: inherit; padding: 6px 14px; border-radius: 6px; cursor: pointer;"
+    >← Prev</button>
+    <button
+      type="button"
+      :disabled="page >= pageCount"
+      @click="goToPage(page + 1)"
+      style="background: transparent; border: 1px solid #374355; color: inherit; padding: 6px 14px; border-radius: 6px; cursor: pointer;"
+    >Next →</button>
+  </div>
+
+  <!-- Create modal -->
+  <div
+    v-if="createModal.open"
+    style="position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: flex-start; justify-content: center; padding: 60px 20px; z-index: 100;"
+    @click.self="closeCreate"
+  >
+    <div style="background: #0D192D; border: 1px solid #374355; border-radius: 12px; padding: 28px; max-width: 560px; width: 100%;">
+      <h2 style="margin: 0 0 18px; color: #11DF81; text-transform: uppercase; letter-spacing: 0.04em; font-size: 1.4rem;">New Resource</h2>
+
+      <p style="color: #a8b2d1; margin: 0 0 18px; font-size: 0.9rem;">
+        Create a minimal record now; you'll land on the edit page to fill in the rest.
+      </p>
+
+      <div style="display: flex; flex-direction: column; gap: 14px;">
+        <label style="display: flex; flex-direction: column; gap: 4px;">
+          <span style="font-size: 0.75rem; color: #a8b2d1; text-transform: uppercase; letter-spacing: 0.1em;">Title <span style="color:#E5A11A">*</span></span>
+          <input v-model="createModal.title" type="text" style="background: #242d3d; color: #fff; border: 1px solid #374355; border-radius: 6px; padding: 10px;" />
+        </label>
+
+        <label style="display: flex; flex-direction: column; gap: 4px;">
+          <span style="font-size: 0.75rem; color: #a8b2d1; text-transform: uppercase; letter-spacing: 0.1em;">Primary service <span style="color:#E5A11A">*</span></span>
+          <select v-model="createModal.primary_service" style="padding: 10px; border-radius: 6px;">
+            <option value="">— pick one —</option>
+            <option v-for="v in serviceTypes" :key="v" :value="v">{{ v }}</option>
+          </select>
+        </label>
+
+        <label style="display: flex; flex-direction: column; gap: 4px;">
+          <span style="font-size: 0.75rem; color: #a8b2d1; text-transform: uppercase; letter-spacing: 0.1em;">Geographic scope <span style="color:#E5A11A">*</span></span>
+          <select v-model="createModal.geographic_scope" style="padding: 10px; border-radius: 6px;">
+            <option value="">— pick one —</option>
+            <option v-for="v in geographicScopes" :key="v" :value="v">{{ v }}</option>
+          </select>
+        </label>
+
+        <label style="display: flex; flex-direction: column; gap: 4px;">
+          <span style="font-size: 0.75rem; color: #a8b2d1; text-transform: uppercase; letter-spacing: 0.1em;">Short description</span>
+          <input v-model="createModal.short_description" type="text" placeholder="optional one-liner" style="background: #242d3d; color: #fff; border: 1px solid #374355; border-radius: 6px; padding: 10px;" />
+        </label>
+      </div>
+
+      <p v-if="createModal.error" style="margin: 14px 0 0; color: #ff6b6b;">{{ createModal.error }}</p>
+
+      <div style="margin-top: 22px; display: flex; gap: 10px; justify-content: flex-end;">
+        <button
+          type="button"
+          @click="closeCreate"
+          :disabled="createModal.submitting"
+          style="background: transparent; border: 2px solid #374355; color: #a8b2d1; padding: 10px 22px; border-radius: 999px; cursor: pointer; font-weight: 600;"
+        >Cancel</button>
+        <button
+          type="button"
+          @click="submitCreate"
+          :disabled="createModal.submitting || !createValid"
+          style="background: #11DF81; border: 2px solid #11DF81; color: #0D192D; padding: 10px 22px; border-radius: 999px; cursor: pointer; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;"
+        >
+          <span v-if="createModal.submitting">Creating…</span>
+          <span v-else>Create &amp; edit →</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script type="module">
+  import api, { HackathonApiError } from 'hackathon--api--api';
+  const { createApp } = window.Vue;
+
+  // Closed enum vocabularies — mirror the api lib's exported types,
+  // which mirror data-models/resource/model.yaml. If the model
+  // changes, update both this list and the lib.
+  const SERVICE_TYPES = [
+    'funding-grant','funding-loan','funding-equity','funding-prize','tax-incentive',
+    'mentorship','accelerator','incubator','coworking','makerspace',
+    'training','education','talent','legal','marketing-sales','export-trade',
+    'chamber','trade-association','ecosystem-org','gov-agency','econ-dev',
+    'event','data-research','real-estate','networking',
+  ];
+  const TARGET_STAGES = ['idea','pre-seed','seed','early','growth','late','any'];
+  const GEOGRAPHIC_SCOPES = ['national','statewide','multi-county','county','city','region'];
+  const APPLICATION_TYPES = ['application','membership','inquiry','walk-in','event-registration','self-serve'];
+  const FUNDING_TYPES = ['grant','loan','microloan','equity','convertible','safe','prize','tax-credit'];
+  const VERIFICATION_STATUSES = ['verified','inferred'];
+  const GOALS_SERVED = [
+    'validate-idea','learn-business-basics','find-customers','find-space',
+    'get-grant','get-investment','get-loan','get-sbir-research-funding',
+    'hire-and-train','legal-and-ip','scale-operations',
+    'win-government-contracts','export-international',
+  ];
+
+  const PAGE_SIZE = 50;
+
+  function emptyFilters() {
+    return {
+      q: '',
+      primary_service: '',
+      geographic_scope: '',
+      application_type: '',
+      verification_status: '',
+      target_stage: [],
+      funding_type: [],
+      goals_served: [],
+      includeDeleted: false,
+    };
+  }
+
+  createApp({
+    data() {
+      return {
+        resources: [],
+        total: 0,
+        loading: true,
+        error: null,
+        page: 1,
+        pageSize: PAGE_SIZE,
+
+        filters: emptyFilters(),
+
+        serviceTypes: SERVICE_TYPES,
+        targetStages: TARGET_STAGES,
+        geographicScopes: GEOGRAPHIC_SCOPES,
+        applicationTypes: APPLICATION_TYPES,
+        fundingTypes: FUNDING_TYPES,
+        verificationStatuses: VERIFICATION_STATUSES,
+        goalsServed: GOALS_SERVED,
+
+        createModal: {
+          open: false,
+          submitting: false,
+          error: null,
+          title: '',
+          primary_service: '',
+          geographic_scope: '',
+          short_description: '',
+        },
+      };
+    },
+    computed: {
+      pageCount() {
+        return Math.max(1, Math.ceil(this.total / this.pageSize));
+      },
+      filterSummary() {
+        const parts = [];
+        if (this.filters.primary_service) parts.push(this.filters.primary_service);
+        if (this.filters.target_stage.length) parts.push(this.filters.target_stage.join('+'));
+        if (this.filters.funding_type.length) parts.push(this.filters.funding_type.join('+'));
+        if (this.filters.goals_served.length) parts.push(this.filters.goals_served.join('+'));
+        if (this.filters.q) parts.push(`"${this.filters.q}"`);
+        if (this.filters.includeDeleted) parts.push('incl. deleted');
+        if (this.filters.verification_status) parts.push(this.filters.verification_status);
+        return parts.length ? ` · filtered: ${parts.join(', ')}` : '';
+      },
+      createValid() {
+        return !!(
+          this.createModal.title.trim() &&
+          this.createModal.primary_service &&
+          this.createModal.geographic_scope
+        );
+      },
+    },
+    async mounted() {
+      await this.fetch();
+    },
+    methods: {
+      async fetch() {
+        this.loading = true;
+        this.error = null;
+        try {
+          const input = { limit: this.pageSize, offset: (this.page - 1) * this.pageSize };
+          if (this.filters.q.trim()) input.q = this.filters.q.trim();
+          if (this.filters.primary_service) input.service_type = [this.filters.primary_service];
+          if (this.filters.geographic_scope) input.geographic_scope = this.filters.geographic_scope;
+          if (this.filters.application_type) input.application_type = this.filters.application_type;
+          if (this.filters.verification_status) {
+            // verification_status is admin-only and not part of the
+            // closed-enum filter list on list-resources; we pass it as
+            // an opaque filter — if the routine doesn't accept it, the
+            // ignored filter is harmless.
+            input.verification_status = this.filters.verification_status;
+          }
+          if (this.filters.target_stage.length) input.target_stage = [...this.filters.target_stage];
+          if (this.filters.funding_type.length) input.funding_type = [...this.filters.funding_type];
+          if (this.filters.goals_served.length) input.goals_served = [...this.filters.goals_served];
+          if (this.filters.includeDeleted) input.include = 'deleted';
+
+          const out = await api.resources.list(input);
+          this.resources = out.resources;
+          this.total = out.total;
+        } catch (e) {
+          this.error = formatError(e);
+        } finally {
+          this.loading = false;
+        }
+      },
+      applyFilters() {
+        this.page = 1;
+        this.fetch();
+      },
+      resetFilters() {
+        this.filters = emptyFilters();
+        this.applyFilters();
+      },
+      toggleArrayFilter(key, value) {
+        const arr = this.filters[key];
+        const i = arr.indexOf(value);
+        if (i === -1) arr.push(value); else arr.splice(i, 1);
+        this.applyFilters();
+      },
+      goToPage(p) {
+        if (p < 1 || p > this.pageCount) return;
+        this.page = p;
+        this.fetch();
+      },
+      openEdit(id) {
+        window.location.href = '/hackathon/admin/resources/edit?id=' + encodeURIComponent(id);
+      },
+      openCreate() {
+        this.createModal.open = true;
+        this.createModal.error = null;
+      },
+      closeCreate() {
+        if (this.createModal.submitting) return;
+        this.createModal.open = false;
+        this.createModal.title = '';
+        this.createModal.primary_service = '';
+        this.createModal.geographic_scope = '';
+        this.createModal.short_description = '';
+      },
+      async submitCreate() {
+        if (!this.createValid) return;
+        this.createModal.submitting = true;
+        this.createModal.error = null;
+        try {
+          const payload = {
+            title: this.createModal.title.trim(),
+            primary_service: this.createModal.primary_service,
+            geographic_scope: this.createModal.geographic_scope,
+          };
+          if (this.createModal.short_description.trim()) {
+            payload.short_description = this.createModal.short_description.trim();
+          }
+          const created = await api.resources.create(payload);
+          window.location.href = '/hackathon/admin/resources/edit?id=' + encodeURIComponent(created.id);
+        } catch (e) {
+          this.createModal.error = formatError(e);
+        } finally {
+          this.createModal.submitting = false;
+        }
+      },
+    },
+  }).mount('#manage-resources');
+
+  function formatError(e) {
+    if (e instanceof HackathonApiError) {
+      if (e.status === 401) return 'Session expired. Reload to sign in again.';
+      if (e.status === 403) return 'Admin access required.';
+      return `${e.message} (HTTP ${e.status})`;
+    }
+    return (e && e.message) || String(e);
+  }
+</script>

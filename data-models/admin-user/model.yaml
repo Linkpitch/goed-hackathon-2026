@@ -1,0 +1,97 @@
+name: admin-user
+description: >
+  A GOEO admin authorized to manage resources, startups, and other admins.
+  Separate from the founder identity — admins are added explicitly by other
+  admins, not domain-claimed. Both still authenticate with magic-link via
+  webapp-core. Backed by the Postgres table `admin_users`.
+
+type: object
+properties:
+  id:
+    type: string
+    format: uuid
+    description: UUID primary key.
+
+  userId:
+    type: string
+    format: uuid
+    description: >
+      Foreign key to the webapp-core users table. Uniquely identifies which
+      authenticated user holds this admin authorization. One admin record per
+      user (unique constraint on user_id).
+
+  email:
+    type: string
+    format: email
+    description: >
+      Email address mirrored from the webapp-core user record for fast lookup
+      without a join. A partial unique index enforces uniqueness on
+      lower(email) among active admins (is_active = true), so the same email
+      address cannot appear in two active admin rows.
+
+  isActive:
+    type: boolean
+    description: >
+      Whether this admin authorization is currently active. DB default is
+      true. Set to false (and deactivatedAt populated) when an admin is
+      soft-deactivated. Used by the admin-required middleware to gate access.
+
+  addedByUserId:
+    type: string
+    format: uuid
+    description: >
+      The webapp-core user_id of the admin who granted this authorization.
+      Null for the bootstrap admin (the first admin, seeded at startup with
+      no promoter).
+
+  createdAt:
+    type: string
+    format: date-time
+    description: Timestamp when this admin record was created (timestamptz).
+
+  deactivatedAt:
+    type: string
+    format: date-time
+    description: >
+      Timestamp when this admin was soft-deactivated. Null while the admin is
+      active. Set alongside isActive = false during deactivation.
+
+required:
+  - id
+  - userId
+  - email
+  - isActive
+  - createdAt
+
+indexes:
+  - name: admin_users_user_id_key
+    type: unique
+    columns: [user_id]
+    description: One admin record per webapp-core user.
+
+  - name: admin_users_lower_email_active_key
+    type: partial_unique_index
+    expression: lower(email)
+    where: is_active = true
+    description: >
+      Case-insensitive unique email among active admins. Allows the same
+      email to exist in deactivated rows (e.g. after re-invite under a
+      different user_id).
+
+naming:
+  database: admin_user
+  api: adminUser
+  frontend: AdminUser
+  plural:
+    database: admin_users
+    api: adminUsers
+    frontend: AdminUsers
+
+dependencies:
+  - /webapp-core
+
+examples:
+  - file: example-bootstrap-admin.json
+    description: The initial seeded admin — no promoter (addedByUserId is null).
+  - file: example-promoted-admin.json
+    description: An admin added by another admin (addedByUserId is populated).

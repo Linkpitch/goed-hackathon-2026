@@ -1,0 +1,6 @@
+uri: /hackathon/hackathon-plan
+name: "hackathon-plan"
+description: |
+  Plan swarm for the hackathon project.
+references:
+  artifact-controller: /alera/planning

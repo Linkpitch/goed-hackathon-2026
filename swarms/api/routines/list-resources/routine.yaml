@@ -1,0 +1,104 @@
+name: list-resources
+path: /hackathon/api/list-resources
+description: |
+  Filterable, paginated list of resources for the founder-facing Resources
+  Navigator. Supports all closed-enum filters and a free-text query.
+  Public endpoint (no auth required); admins can pass include=deleted to
+  see soft-deleted rows.
+executionMode: ephemeral
+execute: ./routine
+timeout: 30s
+build:
+  windows: go build -o routine.exe .
+  unix: go build -o routine .
+devWebComponent:
+  file: web-component.js
+  name: list-resources
+toolDefinition:
+  name: list_resources
+  description: |
+    List Utah state startup resources with closed-enum filters and an
+    optional free-text query. Use this to translate a founder's
+    natural-language need into a filtered list. All filters are optional.
+    Multi-value filters use array overlap (OR within, AND across).
+
+    `goals_served` is the primary founder-journey facet — 13 closed-enum
+    values covering the full founder journey from idea to international
+    expansion (validate-idea, get-grant, get-investment, get-loan,
+    win-government-contracts, etc.). Prefer it when a founder describes
+    what they're trying to accomplish.
+  inputSchema:
+    type: object
+    properties:
+      q:
+        type: string
+        description: Free-text query against title, descriptions, key offerings, and tags.
+      service_type:
+        type: array
+        items: { type: string }
+        description: Closed enum (multi). Service types this resource provides.
+      target_stage:
+        type: array
+        items: { type: string }
+        description: Closed enum (multi). Startup lifecycle stages.
+      target_demographics:
+        type: array
+        items: { type: string }
+        description: Closed enum (multi). Demographic groups targeted.
+      industry_focus:
+        type: array
+        items: { type: string }
+        description: Closed enum (multi). Industries the resource specializes in.
+      goals_served:
+        type: array
+        items: { type: string }
+        description: |
+          Closed enum (multi). Primary founder-journey facet. One or more of:
+          validate-idea, learn-business-basics, find-customers, find-space,
+          get-grant, get-investment, get-loan, get-sbir-research-funding,
+          hire-and-train, legal-and-ip, scale-operations,
+          win-government-contracts, export-international.
+      geographic_scope:
+        type: string
+        description: Closed enum (single). national, statewide, multi-county, county, city, region.
+      regions_served:
+        type: array
+        items: { type: string }
+        description: Closed enum (multi). Named Utah regions.
+      application_type:
+        type: string
+        description: Closed enum (single). application, membership, inquiry, walk-in, event-registration, self-serve.
+      funding_type:
+        type: array
+        items: { type: string }
+        description: Closed enum (multi). grant, loan, microloan, equity, convertible, safe, prize, tax-credit.
+      is_free:
+        type: boolean
+        description: Filter for free resources. Omit to include both.
+      include:
+        type: string
+        description: Admin-only. Set to "deleted" to include soft-deleted rows.
+      limit:
+        type: integer
+        description: Max rows to return. Default 50, max 200.
+        default: 50
+      offset:
+        type: integer
+        description: Pagination offset.
+        default: 0
+swarm:
+  dependencies:
+    - /webapp-core/database/execute-query
+    - /hackathon/admin/admin-detect
+  # Wired here to populate ctx.Metadata.isAdmin so the include=deleted branch
+  # unlocks for active admins; never rejects, so public callers continue to
+  # work and any DB error in admin-detect is a silent fail-open.
+  middleware:
+    routines:
+      - name: admin-detect
+        path: /hackathon/admin/admin-detect
+        routes:
+          - /**
+dataModels:
+  - project: hackathon
+    model: resource

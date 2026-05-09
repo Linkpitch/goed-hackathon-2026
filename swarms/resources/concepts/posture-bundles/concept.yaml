@@ -1,0 +1,11 @@
+id: posture-bundles
+name: Posture Bundles
+shortDescription: Hand-curated posture → filter mappings that drive the Resources Navigator's result list — five bundles plus Just Exploring curated browse rules
+content: concept.md
+tags:
+  - editorial
+  - resources
+  - posture
+  - configuration
+relatedConcepts:
+  - /hackathon/resources/resources-overview

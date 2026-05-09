@@ -1,0 +1,20 @@
+name: resource-result-list
+description: >
+  Card-grid result list for the resources-posture-chat variant. Accepts an
+  API-shaped filter object, calls /hackathon/api list-resources, and renders
+  one card per match. Loading / empty / error states use the ui-shared state
+  components. Card taps emit a `resource-select` CustomEvent — the page owns
+  navigation. Variant-private to /hackathon/variants/resources-posture-chat;
+  intentionally not shared with the sibling resources-posture variant.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js
+    - /hackathon/api/api.js
+  components:
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-empty-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+  dataModels:
+    - project: hackathon
+      model: resource

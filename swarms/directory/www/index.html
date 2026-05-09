@@ -1,0 +1,1727 @@
+---
+title: Utah Startup Directory
+description: 220+ Utah startups across 7 sectors. Recently funded, now hiring, recent exits, and the programs that built them.
+dependencies:
+  libs:
+    - /hackathon/ui-shared/theme.js
+    - /hackathon/api/api.js
+    - /webapp-core/webapp-core.js
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-empty-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+    - /hackathon/directory/featured-hero-rotation.js
+    - /hackathon/directory/startup-card-row.js
+    - /hackathon/directory/sector-spotlight-block.js
+    - /hackathon/directory/programs-row.js
+    - /hackathon/directory/mini-map-embed.js
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Utah Startup Directory</title>
+  <meta name="description" content="220+ Utah startups across 7 sectors. Recently funded, now hiring, recent exits, and the programs that built them.">
+
+  <meta name="webapp-core-app" content="hackathon">
+
+  {{ .dependenciesImportMap }}
+
+  <!-- Editorial accent serif. The directory is framed as a
+       publication, so a serif voice on the hero + section titles
+       does the editorial work that sans-only typography can't. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..800&display=swap"
+  >
+
+  <style>
+    /* ─────────────────────────────────────────────────────────────
+       Directory homepage — investor / PR oriented redesign
+       Color palette: locked to brand (#0d192d navy + #11df81 green).
+       Visual rhythm comes from typography + alternating bands +
+       full-bleed hero, NOT from new colors.
+       ───────────────────────────────────────────────────────────── */
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg, #0d192d);
+      color: var(--text, #ffffff);
+      font-family: var(--font-family-base, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+      font-size: var(--font-size-base, 18px);
+      line-height: var(--line-height-base, 1.55);
+      min-height: 100vh;
+    }
+
+    /* ── Editorial typography ───────────────────────────────────── */
+    :root {
+      --serif: 'Fraunces', 'Times New Roman', Georgia, serif;
+      --bg-band: #101e36;       /* slightly lighter navy for alternating sections */
+      --bg-deep: #0a1424;       /* slightly deeper navy for hero / footer accents */
+      --hairline: rgba(255, 255, 255, 0.08);
+      --hairline-strong: rgba(255, 255, 255, 0.14);
+      --green: #11df81;
+      --green-soft: rgba(17, 223, 129, 0.14);
+    }
+
+    /* Page-shell is in full-bleed mode, so every band is naturally
+       100vw. Each section provides its own inner max-width container. */
+    .dir-bleed {
+      width: 100%;
+    }
+    .dir-bleed-inner,
+    .dir-container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 clamp(20px, 4vw, 48px);
+    }
+
+    /* ── Section base ───────────────────────────────────────────── */
+    .dir-section {
+      padding: clamp(48px, 7vw, 96px) 0;
+    }
+    .dir-section--tight  { padding: clamp(28px, 4vw, 48px) 0; }
+    .dir-section--band {
+      background: var(--bg-band);
+      border-top: 1px solid var(--hairline);
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    /* ── Section header (eyebrow + serif headline + rule) ───────── */
+    .dir-sechead {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: clamp(28px, 3vw, 44px);
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--hairline-strong);
+    }
+    .dir-sechead__title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+    .dir-eyebrow {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--green);
+    }
+    .dir-sechead__title {
+      margin: 0;
+      font-family: var(--serif);
+      font-weight: 400;
+      font-style: normal;
+      font-variation-settings: "opsz" 144;
+      font-size: clamp(1.7rem, 3.2vw, 2.6rem);
+      line-height: 1.05;
+      letter-spacing: -0.015em;
+      color: #ffffff;
+      text-transform: none;
+    }
+    .dir-sechead__title em {
+      font-style: italic;
+      color: var(--green);
+    }
+    .dir-sechead__lede {
+      margin: 6px 0 0 0;
+      font-size: 1rem;
+      line-height: 1.55;
+      color: rgba(255, 255, 255, 0.7);
+      max-width: 60ch;
+    }
+    a.dir-sechead__link[href] {
+      flex: 0 0 auto;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--green);
+      text-decoration: none;
+      white-space: nowrap;
+      padding-bottom: 2px;
+      border-bottom: 1px solid transparent;
+      transition: border-color 120ms ease;
+    }
+    a.dir-sechead__link[href]:hover {
+      color: var(--green);
+      border-bottom-color: var(--green);
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       1. HERO — full-bleed, photographic, editorial
+       ════════════════════════════════════════════════════════════ */
+    .dir-hero {
+      position: relative;
+      min-height: clamp(640px, 92vh, 880px);
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      overflow: hidden;
+      background: var(--bg-deep);
+    }
+    .dir-hero__bg {
+      position: absolute;
+      inset: 0;
+      background-image: url('/hackathon/directory/assets/hero-utah-twilight.jpg');
+      background-size: cover;
+      background-position: center 38%;
+      transform: scale(1.04);
+      filter: saturate(0.85) brightness(0.85);
+    }
+    /* Brand-tinted vignette + bottom gradient so headline copy
+       always reads against the photo, no matter what. */
+    .dir-hero__scrim {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse at 75% 20%, rgba(17, 223, 129, 0.10) 0%, transparent 55%),
+        linear-gradient(180deg,
+          rgba(13, 25, 45, 0.55) 0%,
+          rgba(13, 25, 45, 0.35) 32%,
+          rgba(13, 25, 45, 0.85) 78%,
+          rgba(13, 25, 45, 0.98) 100%);
+    }
+    .dir-hero__inner {
+      position: relative;
+      z-index: 1;
+      max-width: 1280px;
+      width: 100%;
+      margin: 0 auto;
+      padding: clamp(60px, 8vw, 96px) clamp(20px, 4vw, 48px) clamp(40px, 5vw, 64px);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: clamp(32px, 4vw, 56px);
+    }
+    .dir-hero__eyebrow {
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.32em;
+      text-transform: uppercase;
+      color: var(--green);
+      margin: 0 0 22px 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .dir-hero__eyebrow::before {
+      content: "";
+      width: 32px;
+      height: 1px;
+      background: var(--green);
+    }
+    .dir-hero__title {
+      font-family: var(--serif);
+      font-weight: 300;
+      font-variation-settings: "opsz" 144;
+      font-size: clamp(2.6rem, 6.5vw, 5.4rem);
+      line-height: 0.98;
+      letter-spacing: -0.03em;
+      color: #ffffff;
+      margin: 0 0 24px 0;
+      max-width: 16ch;
+      text-transform: none;
+    }
+    .dir-hero__title em {
+      font-style: italic;
+      font-weight: 300;
+      color: var(--green);
+    }
+    .dir-hero__lede {
+      font-size: clamp(1.05rem, 1.4vw, 1.25rem);
+      line-height: 1.5;
+      color: rgba(255, 255, 255, 0.82);
+      max-width: 56ch;
+      margin: 0 0 36px 0;
+    }
+    .dir-hero__cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+    }
+    a.dir-hero__cta-primary[href] {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 16px 28px;
+      background: var(--green);
+      color: #0d192d;
+      border-radius: 999px;
+      text-decoration: none;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      font-size: 0.95rem;
+      transition: filter 120ms ease, transform 120ms ease;
+    }
+    a.dir-hero__cta-primary[href]:hover {
+      color: #0d192d;
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+    a.dir-hero__cta-secondary[href] {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 15px 26px;
+      background: transparent;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 999px;
+      text-decoration: none;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      font-size: 0.95rem;
+      transition: border-color 120ms ease, background-color 120ms ease;
+    }
+    a.dir-hero__cta-secondary[href]:hover {
+      color: #ffffff;
+      border-color: var(--green);
+      background: var(--green-soft);
+    }
+
+    /* Hero stat strip — anchored at the bottom of the hero */
+    .dir-hero__stats {
+      position: relative;
+      z-index: 1;
+      margin: 0 auto;
+      width: 100%;
+      max-width: 1280px;
+      padding: 0 clamp(20px, 4vw, 48px) clamp(28px, 4vw, 48px);
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: clamp(20px, 3vw, 56px);
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      padding-top: clamp(28px, 3vw, 40px);
+      margin-top: clamp(24px, 4vw, 48px);
+    }
+    .dir-hero__stat {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+    .dir-hero__stat-value {
+      font-family: var(--serif);
+      font-weight: 300;
+      font-variation-settings: "opsz" 144;
+      font-size: clamp(2.2rem, 3.6vw, 3rem);
+      line-height: 1;
+      letter-spacing: -0.025em;
+      color: #ffffff;
+      font-feature-settings: "tnum";
+      text-transform: none;
+    }
+    .dir-hero__stat-value--green { color: var(--green); }
+    .dir-hero__stat-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.6);
+    }
+
+    /* The featured-hero-rotation component. We keep it in the DOM
+       but absolutely position it ABOVE the photo only when it has
+       slides to show. Default: invisible. */
+    .dir-hero__rotation {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      display: none;
+    }
+    .dir-hero[data-mode="rotation"] .dir-hero__rotation { display: block; }
+    .dir-hero[data-mode="rotation"] .dir-hero__bg,
+    .dir-hero[data-mode="rotation"] .dir-hero__scrim,
+    .dir-hero[data-mode="rotation"] .dir-hero__inner,
+    .dir-hero[data-mode="rotation"] .dir-hero__stats {
+      display: none;
+    }
+    .dir-hero__rotation > featured-hero-rotation {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       2. PRESS LOGOS STRIP
+       ════════════════════════════════════════════════════════════ */
+    .dir-press {
+      padding: clamp(28px, 4vw, 44px) 0;
+      border-bottom: 1px solid var(--hairline);
+    }
+    .dir-press__inner {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      align-items: center;
+      text-align: center;
+    }
+    .dir-press__label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.55);
+    }
+    .dir-press__row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: clamp(28px, 5vw, 64px);
+      justify-content: center;
+      align-items: center;
+    }
+    .dir-press__name {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-variation-settings: "opsz" 144;
+      font-style: italic;
+      font-size: clamp(1.05rem, 1.6vw, 1.3rem);
+      letter-spacing: 0.01em;
+      color: rgba(255, 255, 255, 0.78);
+      white-space: nowrap;
+      text-transform: none;
+      transition: color 160ms ease;
+    }
+    .dir-press__name--bold {
+      font-style: normal;
+      font-weight: 700;
+      letter-spacing: -0.005em;
+    }
+    .dir-press__name:hover { color: #ffffff; }
+
+    /* ════════════════════════════════════════════════════════════
+       3. RECENTLY FUNDED — full-width card row band
+       4. NOW HIRING — full-width card row band
+       (We give each its own breathing room + section header so they
+       stop competing in side-by-side awkwardness.)
+       ════════════════════════════════════════════════════════════ */
+    /* Card rows are scrollable; reset the host's pull-styling. */
+    .dir-section startup-card-row {
+      display: block;
+      width: 100%;
+    }
+
+    /* Hiring list — a structured table-like block, denser than cards.
+       Replaces the failed side-by-side. Now hiring is data, not a
+       card row, because rows-with-counts are the right shape. */
+    .dir-hiring-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 18px;
+    }
+    @media (max-width: 720px) { .dir-hiring-list { grid-template-columns: 1fr; } }
+    a.dir-hiring-row[href] {
+      display: grid;
+      grid-template-columns: 44px 1fr auto;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 18px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--hairline);
+      border-radius: 12px;
+      text-decoration: none;
+      color: inherit;
+      font-weight: inherit;
+      transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+    }
+    a.dir-hiring-row[href]:hover {
+      color: inherit;
+      background: rgba(17, 223, 129, 0.06);
+      border-color: rgba(17, 223, 129, 0.4);
+      transform: translateY(-1px);
+    }
+    .dir-hiring-row__logo {
+      width: 44px; height: 44px;
+      border-radius: 8px;
+      background: var(--bg-deep);
+      border: 1px solid var(--hairline);
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--serif);
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: var(--green);
+      overflow: hidden;
+      flex: 0 0 auto;
+    }
+    .dir-hiring-row__logo img { width: 100%; height: 100%; object-fit: cover; }
+    .dir-hiring-row__body {
+      display: flex; flex-direction: column; gap: 2px; min-width: 0;
+    }
+    .dir-hiring-row__name {
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: #ffffff;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .dir-hiring-row__meta {
+      font-size: 0.78rem;
+      color: rgba(255, 255, 255, 0.6);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .dir-hiring-row__count {
+      font-family: var(--serif);
+      font-feature-settings: "tnum";
+      font-size: 1.5rem;
+      font-weight: 400;
+      color: var(--green);
+      line-height: 1;
+      text-align: right;
+      flex: 0 0 auto;
+    }
+    .dir-hiring-row__count small {
+      display: block;
+      font-family: var(--font-family-base, system-ui);
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.5);
+      margin-top: 4px;
+    }
+    .dir-hiring-empty {
+      padding: 24px;
+      text-align: center;
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 0.92rem;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px dashed var(--hairline);
+      border-radius: 12px;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       5. INVESTORS ACTIVE IN UTAH
+       ════════════════════════════════════════════════════════════ */
+    .dir-investors-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1px;
+      background: var(--hairline);
+      border: 1px solid var(--hairline);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .dir-investor {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      padding: 32px 20px;
+      background: var(--bg-band);
+      transition: background-color 200ms ease;
+      min-height: 120px;
+    }
+    .dir-investor:hover {
+      background: rgba(17, 223, 129, 0.05);
+    }
+    .dir-investor__name {
+      font-family: var(--serif);
+      font-weight: 500;
+      font-variation-settings: "opsz" 144;
+      font-size: 1.15rem;
+      letter-spacing: -0.005em;
+      color: #ffffff;
+      text-align: center;
+      text-transform: none;
+    }
+    .dir-investor__detail {
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.5);
+      text-align: center;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       6. SECTOR SPOTLIGHT (component or fallback)
+       ════════════════════════════════════════════════════════════ */
+    .dir-spotlight {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+      gap: clamp(32px, 5vw, 72px);
+      align-items: start;
+    }
+    @media (max-width: 880px) { .dir-spotlight { grid-template-columns: 1fr; } }
+    .dir-spotlight__copy {
+      position: sticky;
+      top: 24px;
+    }
+    .dir-spotlight__kicker {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--green);
+      margin-bottom: 12px;
+    }
+    .dir-spotlight__title {
+      font-family: var(--serif);
+      font-weight: 300;
+      font-variation-settings: "opsz" 144;
+      font-size: clamp(2rem, 4vw, 3.2rem);
+      line-height: 1.02;
+      letter-spacing: -0.025em;
+      color: #ffffff;
+      text-transform: none;
+      margin: 0 0 22px 0;
+      max-width: 14ch;
+    }
+    .dir-spotlight__title em {
+      font-style: italic;
+      color: var(--green);
+    }
+    .dir-spotlight__blurb {
+      font-size: 1.05rem;
+      line-height: 1.6;
+      color: rgba(255, 255, 255, 0.78);
+      margin: 0 0 24px 0;
+    }
+    .dir-spotlight__count {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-style: italic;
+      font-size: 0.95rem;
+      color: var(--green);
+    }
+    .dir-spotlight__cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+    }
+    .dir-spotlight__card {
+      display: block;
+      padding: 22px;
+      background: var(--bg-band);
+      border: 1px solid var(--hairline);
+      border-radius: 14px;
+      text-decoration: none;
+      color: inherit;
+      transition: border-color 160ms ease, transform 160ms ease, background-color 160ms ease;
+    }
+    .dir-spotlight__card:hover {
+      color: inherit;
+      border-color: rgba(17, 223, 129, 0.5);
+      background: rgba(17, 223, 129, 0.03);
+      transform: translateY(-2px);
+    }
+    .dir-spotlight__card-name {
+      font-family: var(--serif);
+      font-weight: 500;
+      font-variation-settings: "opsz" 144;
+      font-size: 1.3rem;
+      line-height: 1.15;
+      letter-spacing: -0.01em;
+      color: #ffffff;
+      margin: 0 0 6px 0;
+      text-transform: none;
+    }
+    .dir-spotlight__card-meta {
+      font-size: 0.78rem;
+      letter-spacing: 0.06em;
+      color: rgba(255, 255, 255, 0.55);
+      margin-bottom: 14px;
+    }
+    .dir-spotlight__card-stat {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+    .dir-spotlight__card-num {
+      font-family: var(--serif);
+      font-feature-settings: "tnum";
+      font-weight: 400;
+      font-size: 1.4rem;
+      color: var(--green);
+      line-height: 1;
+    }
+    .dir-spotlight__card-stage {
+      font-size: 0.75rem;
+      color: rgba(255, 255, 255, 0.5);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       7. NEWS QUOTES
+       ════════════════════════════════════════════════════════════ */
+    .dir-quotes {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 24px;
+    }
+    .dir-quote {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 32px;
+      background: var(--bg-band);
+      border: 1px solid var(--hairline);
+      border-radius: 14px;
+      position: relative;
+    }
+    .dir-quote::before {
+      content: "“";
+      position: absolute;
+      top: -8px;
+      left: 22px;
+      font-family: var(--serif);
+      font-size: 5rem;
+      line-height: 1;
+      color: var(--green);
+      opacity: 0.4;
+    }
+    .dir-quote__body {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-style: italic;
+      font-variation-settings: "opsz" 144;
+      font-size: 1.2rem;
+      line-height: 1.4;
+      color: #ffffff;
+      letter-spacing: -0.005em;
+      text-transform: none;
+      position: relative;
+      z-index: 1;
+    }
+    .dir-quote__attr {
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--green);
+    }
+    .dir-quote__attr small {
+      display: block;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: none;
+      color: rgba(255, 255, 255, 0.55);
+      margin-top: 4px;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       8. MAP + TOP CITIES
+       ════════════════════════════════════════════════════════════ */
+    .dir-twocol-map-cities {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      gap: clamp(28px, 4vw, 56px);
+      align-items: start;
+    }
+    @media (max-width: 880px) { .dir-twocol-map-cities { grid-template-columns: 1fr; } }
+    .dir-twocol-map-cities mini-map-embed {
+      display: block; width: 100%;
+    }
+
+    /* ── Cities table (full-width, replaces the old map+list pair) ── */
+    .dir-cities-table {
+      background: var(--bg-band);
+      border: 1px solid var(--hairline);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    /* Column rhythm — shared by header and rows so columns stay aligned.
+       [name] [funding] [bar] [count]. The bar column flexes; everything
+       else is fixed-width and right-anchored. */
+    .dir-cities-thead,
+    a.dir-cities-row[href] {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) 90px minmax(120px, 1fr) 64px;
+      align-items: center;
+      gap: 24px;
+      padding: 14px 24px;
+    }
+    @media (max-width: 720px) {
+      .dir-cities-thead,
+      a.dir-cities-row[href] {
+        grid-template-columns: minmax(0, 1fr) 80px 56px;
+        gap: 16px;
+        padding: 14px 18px;
+      }
+      .dir-cities-col--bar { display: none; }
+    }
+    .dir-cities-thead {
+      padding-top: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--hairline-strong);
+      background: rgba(255, 255, 255, 0.015);
+    }
+    .dir-cities-thead__cell {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.45);
+      font-feature-settings: "tnum";
+    }
+    .dir-cities-thead__cell--num { text-align: right; }
+    a.dir-cities-row[href] {
+      padding-top: 18px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--hairline);
+      text-decoration: none;
+      color: inherit; font-weight: inherit;
+      transition: background-color 140ms ease;
+    }
+    a.dir-cities-row[href]:last-child { border-bottom: 0; }
+    a.dir-cities-row[href]:hover {
+      color: inherit;
+      background: rgba(17, 223, 129, 0.05);
+    }
+    a.dir-cities-row[href]:hover .dir-cities-row__bar-fill {
+      filter: brightness(1.15);
+    }
+    .dir-cities-row__name {
+      font-family: var(--serif);
+      font-weight: 500;
+      font-variation-settings: "opsz" 144;
+      font-size: 1.25rem;
+      color: #ffffff;
+      letter-spacing: -0.005em;
+      text-transform: none;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .dir-cities-row__funding {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-feature-settings: "tnum";
+      font-size: 1.25rem;
+      color: rgba(255, 255, 255, 0.92);
+      letter-spacing: -0.01em;
+      line-height: 1;
+      text-align: right;
+    }
+    .dir-cities-row__count {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-feature-settings: "tnum";
+      font-size: 1.4rem;
+      color: var(--green);
+      line-height: 1;
+      letter-spacing: -0.02em;
+      text-align: right;
+    }
+    .dir-cities-row__bar {
+      position: relative;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .dir-cities-row__bar-fill {
+      position: absolute;
+      inset: 0 auto 0 0;
+      background: var(--green);
+      border-radius: inherit;
+      transition: filter 140ms ease;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       9. CTA BAND — search + report download
+       ════════════════════════════════════════════════════════════ */
+    .dir-cta-band {
+      padding: clamp(64px, 9vw, 112px) 0;
+      background:
+        radial-gradient(ellipse at 30% 30%, rgba(17, 223, 129, 0.10), transparent 50%),
+        radial-gradient(ellipse at 80% 80%, rgba(17, 223, 129, 0.06), transparent 60%),
+        var(--bg-deep);
+      border-top: 1px solid var(--hairline);
+      border-bottom: 1px solid var(--hairline);
+    }
+    .dir-cta {
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+      gap: clamp(40px, 6vw, 80px);
+      align-items: center;
+    }
+    @media (max-width: 880px) { .dir-cta { grid-template-columns: 1fr; } }
+    .dir-cta__title {
+      font-family: var(--serif);
+      font-weight: 300;
+      font-variation-settings: "opsz" 144;
+      font-size: clamp(1.8rem, 4vw, 3rem);
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      text-transform: none;
+      margin: 0 0 16px 0;
+    }
+    .dir-cta__title em {
+      font-style: italic;
+      color: var(--green);
+    }
+    .dir-cta__sub {
+      font-size: 1.05rem;
+      line-height: 1.6;
+      color: rgba(255, 255, 255, 0.7);
+      margin: 0 0 28px 0;
+    }
+    .dir-cta__form {
+      display: flex;
+      gap: 8px;
+      max-width: 480px;
+      margin-bottom: 16px;
+    }
+    .dir-cta__input {
+      flex: 1 1 auto;
+      padding: 14px 20px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 999px;
+      color: #ffffff;
+      font-size: 1rem;
+      font-family: inherit;
+    }
+    .dir-cta__input::placeholder { color: rgba(255, 255, 255, 0.4); }
+    .dir-cta__input:focus {
+      outline: none;
+      border-color: var(--green);
+      background: rgba(17, 223, 129, 0.06);
+    }
+    .dir-cta__submit {
+      padding: 14px 24px;
+      background: var(--green);
+      color: #0d192d;
+      border: none;
+      border-radius: 999px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.95rem;
+    }
+    .dir-cta__submit:hover { filter: brightness(1.08); }
+
+    /* Right-side: download report card */
+    .dir-report-card {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 32px;
+      background: linear-gradient(150deg, rgba(17, 223, 129, 0.10), rgba(17, 223, 129, 0.02));
+      border: 1px solid rgba(17, 223, 129, 0.3);
+      border-radius: 16px;
+    }
+    .dir-report-card__kicker {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--green);
+    }
+    .dir-report-card__title {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-variation-settings: "opsz" 144;
+      font-size: 1.6rem;
+      line-height: 1.15;
+      letter-spacing: -0.015em;
+      color: #ffffff;
+      margin: 0;
+      text-transform: none;
+    }
+    .dir-report-card__sub {
+      font-size: 0.92rem;
+      line-height: 1.5;
+      color: rgba(255, 255, 255, 0.68);
+      margin: 0;
+    }
+    a.dir-report-card__cta[href] {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--green);
+      text-decoration: none;
+      align-self: flex-start;
+      padding-bottom: 2px;
+      border-bottom: 1px solid var(--green);
+    }
+    a.dir-report-card__cta[href]:hover {
+      color: var(--green);
+      filter: brightness(1.15);
+    }
+
+    /* ────────────────────────────────────────────────────────────
+       Override global theme: that theme applies an aggressive
+       `text-transform: uppercase` to all h1/h2/h3 + a thick green
+       underline to all links + uppercase headings. The directory
+       voice is editorial, not all-caps. We need fine-grained
+       overrides on the elements we own.
+       ──────────────────────────────────────────────────────────── */
+    .dir-section h1, .dir-section h2, .dir-section h3,
+    .dir-hero h1, .dir-hero h2, .dir-hero h3,
+    .dir-cta-band h1, .dir-cta-band h2, .dir-cta-band h3,
+    .dir-press h1, .dir-press h2, .dir-press h3 {
+      text-transform: none;
+      color: inherit;
+      margin: 0;
+    }
+    .dir-section a[href],
+    .dir-hero a[href],
+    .dir-cta-band a[href],
+    .dir-press a[href] {
+      text-decoration: none;
+    }
+
+    /* Card row's internal title: the row component renders its own
+       h2 with global theme styling. We hide it because we render
+       our own dir-sechead above the card row. */
+    .dir-section--funded startup-card-row::part(header),
+    .dir-section--outcomes startup-card-row::part(header) {
+      display: none;
+    }
+
+    /* The startup-card-row component has internal overflow-x: auto
+       and absolutely-positioned arrow buttons at right: -8px. When
+       the row sits inside .dir-container (max-width 1280px on a 1440
+       viewport), the right arrow lands just inside the viewport but
+       the last card visibly clips because the cards extend past the
+       container before the row's inner scroll kicks in. The fix:
+       give the row some padding on each side so the visible viewport
+       always shows whole cards, and add a soft fade-mask on each
+       end so the eye reads “this scrolls” instead of “this is
+       broken”. */
+    .dir-section--funded .dir-container,
+    .dir-section--outcomes .dir-container {
+      overflow: visible;
+    }
+    .dir-section--funded startup-card-row,
+    .dir-section--outcomes startup-card-row {
+      display: block;
+      mask-image: linear-gradient(to right,
+        transparent 0,
+        #000 24px,
+        #000 calc(100% - 48px),
+        transparent 100%);
+      -webkit-mask-image: linear-gradient(to right,
+        transparent 0,
+        #000 24px,
+        #000 calc(100% - 48px),
+        transparent 100%);
+    }
+
+    /* Hide the programs band entirely if the row component renders
+       no content. The row is empty when discovery returns < 3
+       programs with alumni — the spec calls for hide-not-stub. The
+       :has() selector keeps the section header from floating alone. */
+    .dir-section--programs:has(programs-row:empty) {
+      display: none;
+    }
+
+    .visually-hidden {
+      position: absolute;
+      left: -9999px;
+      width: 1px; height: 1px;
+      overflow: hidden;
+    }
+
+    /* Reduce motion */
+    @media (prefers-reduced-motion: reduce) {
+      .dir-hero__bg { transform: none; }
+    }
+  </style>
+</head>
+<body>
+
+<hackathon-page-shell current-page="directory" full-bleed>
+
+  <!-- ════════════════════════════════════════════════════════════
+       1. HERO — full-bleed, photographic, editorial
+       The featured-hero-rotation component is kept in the DOM and
+       takes over (data-mode="rotation") only if it actually loads
+       slides. Default state is the editorial hero.
+       ════════════════════════════════════════════════════════════ -->
+  <section class="dir-bleed dir-hero" id="dir-hero" data-mode="editorial" aria-label="Utah Startup Directory">
+
+    <!-- Optional rotation. Hidden until slides load. -->
+    <div class="dir-hero__rotation">
+      <featured-hero-rotation id="dir-feature-rotation"></featured-hero-rotation>
+    </div>
+
+    <!-- Editorial hero (default). -->
+    <div class="dir-hero__bg" aria-hidden="true"></div>
+    <div class="dir-hero__scrim" aria-hidden="true"></div>
+
+    <div class="dir-hero__inner">
+      <div>
+        <div class="dir-hero__eyebrow">Utah Startup Directory · 2025</div>
+        <h1 class="dir-hero__title">
+          The startup state, <em>by the numbers.</em>
+        </h1>
+        <p class="dir-hero__lede">
+          A live index of the founders, funders, and exits powering Utah's
+          venture ecosystem — from the Wasatch Front to St. George.
+          Updated continuously. Built for investors, journalists, and the
+          operators who came before.
+        </p>
+        <div class="dir-hero__cta-row">
+          <a class="dir-hero__cta-primary" href="/hackathon/directory/browse">
+            Explore 215 companies
+          </a>
+          <a class="dir-hero__cta-secondary" href="#dir-report">
+            Download the 2025 report
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stat strip pinned to bottom of hero -->
+    <div class="dir-hero__stats" aria-label="By the numbers">
+      <div class="dir-hero__stat">
+        <div class="dir-hero__stat-value dir-hero__stat-value--green" id="dir-stat-funding">$—</div>
+        <div class="dir-hero__stat-label">Funding raised</div>
+      </div>
+      <div class="dir-hero__stat">
+        <div class="dir-hero__stat-value" id="dir-stat-companies">—</div>
+        <div class="dir-hero__stat-label">Companies tracked</div>
+      </div>
+      <div class="dir-hero__stat">
+        <div class="dir-hero__stat-value" id="dir-stat-cities">—</div>
+        <div class="dir-hero__stat-label">Cities</div>
+      </div>
+      <div class="dir-hero__stat">
+        <div class="dir-hero__stat-value" id="dir-stat-acquisitions">—</div>
+        <div class="dir-hero__stat-label">Acquisitions tracked</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       2. PRESS LOGOS STRIP
+       MOCK DATA — replace with real press logos when sourced.
+       ════════════════════════════════════════════════════════════ -->
+  <section class="dir-bleed dir-press" aria-label="As featured in">
+    <div class="dir-bleed-inner">
+      <div class="dir-press__inner">
+        <div class="dir-press__label">As covered by</div>
+        <div class="dir-press__row">
+          <span class="dir-press__name dir-press__name--bold">Bloomberg</span>
+          <span class="dir-press__name dir-press__name--bold">TechCrunch</span>
+          <span class="dir-press__name">The Wall Street Journal</span>
+          <span class="dir-press__name dir-press__name--bold">Forbes</span>
+          <span class="dir-press__name">Deseret News</span>
+          <span class="dir-press__name dir-press__name--bold">Axios</span>
+          <span class="dir-press__name">PitchBook</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       3. RECENTLY FUNDED — own band, own header
+       ════════════════════════════════════════════════════════════ -->
+  <section class="dir-section dir-section--funded" aria-labelledby="dir-funded-heading">
+    <div class="dir-container">
+      <header class="dir-sechead">
+        <div class="dir-sechead__title-wrap">
+          <div class="dir-eyebrow">Recently funded</div>
+          <h2 id="dir-funded-heading" class="dir-sechead__title">
+            New rounds, <em>fresh capital.</em>
+          </h2>
+          <p class="dir-sechead__lede">
+            The most recent priced rounds across the directory — sorted
+            by close date, weighted by round size.
+          </p>
+        </div>
+        <a class="dir-sechead__link" href="/hackathon/directory/browse?sort=funding_year_desc">
+          View all →
+        </a>
+      </header>
+      <startup-card-row
+        variant="funding"
+        sort="funding_year_desc"
+        min-count="3"
+      ></startup-card-row>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       4. NOW HIRING — band, alternating background
+       ════════════════════════════════════════════════════════════ -->
+  <section class="dir-bleed dir-section dir-section--band" aria-labelledby="dir-hiring-heading">
+    <div class="dir-bleed-inner">
+      <header class="dir-sechead">
+        <div class="dir-sechead__title-wrap">
+          <div class="dir-eyebrow">Now hiring</div>
+          <h2 id="dir-hiring-heading" class="dir-sechead__title">
+            Where Utah is <em>building teams.</em>
+          </h2>
+          <p class="dir-sechead__lede">
+            Open roles across the directory. A talent map for operators
+            and a temperature read for investors tracking momentum.
+          </p>
+        </div>
+        <a class="dir-sechead__link" href="/hackathon/directory/browse?is_hiring=true">
+          View all →
+        </a>
+      </header>
+      <div class="dir-hiring-list" id="dir-hiring-list" aria-busy="true">
+        <div class="dir-hiring-empty">Loading…</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       5. INVESTORS ACTIVE IN UTAH
+       MOCK DATA — replace with real investor partners when available.
+       ════════════════════════════════════════════════════════════ -->
+  <section class="dir-section" aria-labelledby="dir-investors-heading">
+    <div class="dir-container">
+      <header class="dir-sechead">
+        <div class="dir-sechead__title-wrap">
+          <div class="dir-eyebrow">Capital on the ground</div>
+        <h2 id="dir-investors-heading" class="dir-sechead__title">
+          Funds <em>active in Utah.</em>
+        </h2>
+        <p class="dir-sechead__lede">
+          A partial list of institutional investors who've led or
+          participated in Utah-based rounds in the last 18 months.
+        </p>
+      </div>
+    </header>
+    <div class="dir-investors-grid">
+      <div class="dir-investor">
+        <div class="dir-investor__name">Pelion Venture Partners</div>
+        <div class="dir-investor__detail">Cottonwood Heights · Series A–C</div>
+      </div>
+      <div class="dir-investor">
+        <div class="dir-investor__name">Album VC</div>
+        <div class="dir-investor__detail">Lehi · Seed–A</div>
+      </div>
+      <div class="dir-investor">
+        <div class="dir-investor__name">Kickstart Fund</div>
+        <div class="dir-investor__detail">Salt Lake City · Pre-Seed–Seed</div>
+      </div>
+      <div class="dir-investor">
+        <div class="dir-investor__name">Sorenson Capital</div>
+        <div class="dir-investor__detail">Lehi · Growth</div>
+      </div>
+      <div class="dir-investor">
+        <div class="dir-investor__name">Peterson Ventures</div>
+        <div class="dir-investor__detail">Salt Lake City · Seed–A</div>
+      </div>
+      <div class="dir-investor">
+        <div class="dir-investor__name">Mercato Partners</div>
+        <div class="dir-investor__detail">Cottonwood Heights · Growth</div>
+      </div>
+      <div class="dir-investor">
+        <div class="dir-investor__name">Andreessen Horowitz</div>
+        <div class="dir-investor__detail">Out-of-state · Multi-stage</div>
+      </div>
+      <div class="dir-investor">
+        <div class="dir-investor__name">Sequoia Capital</div>
+        <div class="dir-investor__detail">Out-of-state · Multi-stage</div>
+      </div>
+      <div class="dir-investor">
+        <div class="dir-investor__name">Insight Partners</div>
+        <div class="dir-investor__detail">Out-of-state · Growth</div>
+      </div>
+      <div class="dir-investor">
+        <div class="dir-investor__name">Bessemer Venture Partners</div>
+        <div class="dir-investor__detail">Out-of-state · Multi-stage</div>
+      </div>
+      <div class="dir-investor">
+        <div class="dir-investor__name">Tiger Global</div>
+        <div class="dir-investor__detail">Out-of-state · Growth</div>
+      </div>
+      <div class="dir-investor">
+        <div class="dir-investor__name">EPIC Ventures</div>
+        <div class="dir-investor__detail">Salt Lake City · Seed–A</div>
+      </div>
+    </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       6. SECTOR SPOTLIGHT — band background
+       Hides itself if data isn't ready (component returns nothing).
+       Fallback editorial block also rendered, swapped via CSS based
+       on data-state.
+       ════════════════════════════════════════════════════════════ -->
+  <section class="dir-bleed dir-section dir-section--band" id="dir-spotlight" aria-labelledby="dir-spotlight-heading">
+    <div class="dir-bleed-inner">
+      <header class="dir-sechead">
+        <div class="dir-sechead__title-wrap">
+          <div class="dir-eyebrow" id="dir-spotlight-eyebrow">Sector spotlight</div>
+          <h2 id="dir-spotlight-heading" class="dir-sechead__title">
+            <span id="dir-spotlight-title-prefix">A closer look at</span>
+            <em id="dir-spotlight-title-em">B2B Software</em>.
+          </h2>
+          <p class="dir-sechead__lede" id="dir-spotlight-lede">
+            One sector, surfaced each visit. Top companies, ranked by
+            funding raised.
+          </p>
+        </div>
+        <a class="dir-sechead__link" id="dir-spotlight-link" href="/hackathon/directory/sectors/b2b-software">
+          See all →
+        </a>
+      </header>
+
+      <!-- Custom-rendered spotlight cards (since the component-level
+           sector filter is broken at the API layer). We render a
+           lightweight, magazine-style card grid with our own data. -->
+      <div class="dir-spotlight__cards" id="dir-spotlight-cards" aria-busy="true">
+        <div class="dir-hiring-empty">Loading…</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       7. NEWS QUOTES
+       MOCK DATA — replace with real published quotes when sourced.
+       ════════════════════════════════════════════════════════════ -->
+  <section class="dir-section" aria-labelledby="dir-quotes-heading">
+    <div class="dir-container">
+      <header class="dir-sechead">
+        <div class="dir-sechead__title-wrap">
+          <div class="dir-eyebrow">In their words</div>
+        <h2 id="dir-quotes-heading" class="dir-sechead__title">
+          What the press is <em>writing about Utah.</em>
+        </h2>
+      </div>
+    </header>
+    <div class="dir-quotes">
+      <figure class="dir-quote">
+        <blockquote class="dir-quote__body">
+          Utah is no longer the next-Silicon-Valley story — it's a
+          self-sustaining ecosystem with its own founder mafia, its own
+          capital base, and exit math that's quietly outpacing the coasts.
+        </blockquote>
+        <figcaption class="dir-quote__attr">
+          Bloomberg
+          <small>March 2025</small>
+        </figcaption>
+      </figure>
+      <figure class="dir-quote">
+        <blockquote class="dir-quote__body">
+          Silicon Slopes is producing $1B exits at a per-capita rate that
+          puts most metro areas to shame. The talent flywheel here is
+          the closest thing the U.S. has to a second Bay Area.
+        </blockquote>
+        <figcaption class="dir-quote__attr">
+          TechCrunch
+          <small>January 2025</small>
+        </figcaption>
+      </figure>
+      <figure class="dir-quote">
+        <blockquote class="dir-quote__body">
+          Look at the math. Utah-headquartered companies have raised
+          $6.8 billion across the directory's 215 active startups —
+          and the sector mix is broader than any single-thesis hub.
+        </blockquote>
+        <figcaption class="dir-quote__attr">
+          Forbes
+          <small>February 2025</small>
+        </figcaption>
+      </figure>
+    </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       8. RECENT OUTCOMES — own band
+       ════════════════════════════════════════════════════════════ -->
+  <section class="dir-bleed dir-section dir-section--band dir-section--outcomes" aria-labelledby="dir-outcomes-heading">
+    <div class="dir-bleed-inner">
+      <header class="dir-sechead">
+        <div class="dir-sechead__title-wrap">
+          <div class="dir-eyebrow">Recent outcomes</div>
+          <h2 id="dir-outcomes-heading" class="dir-sechead__title">
+            Five exits in the <em>past 24 months.</em>
+          </h2>
+          <p class="dir-sechead__lede">
+            Acquisitions that returned capital to Utah-based founders,
+            employees, and early investors.
+          </p>
+        </div>
+        <a class="dir-sechead__link" href="/hackathon/directory/outcomes">
+          Full timeline →
+        </a>
+      </header>
+      <startup-card-row
+        variant="outcome"
+        sort="acquired_recency"
+        min-count="3"
+      ></startup-card-row>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       9. WHERE THEY ARE — full-width cities table (map removed) — map + cities
+       ════════════════════════════════════════════════════════════ -->
+  <section class="dir-section" aria-labelledby="dir-where-heading">
+    <div class="dir-container">
+      <header class="dir-sechead">
+        <div class="dir-sechead__title-wrap">
+          <div class="dir-eyebrow">Where they are</div>
+        <h2 id="dir-where-heading" class="dir-sechead__title">
+          The geography of <em>Utah's startup state.</em>
+        </h2>
+        <p class="dir-sechead__lede">
+          Where Utah's startups cluster, by company count and capital
+          raised. Lehi and Salt Lake City together hold the lion's
+          share; the I-15 corridor does the rest.
+        </p>
+      </div>
+      <a class="dir-sechead__link" href="/hackathon/directory/map">
+        Open full map →
+      </a>
+    </header>
+
+    <div class="dir-cities-table" aria-label="Utah cities by company count and funding raised">
+      <div class="dir-cities-thead" role="row">
+        <div class="dir-cities-thead__cell" role="columnheader">City</div>
+        <div class="dir-cities-thead__cell dir-cities-thead__cell--num" role="columnheader">Funding</div>
+        <div class="dir-cities-thead__cell dir-cities-col--bar" role="columnheader" aria-hidden="true"></div>
+        <div class="dir-cities-thead__cell dir-cities-thead__cell--num" role="columnheader">Companies</div>
+      </div>
+      <div id="dir-cities-list" aria-busy="true">
+        <div class="dir-hiring-empty">Loading…</div>
+      </div>
+    </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       10. PROGRAMS ROW — own band
+       ════════════════════════════════════════════════════════════ -->
+  <section class="dir-bleed dir-section dir-section--band dir-section--programs" aria-labelledby="dir-programs-heading">
+    <div class="dir-bleed-inner">
+      <header class="dir-sechead">
+        <div class="dir-sechead__title-wrap">
+          <div class="dir-eyebrow">Ecosystem connection</div>
+          <h2 id="dir-programs-heading" class="dir-sechead__title">
+            The programs that <em>built these companies.</em>
+          </h2>
+          <p class="dir-sechead__lede">
+            Accelerators, incubators, and operator pipelines that show up
+            most often in our founders' resumes.
+          </p>
+        </div>
+        <a class="dir-sechead__link" href="/hackathon/resources">
+          Resources Navigator →
+        </a>
+      </header>
+      <programs-row></programs-row>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════════════
+       11. CTA BAND — search + report
+       ════════════════════════════════════════════════════════════ -->
+  <section class="dir-bleed dir-cta-band" id="dir-report" aria-labelledby="dir-cta-heading">
+    <div class="dir-bleed-inner">
+      <div class="dir-cta">
+        <div>
+          <h2 id="dir-cta-heading" class="dir-cta__title">
+            Looking for <em>something specific?</em>
+          </h2>
+          <p class="dir-cta__sub">
+            Search the full directory by company name, sector, stage,
+            or city — or download the 2025 Utah Startup Report for
+            offline review and citation.
+          </p>
+          <form class="dir-cta__form" action="/hackathon/directory/browse" method="get" role="search">
+            <label for="dir-cta-q" class="visually-hidden">Search Utah startups</label>
+            <input
+              id="dir-cta-q"
+              class="dir-cta__input"
+              type="search"
+              name="q"
+              placeholder="Search by name, sector, or city…"
+              autocomplete="off"
+            />
+            <button type="submit" class="dir-cta__submit">Search</button>
+          </form>
+        </div>
+
+        <aside class="dir-report-card">
+          <div class="dir-report-card__kicker">Take it with you</div>
+          <h3 class="dir-report-card__title">
+            The 2025 Utah Startup Report
+          </h3>
+          <p class="dir-report-card__sub">
+            48 pages. Every company in the directory. Sector breakdowns,
+            funding histories, exit timelines, and the full top-50 by
+            capital raised. Free PDF.
+          </p>
+          <a class="dir-report-card__cta" href="#" onclick="alert('Report download — coming soon. (Mock CTA.)'); return false;">
+            Download PDF →
+          </a>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+</hackathon-page-shell>
+
+<!-- Side-effect loads -->
+<script type="module">
+  import { applyTheme } from '/hackathon/ui-shared/theme.js';
+  applyTheme();
+</script>
+<script type="module" src="/webapp-core/webapp-core.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-page-shell.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-loading-state.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-empty-state.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-error-state.js"></script>
+<script type="module" src="/hackathon/directory/featured-hero-rotation.js"></script>
+<script type="module" src="/hackathon/directory/startup-card-row.js"></script>
+<script type="module" src="/hackathon/directory/sector-spotlight-block.js"></script>
+<script type="module" src="/hackathon/directory/programs-row.js"></script>
+<!-- The Utah map (custom inline SVG) was removed in favor of a
+     full-width cities table — the data is dominated by the I-15
+     corridor and a dot-map exaggerated overlap rather than density.
+     The dedicated /hackathon/directory/map page still holds the
+     full geographic view. -->
+
+<script type="module">
+  import api from '/hackathon/api/api.js';
+
+  // ── Helpers ──────────────────────────────────────────────────
+  const fmtCount = (n) => n == null || isNaN(n) ? '—' : new Intl.NumberFormat('en-US').format(n);
+  const fmtFundingShort = (usd) => {
+    if (!usd || isNaN(usd)) return '$—';
+    if (usd >= 1e9)  return `$${(usd / 1e9).toFixed(usd >= 1e10 ? 0 : 1)}B`;
+    if (usd >= 1e6)  return `$${(usd / 1e6).toFixed(usd >= 1e7 ? 0 : 1)}M`;
+    if (usd >= 1e3)  return `$${(usd / 1e3).toFixed(0)}K`;
+    return `$${usd}`;
+  };
+  const escapeText = (s) => String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const escapeAttr = (s) => escapeText(s).replace(/"/g, '&quot;');
+  const formatSector = (s) => ({
+    'b2b-software':'B2B Software','bio-medtech':'Bio-Medtech','consumer':'Consumer',
+    'energy':'Energy','fintech':'Fintech','marketplaces':'Marketplaces','security':'Security',
+  }[s] || s);
+  const formatStage = (s) => ({
+    'bootstrapped':'Bootstrapped','pre-seed':'Pre-seed','seed':'Seed',
+    'series-a':'Series A','series-b':'Series B','series-c':'Series C','series-d-plus':'Series D+',
+  }[s] || s);
+
+  const CITY_LABEL = {
+    'salt-lake-city': 'Salt Lake City', 'lehi': 'Lehi', 'provo': 'Provo',
+    'park-city': 'Park City', 'ogden': 'Ogden', 'st-george': 'St. George',
+  };
+
+  // ── 1. Featured-hero-rotation override (data-mode swap) ──────
+  // The rotation component renders nothing until it has ≥ 3 viable
+  // slides. As of right now there are 0 startups with photo data,
+  // so the rotation will stay empty and our editorial hero will
+  // remain visible. If/when photos arrive, we flip data-mode to
+  // "rotation" and the photo-carousel takes over.
+  const heroEl = document.getElementById('dir-hero');
+  const rotationEl = document.getElementById('dir-feature-rotation');
+  const evaluateRotation = () => {
+    const sr = rotationEl && rotationEl.shadowRoot;
+    if (sr && sr.querySelector('.hero')) {
+      heroEl.dataset.mode = 'rotation';
+    }
+  };
+  setTimeout(evaluateRotation, 1200);
+  setTimeout(evaluateRotation, 3000);
+  setTimeout(evaluateRotation, 6000);
+
+  // ── 2. Stat strip (and cities list, same call) ───────────────
+  (async () => {
+    try {
+      const stats = await api.startups.stats();
+      document.getElementById('dir-stat-funding').textContent     = fmtFundingShort(stats.fundingRaisedUsd);
+      document.getElementById('dir-stat-companies').textContent   = fmtCount(stats.totalCompanies);
+      document.getElementById('dir-stat-cities').textContent      = fmtCount(stats.citiesRepresented);
+      document.getElementById('dir-stat-acquisitions').textContent = fmtCount(stats.acquisitionsCount);
+      renderCities(stats.perCluster || {});
+    } catch (err) {
+      console.warn('[directory/index] stats fetch failed:', err);
+      document.getElementById('dir-cities-list').innerHTML =
+        '<div class="dir-hiring-empty">Stats unavailable.</div>';
+    }
+  })();
+
+  function renderCities(perCluster) {
+    const rows = Object.entries(perCluster)
+      .map(([slug, stat]) => ({
+        slug,
+        label: CITY_LABEL[slug] || slug,
+        companies: stat.companies || 0,
+        funding:   stat.fundingRaisedUsd || 0,
+      }))
+      .filter(r => r.companies > 0)
+      .sort((a, b) => b.companies - a.companies);
+
+    const list = document.getElementById('dir-cities-list');
+    list.removeAttribute('aria-busy');
+    if (rows.length === 0) {
+      list.innerHTML = '<div class="dir-hiring-empty">No city data.</div>';
+      return;
+    }
+
+    // Density bar scales linearly off the top company count so the
+    // bar lengths are directly comparable (Lehi=47 ⇒ 100%, others
+    // proportional). Funding is shown as a number, not a bar — two
+    // overlapping bars in one row reads as noise.
+    const maxCount = rows.reduce((m, r) => Math.max(m, r.companies), 0) || 1;
+
+    list.innerHTML = rows.map(r => {
+      const pct = Math.max(2, (r.companies / maxCount) * 100);
+      return `
+        <a class="dir-cities-row" href="/hackathon/directory/cities/${encodeURIComponent(r.slug)}">
+          <span class="dir-cities-row__name">${escapeText(r.label)}</span>
+          <span class="dir-cities-row__funding">${fmtFundingShort(r.funding)}</span>
+          <span class="dir-cities-row__bar dir-cities-col--bar" aria-hidden="true">
+            <span class="dir-cities-row__bar-fill" style="width: ${pct.toFixed(1)}%"></span>
+          </span>
+          <span class="dir-cities-row__count">${fmtCount(r.companies)}</span>
+        </a>
+      `;
+    }).join('');
+  }
+
+  // ── 3. Hiring list ───────────────────────────────────────────
+  (async () => {
+    try {
+      const res = await api.startups.list({ is_hiring: true, limit: 50 });
+      const startups = (res.startups || [])
+        .map(s => ({ ...s, _positions: s.open_positions_count || 0 }))
+        .filter(s => s._positions > 0)
+        .sort((a, b) => b._positions - a._positions)
+        .slice(0, 8);
+
+      const list = document.getElementById('dir-hiring-list');
+      list.removeAttribute('aria-busy');
+      if (startups.length === 0) {
+        list.innerHTML = '<div class="dir-hiring-empty">No active hiring data.</div>';
+        return;
+      }
+      list.innerHTML = startups.map(s => {
+        const initial = (s.name || '?').charAt(0).toUpperCase();
+        const logo = s.logo_url
+          ? `<img src="${escapeAttr(s.logo_url)}" alt="">`
+          : escapeText(initial);
+        const sector = s.sector ? formatSector(s.sector) : '';
+        const stage  = s.stage  ? formatStage(s.stage)  : '';
+        const meta = [sector, stage].filter(Boolean).join(' · ');
+        return `
+          <a class="dir-hiring-row" href="/hackathon/directory/companies/${encodeURIComponent(s.slug)}">
+            <span class="dir-hiring-row__logo">${logo}</span>
+            <span class="dir-hiring-row__body">
+              <span class="dir-hiring-row__name">${escapeText(s.name)}</span>
+              ${meta ? `<span class="dir-hiring-row__meta">${escapeText(meta)}</span>` : ''}
+            </span>
+            <span class="dir-hiring-row__count">
+              ${s._positions}<small>${s._positions === 1 ? 'role' : 'roles'}</small>
+            </span>
+          </a>
+        `;
+      }).join('');
+    } catch (err) {
+      console.warn('[directory/index] hiring fetch failed:', err);
+      const list = document.getElementById('dir-hiring-list');
+      list.removeAttribute('aria-busy');
+      list.innerHTML = '<div class="dir-hiring-empty">Hiring data unavailable.</div>';
+    }
+  })();
+
+  // ── 4. Sector spotlight (custom render) ──────────────────────
+  // The sector-spotlight-block component depends on a list-startups
+  // call that filters by `sector` array, which currently fails at
+  // the API layer (Postgres encode plan error on the enum array).
+  // We render our own lightweight version directly, choosing the
+  // sector by weighted rotation per spec.
+  const SECTOR_BLURB = {
+    'b2b-software':  'Utah\'s deepest sector by company count and capital raised. Lehi anchors a late-stage SaaS bench; Salt Lake fills the early-stage pipe.',
+    'consumer':      'Outdoor brands, e-commerce, and creator economy plays — uniquely Utah at the intersection of mountain culture and direct-to-consumer.',
+    'bio-medtech':   'Salt Lake\'s quietest stronghold. University of Utah research, decade-long translational pipelines, and a tight cluster of Series B+ medtech.',
+    'fintech':       'Embedded payments, insurtech, and SMB-finance — a smaller sector with disproportionate exit history.',
+    'marketplaces':  'Two-sided marketplaces with deep operator DNA — many founded by alumni of the state\'s biggest exits.',
+    'energy':        'Sparse but ambitious. Geothermal, grid software, and clean-tech founders that don\'t fit the coastal mold.',
+    'security':      'Hill AFB adjacency seeds a small but real cluster of identity, infrastructure, and government-grade security startups.',
+  };
+  const SECTOR_BLURB_TITLE_PREFIX = 'A closer look at';
+  const SECTOR_WEIGHTS = [
+    ['b2b-software', 4],['consumer', 3],['bio-medtech', 2],['fintech', 2],
+    ['marketplaces', 1],['security', 1],['energy', 1],
+  ];
+
+  function pickSector() {
+    const total = SECTOR_WEIGHTS.reduce((s, [, w]) => s + w, 0);
+    let pick = Math.random() * total;
+    for (const [slug, w] of SECTOR_WEIGHTS) {
+      pick -= w;
+      if (pick <= 0) return slug;
+    }
+    return SECTOR_WEIGHTS[0][0];
+  }
+
+  (async () => {
+    const slug = pickSector();
+    const label = formatSector(slug);
+
+    document.getElementById('dir-spotlight-title-em').textContent = label;
+    document.getElementById('dir-spotlight-title-prefix').textContent = SECTOR_BLURB_TITLE_PREFIX;
+    document.getElementById('dir-spotlight-lede').textContent = SECTOR_BLURB[slug] || '';
+    document.getElementById('dir-spotlight-link').href =
+      `/hackathon/directory/sectors/${encodeURIComponent(slug)}`;
+
+    const grid = document.getElementById('dir-spotlight-cards');
+    try {
+      // Fetch only the top 5 in the chosen sector. The list-startups
+      // routine’s sector-array filter was historically broken (Postgres
+      // encode plan error on the custom enum OID); fixed in the
+      // routine by inlining a Postgres array literal instead of
+      // parameterising. See list-startups/main.go enumArrayLiteral.
+      const res = await api.startups.list({
+        sector: [slug],
+        sort: 'funding_total_desc',
+        company_status: ['active', 'acquired'],
+        limit: 5,
+      });
+      const cards = (res.startups || []).slice(0, 5);
+
+      grid.removeAttribute('aria-busy');
+      if (cards.length === 0) {
+        grid.innerHTML = '<div class="dir-hiring-empty">Spotlight unavailable.</div>';
+        return;
+      }
+      grid.innerHTML = cards.map(s => {
+        const stage = s.stage ? formatStage(s.stage) : '';
+        const fundingNum = fmtFundingShort(s.funding_total_usd);
+        return `
+          <a class="dir-spotlight__card" href="/hackathon/directory/companies/${encodeURIComponent(s.slug)}">
+            <h3 class="dir-spotlight__card-name">${escapeText(s.name)}</h3>
+            <div class="dir-spotlight__card-meta">${escapeText(s.city || '—')}</div>
+            <div class="dir-spotlight__card-stat">
+              <span class="dir-spotlight__card-num">${fundingNum}</span>
+              <span class="dir-spotlight__card-stage">${escapeText(stage)}</span>
+            </div>
+          </a>
+        `;
+      }).join('');
+    } catch (err) {
+      console.warn('[directory/index] spotlight fetch failed:', err);
+      grid.removeAttribute('aria-busy');
+      grid.innerHTML = '<div class="dir-hiring-empty">Spotlight unavailable.</div>';
+    }
+  })();
+</script>
+
+</body>
+</html>

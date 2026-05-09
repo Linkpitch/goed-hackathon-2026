@@ -1,0 +1,11 @@
+<div class="admin-eyebrow">
+  <div class="admin-eyebrow-inner">
+    <span class="admin-eyebrow-brand"><span class="admin-eyebrow-slash">/</span> GOEO Admin <span class="admin-eyebrow-slash">/</span></span>
+    <nav aria-label="Admin sections">
+      <a href="/hackathon/admin"{{ if eq .currentSection "dashboard" }} aria-current="page"{{ end }}>Dashboard</a>
+      <a href="/hackathon/admin/resources"{{ if eq .currentSection "resources" }} aria-current="page"{{ end }}>Resources</a>
+      <a href="/hackathon/admin/startups"{{ if eq .currentSection "startups" }} aria-current="page"{{ end }}>Startups</a>
+      <a href="/hackathon/admin/admins"{{ if eq .currentSection "admins" }} aria-current="page"{{ end }}>Admins</a>
+    </nav>
+  </div>
+</div>

@@ -1,0 +1,47 @@
+name: get-startup
+path: /hackathon/api/get-startup
+description: |
+  Fetch a single startup by id or slug. Returns the full Startup row, the
+  active (non-revoked) owner-claim count, and whether the calling user has
+  an active claim on it. Public — auth is optional and only affects
+  is_claimed_by_me.
+executionMode: ephemeral
+execute: ./routine
+timeout: 30s
+build:
+  windows: go build -o routine.exe main.go
+  unix: go build -o routine main.go
+swarm:
+  dependencies:
+    - /webapp-core/database/execute-query
+    - /webapp-core/auth/validate-session
+devWebComponent:
+  file: web-component.js
+  name: get-startup
+toolDefinition:
+  name: get_startup
+  description: |
+    Fetch a single startup by id OR slug (provide exactly one).
+
+    Returns:
+      {
+        startup: <Startup>,           // full data-model shape
+        claim_count: int,             // active (non-revoked) owner claims
+        is_claimed_by_me: bool        // true when authenticated user has an active claim
+      }
+
+    Errors: 404 when not found; 400 when neither or both of id/slug is supplied.
+  inputSchema:
+    type: object
+    properties:
+      id:
+        type: string
+        description: Slug-form primary key (e.g. "altitude-ai"). Mutually exclusive with slug.
+      slug:
+        type: string
+        description: URL-safe slug. Mutually exclusive with id.
+dataModels:
+  - project: hackathon
+    model: startup
+  - project: hackathon
+    model: startup-owner-claim

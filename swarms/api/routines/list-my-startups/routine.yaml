@@ -1,0 +1,39 @@
+name: list-my-startups
+path: /hackathon/api/list-my-startups
+description: |
+  Returns every startup the calling user has an active claim on, with the
+  user's role (primary vs granted) and claim timestamp. Auth required.
+  Sorted by claimed_at DESC.
+executionMode: ephemeral
+execute: ./routine
+timeout: 30s
+build:
+  windows: go build -o routine.exe main.go
+  unix: go build -o routine main.go
+swarm:
+  dependencies:
+    - /webapp-core/database/execute-query
+    - /webapp-core/auth/validate-session
+devWebComponent:
+  file: web-component.js
+  name: list-my-startups
+toolDefinition:
+  name: list_my_startups
+  description: |
+    Returns every startup the calling user has an active claim on, with whether
+    they are the primary owner, and when they claimed it.
+
+    No inputs (auth-derived).
+
+    Returns: { items: [ { startup: <Startup>, is_primary: bool, claimed_at: ISO } ] }
+    Empty array when the user has no active claims.
+
+    Errors: 401 unauthenticated.
+  inputSchema:
+    type: object
+    properties: {}
+dataModels:
+  - project: hackathon
+    model: startup
+  - project: hackathon
+    model: startup-owner-claim

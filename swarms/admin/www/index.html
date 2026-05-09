@@ -1,0 +1,251 @@
+---
+layout: admin
+title: Admin Dashboard
+description: GOEO admin landing — counts and quick links to every admin area.
+currentSection: dashboard
+raw: true
+dependencies:
+  libs:
+    - /hackathon/api/api.js
+    - /hackathon/ui-shared/theme.js
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+---
+
+<!--
+  Admin Dashboard
+  ===============
+
+  Landing page after sign-in. Surfaces high-level counts so an admin can
+  see at a glance whether the system has resources/startups/admins, and
+  links into every admin area.
+
+  Counts are loaded in parallel via api.resources.list({ limit: 1 }) and
+  api.startups.list({ limit: 1 }) — both list routines return a `total`
+  alongside the trimmed results, which is enough for a dashboard tile.
+
+  Active-claim count is intentionally NOT shown for v1: the only way to
+  get it from the existing API surface is to fanout a list-startup-claims
+  call per startup, which is wasteful at hackathon scope. The "Claims"
+  tile instead links into the startups list and explains the workflow.
+  Tracked as TODO in the tile body.
+-->
+<section style="margin: 0 auto; max-width: 1100px;">
+  <header style="margin-bottom: 32px;">
+    <h1 style="
+      font-size: clamp(2rem, 4vw, 3rem);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #ffffff;
+      margin: 0 0 8px;
+    ">Admin Dashboard</h1>
+    <p style="margin: 0; color: #a8b2d1; font-size: 1.05rem;">
+      Manage resources, startups, claims, and admin accounts for the
+      Utah Startup State directory.
+    </p>
+  </header>
+
+  <div id="admin-dashboard">
+    <hackathon-error-state
+      v-if="error"
+      :title="'Failed to load dashboard'"
+      :message="error"
+    ></hackathon-error-state>
+
+    <div
+      v-cloak
+      class="tiles"
+      style="
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 20px;
+      "
+    >
+      <!-- Resources tile -->
+      <a
+        href="/hackathon/admin/resources"
+        class="tile"
+        style="
+          display: block;
+          padding: 28px 24px;
+          background: rgba(255,255,255,0.02);
+          border: 1px solid #374355;
+          border-radius: 12px;
+          text-decoration: none;
+          color: inherit;
+          transition: border-color 0.15s ease, background 0.15s ease;
+        "
+        onmouseover="this.style.borderColor='#11DF81';this.style.background='rgba(17,223,129,0.04)'"
+        onmouseout="this.style.borderColor='#374355';this.style.background='rgba(255,255,255,0.02)'"
+      >
+        <div style="
+          font-size: 0.7rem; letter-spacing: 0.18em; text-transform: uppercase;
+          color: #11DF81; margin-bottom: 6px; font-weight: 700;
+        ">Resources</div>
+        <div style="font-size: 2.4rem; font-weight: 700; color: #ffffff; line-height: 1.1;">
+          <span v-if="loadingResources">…</span>
+          <span v-else-if="resourceCount === null">—</span>
+          <span v-else>{{ resourceCount.toLocaleString() }}</span>
+        </div>
+        <div style="margin-top: 8px; color: #a8b2d1; font-size: 0.95rem;">
+          Curated resources in the directory. Click to manage, filter, and create.
+        </div>
+      </a>
+
+      <!-- Startups tile -->
+      <a
+        href="/hackathon/admin/startups"
+        class="tile"
+        style="
+          display: block;
+          padding: 28px 24px;
+          background: rgba(255,255,255,0.02);
+          border: 1px solid #374355;
+          border-radius: 12px;
+          text-decoration: none;
+          color: inherit;
+          transition: border-color 0.15s ease, background 0.15s ease;
+        "
+        onmouseover="this.style.borderColor='#11DF81';this.style.background='rgba(17,223,129,0.04)'"
+        onmouseout="this.style.borderColor='#374355';this.style.background='rgba(255,255,255,0.02)'"
+      >
+        <div style="
+          font-size: 0.7rem; letter-spacing: 0.18em; text-transform: uppercase;
+          color: #11DF81; margin-bottom: 6px; font-weight: 700;
+        ">Startups</div>
+        <div style="font-size: 2.4rem; font-weight: 700; color: #ffffff; line-height: 1.1;">
+          <span v-if="loadingStartups">…</span>
+          <span v-else-if="startupCount === null">—</span>
+          <span v-else>{{ startupCount.toLocaleString() }}</span>
+        </div>
+        <div style="margin-top: 8px; color: #a8b2d1; font-size: 0.95rem;">
+          Startups in the Utah directory. Click to view, edit, and resolve claim disputes.
+        </div>
+      </a>
+
+      <!-- Claims tile (no count for v1; describes workflow) -->
+      <a
+        href="/hackathon/admin/startups"
+        class="tile"
+        style="
+          display: block;
+          padding: 28px 24px;
+          background: rgba(255,255,255,0.02);
+          border: 1px solid #374355;
+          border-radius: 12px;
+          text-decoration: none;
+          color: inherit;
+          transition: border-color 0.15s ease, background 0.15s ease;
+        "
+        onmouseover="this.style.borderColor='#11DF81';this.style.background='rgba(17,223,129,0.04)'"
+        onmouseout="this.style.borderColor='#374355';this.style.background='rgba(255,255,255,0.02)'"
+      >
+        <div style="
+          font-size: 0.7rem; letter-spacing: 0.18em; text-transform: uppercase;
+          color: #11DF81; margin-bottom: 6px; font-weight: 700;
+        ">Claims</div>
+        <div style="font-size: 2.4rem; font-weight: 700; color: #ffffff; line-height: 1.1;">
+          <span style="font-size: 1.1rem; color: #a8b2d1; font-weight: 600;">per startup</span>
+        </div>
+        <div style="margin-top: 8px; color: #a8b2d1; font-size: 0.95rem;">
+          Click into a startup to see and manage its founder claims —
+          revoke or promote to primary.
+          <span style="
+            display: inline-block; margin-top: 6px; font-size: 0.75rem;
+            color: #E5A11A; letter-spacing: 0.04em;
+          ">TODO: aggregate active-claim count.</span>
+        </div>
+      </a>
+
+      <!-- Admins tile -->
+      <a
+        href="/hackathon/admin/admins"
+        class="tile"
+        style="
+          display: block;
+          padding: 28px 24px;
+          background: rgba(255,255,255,0.02);
+          border: 1px solid #374355;
+          border-radius: 12px;
+          text-decoration: none;
+          color: inherit;
+          transition: border-color 0.15s ease, background 0.15s ease;
+        "
+        onmouseover="this.style.borderColor='#11DF81';this.style.background='rgba(17,223,129,0.04)'"
+        onmouseout="this.style.borderColor='#374355';this.style.background='rgba(255,255,255,0.02)'"
+      >
+        <div style="
+          font-size: 0.7rem; letter-spacing: 0.18em; text-transform: uppercase;
+          color: #11DF81; margin-bottom: 6px; font-weight: 700;
+        ">Admins</div>
+        <div style="font-size: 2.4rem; font-weight: 700; color: #ffffff; line-height: 1.1;">
+          <span v-if="loadingAdmins">…</span>
+          <span v-else-if="adminCount === null">—</span>
+          <span v-else>{{ adminCount.toLocaleString() }}</span>
+        </div>
+        <div style="margin-top: 8px; color: #a8b2d1; font-size: 0.95rem;">
+          Active GOEO admins. Click to add, deactivate, and audit.
+        </div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<script type="module">
+  import api, { HackathonApiError } from 'hackathon--api--api';
+  const { createApp } = window.Vue;
+
+  createApp({
+    data() {
+      return {
+        resourceCount: null,
+        startupCount: null,
+        adminCount: null,
+        loadingResources: true,
+        loadingStartups: true,
+        loadingAdmins: true,
+        error: null,
+      };
+    },
+    async mounted() {
+      // Parallel — these are independent. Each catches its own error so
+      // a single failing tile doesn't blank the whole dashboard.
+      const tasks = [
+        api.resources.list({ limit: 1 })
+          .then((r) => { this.resourceCount = r.total; })
+          .catch((e) => { this.handleError('resources', e); })
+          .finally(() => { this.loadingResources = false; }),
+        api.startups.list({ limit: 1 })
+          .then((r) => { this.startupCount = r.total; })
+          .catch((e) => { this.handleError('startups', e); })
+          .finally(() => { this.loadingStartups = false; }),
+        api.admins.list()
+          .then((rows) => { this.adminCount = rows.length; })
+          .catch((e) => { this.handleError('admins', e); })
+          .finally(() => { this.loadingAdmins = false; }),
+      ];
+      await Promise.all(tasks);
+    },
+    methods: {
+      handleError(area, e) {
+        if (e instanceof HackathonApiError && e.status === 401) {
+          // Session expired between gating and load; let the layout's
+          // auth.me() check handle the redirect. Show a benign banner.
+          this.error = 'Session expired. Redirecting to login…';
+          return;
+        }
+        if (e instanceof HackathonApiError && e.status === 403) {
+          this.error = 'You no longer have admin access.';
+          return;
+        }
+        const msg = (e && e.message) || String(e);
+        // Don't clobber a higher-priority error.
+        if (!this.error) {
+          this.error = `Failed to load ${area}: ${msg}`;
+        }
+      },
+    },
+  }).mount('#admin-dashboard');
+</script>

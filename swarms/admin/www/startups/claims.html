@@ -1,0 +1,318 @@
+---
+layout: admin
+title: Claim Disputes
+description: Per-startup claim management — list active and revoked claims, revoke, or promote to primary.
+currentSection: startups
+raw: true
+dependencies:
+  libs:
+    - /hackathon/api/api.js
+    - /hackathon/ui-shared/theme.js
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-empty-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+---
+
+<!--
+  Claim Disputes
+  ==============
+
+  URL: /hackathon/admin/startups/claims?slug={slug}
+
+  Two-step load:
+    1. api.startups.get({slug}) → resolves slug → startup with id.
+    2. api.startupClaims.listFor(startup.id) → all claims (active + revoked).
+
+  Per-row actions:
+    - Revoke: confirm dialog asks for an optional reason, then calls
+      api.startupClaims.revoke(claim_id, reason). On success, refresh
+      the list (the routine may have promoted another claim to primary
+      as a side effect).
+
+    - Promote to primary: confirm dialog shows demoted user → promoted
+      user, then calls api.startupClaims.promoteToPrimary(claim_id, reason).
+      Disabled on:
+        - the row that's already primary (no-op),
+        - revoked rows (cannot promote a revoked claim).
+-->
+<section style="margin: 0 auto; max-width: 1100px;" id="claims-page">
+  <header style="margin-bottom: 24px;">
+    <a href="/hackathon/admin/startups" style="color: #A3F0AE; font-size: 0.85rem; text-decoration: underline;">← All startups</a>
+    <h1 style="
+      font-size: clamp(1.6rem, 3vw, 2.3rem);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #ffffff;
+      margin: 6px 0 0;
+    ">
+      <span v-if="loading">Claims</span>
+      <span v-else>Claims · {{ startup.name || slug }}</span>
+    </h1>
+    <p v-if="!loading" style="margin: 6px 0 0; color: #a8b2d1; font-size: 0.85rem;">
+      <a v-if="startup.id" :href="'/hackathon/admin/startups/edit?slug=' + encodeURIComponent(slug)" style="color: #A3F0AE;">Edit startup</a>
+      <span v-if="startup.website"> · </span>
+      <a v-if="startup.website" :href="startup.website" target="_blank" rel="noopener" style="color: #A3F0AE;">{{ startup.website }}</a>
+    </p>
+  </header>
+
+  <hackathon-loading-state v-if="loading"></hackathon-loading-state>
+  <hackathon-error-state
+    v-else-if="loadError"
+    :title="'Failed to load claims'"
+    :message="loadError"
+  ></hackathon-error-state>
+  <hackathon-empty-state
+    v-else-if="claims.length === 0"
+    :title="'No claims'"
+    :message="'This startup has never been claimed by a founder.'"
+  ></hackathon-empty-state>
+
+  <div v-else>
+    <p v-if="actionError" style="background: rgba(255,107,107,0.1); border: 1px solid #ff6b6b; color: #ff6b6b; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px;">{{ actionError }}</p>
+    <p v-if="actionSuccess" style="background: rgba(17,223,129,0.1); border: 1px solid #11DF81; color: #11DF81; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px;">{{ actionSuccess }}</p>
+
+    <div style="border: 1px solid #374355; border-radius: 12px; overflow: hidden;">
+      <div
+        v-for="c in claims"
+        :key="c.claim_id"
+        style="display: grid; grid-template-columns: 1fr auto; gap: 16px; padding: 16px 20px; border-top: 1px solid #2a3344;"
+        :style="{ borderTop: claims.indexOf(c) === 0 ? 'none' : '1px solid #2a3344', background: c.revoked_at ? 'rgba(255,107,107,0.04)' : 'transparent' }"
+      >
+        <div>
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <strong style="font-size: 1.05rem; color: #ffffff;">{{ c.user_email }}</strong>
+            <span
+              v-if="c.is_primary && !c.revoked_at"
+              style="background: #11DF81; color: #0D192D; padding: 2px 10px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;"
+            >Primary</span>
+            <span
+              v-if="c.revoked_at"
+              style="background: rgba(255,107,107,0.15); color: #ff6b6b; padding: 2px 10px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;"
+            >Revoked</span>
+          </div>
+          <div style="margin-top: 6px; color: #a8b2d1; font-size: 0.85rem;">
+            Claimed {{ formatDate(c.claimed_at) }}
+            <span v-if="c.granted_by_user_email"> · granted by {{ c.granted_by_user_email }}</span>
+            <span v-if="c.revoked_at"> · revoked {{ formatDate(c.revoked_at) }}</span>
+          </div>
+          <div style="margin-top: 4px; color: #5a6982; font-size: 0.72rem; font-family: ui-monospace, Menlo, Consolas, monospace;">
+            claim id: {{ c.claim_id }} · user id: {{ c.user_id }}
+          </div>
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+          <button
+            type="button"
+            @click="promote(c)"
+            :disabled="actionInFlight || c.is_primary || c.revoked_at"
+            :title="c.is_primary ? 'Already primary' : (c.revoked_at ? 'Revoked claims cannot be promoted' : 'Promote this claim to primary')"
+            style="background: transparent; border: 2px solid #11DF81; color: #11DF81; padding: 6px 14px; border-radius: 999px; cursor: pointer; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.75rem;"
+            :style="(c.is_primary || c.revoked_at) ? 'opacity:0.4;cursor:not-allowed' : ''"
+          >Promote</button>
+          <button
+            type="button"
+            @click="revoke(c)"
+            :disabled="actionInFlight || c.revoked_at"
+            :title="c.revoked_at ? 'Already revoked' : 'Revoke this claim'"
+            style="background: transparent; border: 2px solid #ff6b6b; color: #ff6b6b; padding: 6px 14px; border-radius: 999px; cursor: pointer; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.75rem;"
+            :style="c.revoked_at ? 'opacity:0.4;cursor:not-allowed' : ''"
+          >Revoke</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation dialog (modal) -->
+  <div
+    v-if="dialog.open"
+    style="position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: flex-start; justify-content: center; padding: 60px 20px; z-index: 100;"
+    @click.self="closeDialog"
+  >
+    <div style="background: #0D192D; border: 1px solid #374355; border-radius: 12px; padding: 28px; max-width: 520px; width: 100%;">
+      <h2 style="margin: 0 0 16px; color: #11DF81; text-transform: uppercase; letter-spacing: 0.04em; font-size: 1.2rem;">{{ dialog.title }}</h2>
+
+      <p style="margin: 0 0 14px; color: #ffffff;" v-html="dialog.body"></p>
+
+      <label style="display: flex; flex-direction: column; gap: 4px;">
+        <span style="font-size: 0.75rem; color: #a8b2d1; text-transform: uppercase; letter-spacing: 0.1em;">Reason (optional, for audit)</span>
+        <textarea v-model="dialog.reason" rows="3" style="background: #242d3d; color: #fff; border: 1px solid #374355; border-radius: 6px; padding: 10px;"></textarea>
+      </label>
+
+      <div style="margin-top: 22px; display: flex; gap: 10px; justify-content: flex-end;">
+        <button
+          type="button"
+          @click="closeDialog"
+          :disabled="dialog.submitting"
+          style="background: transparent; border: 2px solid #374355; color: #a8b2d1; padding: 10px 22px; border-radius: 999px; cursor: pointer; font-weight: 600;"
+        >Cancel</button>
+        <button
+          type="button"
+          @click="confirmDialog"
+          :disabled="dialog.submitting"
+          :style="{
+            background: dialog.kind === 'revoke' ? '#ff6b6b' : '#11DF81',
+            border: dialog.kind === 'revoke' ? '2px solid #ff6b6b' : '2px solid #11DF81',
+            color: '#0D192D',
+            padding: '10px 22px',
+            borderRadius: '999px',
+            cursor: 'pointer',
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            letterSpacing: '0.06em',
+          }"
+        >
+          <span v-if="dialog.submitting">Working…</span>
+          <span v-else>{{ dialog.kind === 'revoke' ? 'Revoke claim' : 'Promote to primary' }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script type="module">
+  import api, { HackathonApiError } from 'hackathon--api--api';
+  const { createApp } = window.Vue;
+
+  function getQuerySlug() {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('slug') || '';
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[c]));
+  }
+
+  createApp({
+    data() {
+      return {
+        slug: getQuerySlug(),
+        startup: {},
+        claims: [],
+        loading: true,
+        loadError: null,
+
+        actionInFlight: false,
+        actionError: null,
+        actionSuccess: null,
+
+        dialog: {
+          open: false,
+          kind: 'revoke', // 'revoke' or 'promote'
+          title: '',
+          body: '',
+          reason: '',
+          claim: null,
+          submitting: false,
+        },
+      };
+    },
+    async mounted() {
+      if (!this.slug) {
+        this.loading = false;
+        this.loadError = 'Missing ?slug= query parameter.';
+        return;
+      }
+      await this.refresh();
+    },
+    methods: {
+      async refresh() {
+        this.loading = true;
+        this.loadError = null;
+        try {
+          if (!this.startup.id) {
+            const out = await api.startups.get({ slug: this.slug });
+            this.startup = out.startup;
+          }
+          const claims = await api.startupClaims.listFor(this.startup.id);
+          // Sort: primary first, then active by claimed_at desc, then revoked.
+          claims.sort((a, b) => {
+            if (a.is_primary !== b.is_primary) return a.is_primary ? -1 : 1;
+            if (!!a.revoked_at !== !!b.revoked_at) return a.revoked_at ? 1 : -1;
+            return (b.claimed_at || '').localeCompare(a.claimed_at || '');
+          });
+          this.claims = claims;
+        } catch (e) {
+          this.loadError = formatError(e);
+        } finally {
+          this.loading = false;
+        }
+      },
+      revoke(c) {
+        this.dialog.kind = 'revoke';
+        this.dialog.title = 'Revoke claim';
+        this.dialog.body = `Revoke ${escapeHtml(c.user_email)}'s claim on <strong>${escapeHtml(this.startup.name || this.slug)}</strong>?`
+          + (c.is_primary ? '<br><br>This is the <strong>primary</strong> claim. The oldest other active claim (if any) will be auto-promoted in the same transaction.' : '');
+        this.dialog.reason = '';
+        this.dialog.claim = c;
+        this.dialog.open = true;
+      },
+      promote(c) {
+        const currentPrimary = this.claims.find((x) => x.is_primary && !x.revoked_at);
+        this.dialog.kind = 'promote';
+        this.dialog.title = 'Promote to primary';
+        const fromLine = currentPrimary
+          ? `Demote: <strong>${escapeHtml(currentPrimary.user_email)}</strong>`
+          : '<em>No current primary.</em>';
+        const toLine = `Promote: <strong>${escapeHtml(c.user_email)}</strong>`;
+        this.dialog.body = `Transfer the primary role on <strong>${escapeHtml(this.startup.name || this.slug)}</strong>?<br><br>${fromLine}<br>${toLine}`;
+        this.dialog.reason = '';
+        this.dialog.claim = c;
+        this.dialog.open = true;
+      },
+      closeDialog() {
+        if (this.dialog.submitting) return;
+        this.dialog.open = false;
+        this.dialog.claim = null;
+      },
+      async confirmDialog() {
+        const c = this.dialog.claim;
+        if (!c) return;
+        this.dialog.submitting = true;
+        this.actionInFlight = true;
+        this.actionError = null;
+        this.actionSuccess = null;
+        try {
+          const reason = this.dialog.reason.trim() || undefined;
+          if (this.dialog.kind === 'revoke') {
+            await api.startupClaims.revoke(c.claim_id, reason);
+            this.actionSuccess = `Revoked ${c.user_email}.`;
+          } else {
+            await api.startupClaims.promoteToPrimary(c.claim_id, reason);
+            this.actionSuccess = `Promoted ${c.user_email} to primary.`;
+          }
+          this.dialog.open = false;
+          this.dialog.claim = null;
+          await this.refresh();
+        } catch (e) {
+          this.actionError = formatError(e);
+        } finally {
+          this.dialog.submitting = false;
+          this.actionInFlight = false;
+        }
+      },
+      formatDate(s) {
+        if (!s) return '';
+        try {
+          const d = new Date(s);
+          return d.toLocaleString();
+        } catch {
+          return s;
+        }
+      },
+    },
+  }).mount('#claims-page');
+
+  function formatError(e) {
+    if (e instanceof HackathonApiError) {
+      if (e.status === 401) return 'Session expired.';
+      if (e.status === 403) return 'Admin access required.';
+      if (e.status === 404) return 'Claim or startup not found (may have been deleted).';
+      if (e.status === 409) return e.message + ' (conflict)';
+      return `${e.message} (HTTP ${e.status})`;
+    }
+    return (e && e.message) || String(e);
+  }
+</script>

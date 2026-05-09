@@ -1,0 +1,6 @@
+uri: /hackathon/variants/directory-plan
+name: Directory Plan
+description: |
+  Plan workspace for the Startup Directory variants under /hackathon/variants.
+references:
+  artifact-controller: /alera/planning

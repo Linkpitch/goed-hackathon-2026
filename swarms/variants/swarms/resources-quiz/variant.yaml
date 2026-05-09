@@ -1,0 +1,4 @@
+kind: resources
+name: "Resources Quiz"
+description: "4-question guided quiz that translates founder context into filter state and surfaces a personalized result list."
+owner_email: hackathon@goeo.utah.gov

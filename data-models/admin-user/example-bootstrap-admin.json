@@ -1,0 +1,9 @@
+{
+  "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+  "userId": "f0e1d2c3-b4a5-6789-fedc-ba9876543210",
+  "email": "sarah.chen@goeo.org",
+  "isActive": true,
+  "addedByUserId": null,
+  "createdAt": "2025-01-15T09:00:00Z",
+  "deactivatedAt": null
+}

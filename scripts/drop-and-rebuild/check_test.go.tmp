@@ -1,0 +1,51 @@
+package main
+import (
+  "context"; "encoding/json"; "fmt"; "os"
+  "github.com/jackc/pgx/v5"
+)
+func main() {
+  ctx := context.Background()
+  c, err := pgx.Connect(ctx, "postgres://postgres:postgres@localhost:36421/hackathon?sslmode=disable")
+  if err != nil { fmt.Println(err); os.Exit(1) }
+  defer c.Close(ctx)
+  // 1 startup row showing new fields
+  rows, _ := c.Query(ctx, "SELECT id, company_status, status_note, employees_count, open_positions_count, funding_total_usd, funding_last_round_series, funding_last_round_year FROM startups WHERE company_status != 'active' LIMIT 3")
+  fmt.Println("=== non-active startups (sample) ===")
+  for rows.Next() {
+    var id, cs string; var sn, fr *string; var ec, op, ftot, fy *int64
+    rows.Scan(&id, &cs, &sn, &ec, &op, &ftot, &fr, &fy)
+    fmt.Printf("  %s status=%s note=%v ec=%v op=%v ftot=%v series=%v year=%v\n", id, cs, deref(sn), derefI(ec), derefI(op), derefI(ftot), deref(fr), derefI(fy))
+  }
+  rows.Close()
+  // counts
+  var n int
+  c.QueryRow(ctx, "SELECT count(*) FROM startups WHERE funding_last_round_series IS NOT NULL").Scan(&n)
+  fmt.Printf("\nstartups with funding_last_round_series: %d\n", n)
+  c.QueryRow(ctx, "SELECT count(*) FROM startups WHERE company_status='acquired'").Scan(&n)
+  fmt.Printf("startups company_status=acquired: %d\n", n)
+  c.QueryRow(ctx, "SELECT count(*) FROM startups WHERE company_status='shutdown'").Scan(&n)
+  fmt.Printf("startups company_status=shutdown: %d\n", n)
+  // 1 resource row showing new fields
+  fmt.Println("\n=== resource sample (with structured key_offerings + goals_served) ===")
+  var rid, rt string; var ko, gs []byte
+  c.QueryRow(ctx, "SELECT id, title, key_offerings::text, goals_served::text FROM resources WHERE jsonb_array_length(key_offerings) > 0 AND array_length(goals_served, 1) > 0 LIMIT 1").Scan(&rid, &rt, &ko, &gs)
+  fmt.Printf("  id=%s title=%s\n  goals=%s\n  key_offerings=%s\n", rid, rt, gs, prettyTrim(ko, 400))
+  // industry_focus expanded values
+  c.QueryRow(ctx, "SELECT count(*) FROM resources WHERE 'retail-ecommerce' = ANY(industry_focus)").Scan(&n)
+  fmt.Printf("\nresources with industry_focus 'retail-ecommerce': %d\n", n)
+  c.QueryRow(ctx, "SELECT count(*) FROM resources WHERE 'service-trades' = ANY(industry_focus)").Scan(&n)
+  fmt.Printf("resources with industry_focus 'service-trades': %d\n", n)
+  c.QueryRow(ctx, "SELECT count(*) FROM resources WHERE array_length(goals_served, 1) > 0").Scan(&n)
+  fmt.Printf("resources with non-empty goals_served: %d\n", n)
+  c.QueryRow(ctx, "SELECT count(*) FROM resources WHERE jsonb_array_length(key_offerings) > 0").Scan(&n)
+  fmt.Printf("resources with non-empty key_offerings: %d\n", n)
+}
+func deref(p *string) string { if p == nil { return "<nil>" }; return *p }
+func derefI(p *int64) string { if p == nil { return "<nil>" }; return fmt.Sprintf("%d", *p) }
+func prettyTrim(b []byte, n int) string {
+  var v any
+  json.Unmarshal(b, &v)
+  out, _ := json.MarshalIndent(v, "  ", "  ")
+  if len(out) > n { return string(out[:n])+"..." }
+  return string(out)
+}

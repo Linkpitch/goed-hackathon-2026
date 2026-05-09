@@ -1,0 +1,638 @@
+---
+title: Resources Quiz — Find Your Match
+description: Four-question guided quiz that translates founder context into a personalized list of Utah resources, with "Why matched" pills explaining each recommendation.
+raw: true
+dependencies:
+  libs:
+    - /hackathon/ui-shared/theme.js
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/variants/resources-quiz/resources-quiz-flow.js
+    - /hackathon/variants/resources-quiz/resources-result-list.js
+  external:
+    - https://unpkg.com/vue@3/dist/vue.global.prod.js
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Resources Quiz — Find Your Match</title>
+  <meta name="description" content="Four-question guided quiz that turns founder context into a personalized list of Utah resources.">
+
+  <!--
+    Import map for this page's declared dependencies. Required because we
+    load individual component bundles (not a self-contained swarm bundle),
+    and those bundles use bare specifiers like `alera--shared-js--lit` for
+    cross-swarm imports. The {{ .dependenciesImportMap }} template var is
+    one of the few that still renders even when `raw: true` is set.
+    Must come BEFORE any <script type="module"> tag.
+  -->
+  {{ .dependenciesImportMap }}
+
+  <!-- Theme tokens applied to :root via the theme lib's applyTheme() side
+       effect. Imported as a module here so tokens resolve before the
+       components render. Components also fall back to literal hex values
+       (var(--token, #fallback)). -->
+  <script type="module">
+    import { applyTheme } from '/hackathon/ui-shared/theme.js';
+    applyTheme();
+  </script>
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg, #0d192d);
+      color: var(--text, #ffffff);
+      font-family: var(--font-family-base, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+    }
+
+    [v-cloak] { display: none; }
+
+    /* ── Page intro shared by every state ─────────────────────────── */
+    .rq-intro {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 32px;
+    }
+    .rq-intro__eyebrow {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--brand-green, #11df81);
+      margin: 0;
+    }
+    .rq-intro__title {
+      font-size: var(--font-size-h2, clamp(1.75rem, 4vw, 2.5rem));
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.01em;
+      margin: 0;
+      color: var(--text, #ffffff);
+      text-transform: uppercase;
+    }
+    .rq-intro__lede {
+      max-width: 60ch;
+      margin: 0;
+      color: var(--text-muted, #a8b2d1);
+      font-size: 1rem;
+      line-height: 1.55;
+    }
+
+    /* ── State: intro splash ──────────────────────────────────────── */
+    .rq-splash {
+      box-sizing: border-box;
+      background: var(--bg-elevated, #2f3d5a);
+      border: 1px solid var(--border, #374355);
+      border-radius: 16px;
+      padding: clamp(28px, 6vw, 56px);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      align-items: flex-start;
+      max-width: 720px;
+    }
+    .rq-splash__title {
+      margin: 0;
+      font-size: clamp(1.75rem, 4.4vw, 2.6rem);
+      line-height: 1.1;
+      letter-spacing: -0.01em;
+      font-weight: 700;
+      color: var(--text, #ffffff);
+    }
+    .rq-splash__title em {
+      font-style: normal;
+      color: var(--brand-green, #11df81);
+    }
+    .rq-splash__copy {
+      margin: 0;
+      color: var(--text-muted, #a8b2d1);
+      font-size: 1.05rem;
+      line-height: 1.55;
+      max-width: 56ch;
+    }
+    .rq-splash__list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      color: var(--text, #ffffff);
+      font-size: 0.95rem;
+    }
+    .rq-splash__list li {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .rq-splash__list li::before {
+      content: '';
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--brand-green, #11df81);
+      flex-shrink: 0;
+    }
+
+    .rq-splash__row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .rq-btn {
+      appearance: none;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: 0.04em;
+      padding: 14px 32px;
+      border-radius: 999px;
+      border: 2px solid var(--brand-green, #11df81);
+      transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+    }
+    .rq-btn--primary {
+      background: var(--brand-green, #11df81);
+      color: var(--bg, #0d192d);
+    }
+    .rq-btn--primary:hover {
+      background: var(--brand-green-light, #a3f0ae);
+      border-color: var(--brand-green-light, #a3f0ae);
+    }
+    .rq-btn--ghost {
+      background: transparent;
+      color: var(--text, #ffffff);
+      border-color: var(--border, #374355);
+    }
+    .rq-btn--ghost:hover {
+      border-color: var(--text, #ffffff);
+    }
+    .rq-btn:focus-visible {
+      outline: 3px solid rgba(17, 223, 129, 0.45);
+      outline-offset: 2px;
+    }
+
+    /* ── State: results header ────────────────────────────────────── */
+    .rq-results-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+    .rq-results-head__copy {
+      flex: 1;
+      min-width: 260px;
+    }
+    .rq-results-head__title {
+      margin: 0 0 4px 0;
+      font-size: clamp(1.5rem, 3.6vw, 2rem);
+      line-height: 1.15;
+      font-weight: 700;
+      color: var(--text, #ffffff);
+      letter-spacing: -0.01em;
+    }
+    .rq-results-head__sub {
+      margin: 0;
+      color: var(--text-muted, #a8b2d1);
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+    .rq-results-head__actions {
+      display: inline-flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Active filter chips (visible on the results page so the user
+       knows what produced the list). */
+    .rq-active {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 0 0 24px 0;
+      padding: 0;
+      list-style: none;
+    }
+    .rq-active__chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      background: rgba(17, 223, 129, 0.12);
+      border: 1px solid rgba(17, 223, 129, 0.35);
+      color: var(--brand-green, #11df81);
+      font-size: 0.78rem;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+    .rq-active__dim {
+      font-size: 0.62rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      opacity: 0.85;
+    }
+    .rq-active__sep {
+      opacity: 0.55;
+    }
+
+    /* Quiz card max-width — keep it readable on wide screens. */
+    resources-quiz-flow {
+      display: block;
+      max-width: 820px;
+    }
+  </style>
+</head>
+<body>
+
+<hackathon-page-shell id="app" current-page="resources" v-cloak>
+
+  <!-- ── Page intro (always visible) ─────────────────────────────── -->
+  <section class="rq-intro">
+    <p class="rq-intro__eyebrow">Resources Quiz · Resources Variant</p>
+    <h1 class="rq-intro__title">Find Your Resources</h1>
+    <p class="rq-intro__lede">
+      Answer four quick questions and we'll surface the Utah programs,
+      grants, mentors, and networks that fit where you are right now.
+    </p>
+  </section>
+
+  <!-- ── State: intro splash ─────────────────────────────────────── -->
+  <section v-if="state === 'intro'" class="rq-splash">
+    <h2 class="rq-splash__title">
+      Built for <em>where you are</em>, not where you started.
+    </h2>
+    <p class="rq-splash__copy">
+      Most directories make you scroll through a hundred programs that
+      don't apply. This one asks about your stage, your need, your
+      industry, and any communities you're part of — then shows the
+      handful of resources that actually match.
+    </p>
+    <ul class="rq-splash__list">
+      <li>Four questions, about 60 seconds</li>
+      <li>Personalized, with reasons each result was picked</li>
+      <li>Refine the filters at the end if you want more or less</li>
+    </ul>
+    <div class="rq-splash__row">
+      <button type="button" class="rq-btn rq-btn--primary" @click="startQuiz">
+        Start the quiz
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12h14"/>
+          <path d="M13 5l7 7-7 7"/>
+        </svg>
+      </button>
+      <button
+        type="button"
+        v-if="hasSavedAnswers"
+        class="rq-btn rq-btn--ghost"
+        @click="resumeFromSaved"
+      >
+        Resume previous answers
+      </button>
+    </div>
+  </section>
+
+  <!-- ── State: quiz ─────────────────────────────────────────────── -->
+  <resources-quiz-flow
+    v-if="state === 'quiz'"
+    @quiz-complete="onQuizComplete"
+  ></resources-quiz-flow>
+
+  <!-- ── State: results ──────────────────────────────────────────── -->
+  <template v-if="state === 'results'">
+    <header class="rq-results-head">
+      <div class="rq-results-head__copy">
+        <h2 class="rq-results-head__title">Your matches</h2>
+        <p class="rq-results-head__sub">
+          Based on the answers you gave. Refine if you want more, or retake
+          the quiz to start over.
+        </p>
+      </div>
+      <div class="rq-results-head__actions">
+        <button type="button" class="rq-btn rq-btn--ghost" @click="retakeQuiz">
+          Retake the quiz
+        </button>
+        <button type="button" class="rq-btn rq-btn--primary" @click="onRefine">
+          Refine
+        </button>
+      </div>
+    </header>
+
+    <ul class="rq-active" v-if="activeFilterChips.length > 0" aria-label="Active filters">
+      <li
+        v-for="chip in activeFilterChips"
+        :key="chip.dimension + ':' + chip.value"
+        class="rq-active__chip"
+      >
+        <span class="rq-active__dim">{{ chip.dimension }}</span>
+        <span class="rq-active__sep">·</span>
+        <span>{{ chip.value }}</span>
+      </li>
+    </ul>
+
+    <resources-result-list ref="results"></resources-result-list>
+  </template>
+
+</hackathon-page-shell>
+
+<!-- Vue (production build) -->
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+
+<!-- Page chrome and the variant's two web components. Each
+     <script type="module"> tag actually loads + executes the bundle,
+     which registers the custom element. Front-matter declarations alone
+     don't load anything. hackathon-page-shell pulls in the site header
+     and footer transitively. The theme lib was applied in <head>. -->
+<script type="module" src="/hackathon/ui-shared/hackathon-page-shell.js"></script>
+<script type="module" src="/hackathon/variants/resources-quiz/resources-quiz-flow.js"></script>
+<script type="module" src="/hackathon/variants/resources-quiz/resources-result-list.js"></script>
+
+<script>
+  // ── Persistence key + helpers ──────────────────────────────────────
+  //
+  // The stored shape is identical to the `quiz-complete` event detail's
+  // `answers` object — straight pass-through. We tolerate older or
+  // partial shapes and discard anything that isn't an object.
+
+  const STORAGE_KEY = 'hackathon.resources-quiz.answers.v1';
+
+  function loadStoredAnswers() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed;
+      }
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveStoredAnswers(answers) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(answers));
+    } catch (e) {
+      // localStorage might be disabled (incognito, quota, etc.) — non-fatal.
+    }
+  }
+
+  function clearStoredAnswers() {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch (e) {
+      // non-fatal
+    }
+  }
+
+  // ── Pretty-printers (mirrors the result-list component's tables;
+  //     duplicated here so the chip strip can render labels without
+  //     reaching into a component's internals). ───────────────────────
+
+  const STAGE_LABEL = {
+    'idea':     'Just an idea',
+    'pre-seed': 'Pre-seed',
+    'seed':     'Seed',
+    'early':    'Early-stage',
+    'growth':   'Growth',
+    'late':     'Late-stage',
+    'any':      'Any stage',
+  };
+  const SERVICE_LABEL = {
+    'funding-grant':     'Grants',
+    'funding-loan':      'Loans',
+    'funding-equity':    'Equity',
+    'funding-prize':     'Pitch prizes',
+    'tax-incentive':     'Tax incentives',
+    'mentorship':        'Mentorship',
+    'accelerator':       'Accelerator',
+    'incubator':         'Incubator',
+    'coworking':         'Coworking',
+    'makerspace':        'Makerspace',
+    'training':          'Training',
+    'education':         'Education',
+    'talent':            'Talent',
+    'legal':             'Legal',
+    'marketing-sales':   'Marketing & sales',
+    'export-trade':      'Export / trade',
+    'networking':        'Networking',
+    'event':             'Events',
+  };
+  const INDUSTRY_LABEL = {
+    'any':                       'Cross-industry',
+    'aerospace-defense':         'Aerospace & defense',
+    'agriculture':               'Agriculture',
+    'arts-entertainment':        'Arts & entertainment',
+    'bio':                       'Bio',
+    'construction':              'Construction',
+    'consumer':                  'Consumer',
+    'cpg':                       'CPG',
+    'cybersecurity':             'Cybersecurity',
+    'education':                 'Education',
+    'energy':                    'Energy',
+    'film':                      'Film',
+    'financial-services':        'Financial services',
+    'fintech':                   'Fintech',
+    'healthcare-life-sciences':  'Healthcare',
+    'hospitality-food':          'Hospitality & food',
+    'manufacturing':             'Manufacturing',
+    'medtech':                   'Medtech',
+    'other':                     'Other',
+    'outdoor-rec':               'Outdoor recreation',
+    'software-it':               'Software / IT',
+    'tourism':                   'Tourism',
+  };
+  const DEMOGRAPHIC_LABEL = {
+    'women':            'Women-owned',
+    'veteran':          'Veteran-owned',
+    'minority':         'Minority-owned',
+    'latino':           'Latino',
+    'black':            'Black',
+    'native':           'Native American',
+    'aapi':             'AAPI',
+    'pacific-islander': 'Pacific Islander',
+    'lgbtq':            'LGBTQ+',
+    'new-american':     'New American',
+    'student':          'Student',
+    'youth':            'Youth',
+    'rural':            'Rural',
+  };
+
+  function labelFor(table, value) {
+    if (!value) return '';
+    return table[value] || value.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+
+  // ── Convert quiz answers → ListResourcesInput-shaped filters ───────
+  //
+  // The quiz emits single-string values for stage and industry; the API
+  // (and the result-list component) wants arrays. Empty strings + the
+  // 'any' sentinel become absent fields — they're permissive on the
+  // resource side, not narrowing on the filter side.
+
+  function answersToFilters(answers) {
+    if (!answers || typeof answers !== 'object') return {};
+    const f = {};
+
+    if (answers.target_stage && answers.target_stage !== 'any') {
+      f.target_stage = [answers.target_stage];
+    }
+    if (Array.isArray(answers.service_type) && answers.service_type.length > 0) {
+      f.service_type = answers.service_type.slice();
+    }
+    if (answers.industry_focus && answers.industry_focus !== 'any') {
+      f.industry_focus = [answers.industry_focus];
+    }
+    if (Array.isArray(answers.target_demographics) && answers.target_demographics.length > 0) {
+      f.target_demographics = answers.target_demographics.slice();
+    }
+    return f;
+  }
+
+  // ── Active-filter chip strip for the results page ──────────────────
+
+  function answersToChips(answers) {
+    if (!answers) return [];
+    const chips = [];
+
+    if (answers.target_stage) {
+      chips.push({
+        dimension: 'Stage',
+        value: labelFor(STAGE_LABEL, answers.target_stage),
+      });
+    }
+    if (Array.isArray(answers.service_type) && answers.service_type.length > 0) {
+      const labels = answers.service_type.slice(0, 2).map((s) => labelFor(SERVICE_LABEL, s));
+      const more = answers.service_type.length > 2 ? ` +${answers.service_type.length - 2}` : '';
+      chips.push({ dimension: 'Need', value: labels.join(', ') + more });
+    }
+    if (answers.industry_focus) {
+      chips.push({
+        dimension: 'Industry',
+        value: labelFor(INDUSTRY_LABEL, answers.industry_focus),
+      });
+    }
+    if (Array.isArray(answers.target_demographics) && answers.target_demographics.length > 0) {
+      const labels = answers.target_demographics.slice(0, 2).map((d) => labelFor(DEMOGRAPHIC_LABEL, d));
+      const more = answers.target_demographics.length > 2 ? ` +${answers.target_demographics.length - 2}` : '';
+      chips.push({ dimension: 'For', value: labels.join(', ') + more });
+    }
+
+    return chips;
+  }
+
+  // ── App ────────────────────────────────────────────────────────────
+  //
+  // State machine:
+  //   intro   ──Start──▶ quiz
+  //   intro   ──Resume─▶ results (if saved)
+  //   quiz    ──complete▶ results (saves answers)
+  //   results ──Retake──▶ quiz   (clears saved)
+  //   results ──Refine──▶ alert  (smart-filter view is out-of-scope; placeholder)
+
+  const { createApp } = Vue;
+
+  createApp({
+    data() {
+      const stored = loadStoredAnswers();
+      return {
+        // If we have saved answers, jump straight to results. The user
+        // can always click "Retake the quiz" to clear and start over.
+        state: stored ? 'results' : 'intro',
+        answers: stored,
+        hasSavedAnswers: Boolean(stored),
+      };
+    },
+
+    computed: {
+      filters() {
+        return answersToFilters(this.answers);
+      },
+      activeFilterChips() {
+        return answersToChips(this.answers);
+      },
+    },
+
+    watch: {
+      // Push the current filter object onto <resources-result-list>
+      // every time it changes or the results state mounts. We use
+      // $nextTick because the element is conditionally rendered.
+      filters: {
+        immediate: false,
+        handler() {
+          this.pushFiltersToList();
+        },
+      },
+      state(next) {
+        if (next === 'results') {
+          this.pushFiltersToList();
+        }
+      },
+    },
+
+    methods: {
+      pushFiltersToList() {
+        this.$nextTick(() => {
+          const el = this.$refs.results;
+          if (el) {
+            // Always assign a fresh object — the component watches by
+            // reference identity, so mutating in place wouldn't refetch.
+            el.filters = { ...this.filters };
+          }
+        });
+      },
+
+      startQuiz() {
+        // Don't clear saved answers yet — the user might back out.
+        this.state = 'quiz';
+      },
+
+      resumeFromSaved() {
+        if (!this.answers) return;
+        this.state = 'results';
+      },
+
+      onQuizComplete(evt) {
+        const next = evt && evt.detail && evt.detail.answers;
+        if (!next) return;
+        this.answers = next;
+        this.hasSavedAnswers = true;
+        saveStoredAnswers(next);
+        this.state = 'results';
+      },
+
+      retakeQuiz() {
+        clearStoredAnswers();
+        this.answers = null;
+        this.hasSavedAnswers = false;
+        this.state = 'quiz';
+      },
+
+      onRefine() {
+        // The smart-filter refine view is scoped out of the prototype.
+        // Leave a placeholder so the button isn't a dead end — and so
+        // the next iteration knows where to slot the real view in.
+        alert(
+          'Refine view coming soon — this is where the smart-filter UI '
+          + 'will let you tweak each dimension without redoing the quiz.'
+        );
+      },
+    },
+  }).mount('#app');
+</script>
+
+</body>
+</html>

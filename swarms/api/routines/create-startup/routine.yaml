@@ -1,0 +1,68 @@
+name: create-startup
+path: /hackathon/api/create-startup
+description: |
+  Founder self-service startup creation. Auth required. Inserts a new
+  startups row and, atomically in the same transaction, inserts a primary
+  startup_owner_claims row when the session user's email domain matches
+  the website domain. On mismatch, the startup is created without a claim
+  and claim_status is "domain_mismatch".
+executionMode: ephemeral
+execute: ./routine
+timeout: 30s
+build:
+  windows: go build -o routine.exe main.go
+  unix: go build -o routine main.go
+swarm:
+  dependencies:
+    - /webapp-core/database/execute-query
+    - /webapp-core/auth/validate-session
+devWebComponent:
+  file: web-component.js
+  name: create-startup
+toolDefinition:
+  name: create_startup
+  description: |
+    Create a new startup as the authenticated founder. Auth required (session cookie).
+
+    Required: name, website.
+    Optional: description, linkedin_url, address, street, city, state, lat, lng,
+              lat_lng_precision, sector, stage, employees, founded_year, is_hiring,
+              job_postings_url, tags, logo_url.
+
+    Behavior:
+      - Generates a kebab-case slug from name (collision-suffixed -2, -3, ...).
+      - Inserts the startup row with verification_status=imported, source=self-service.
+      - If session user's email domain == website registered domain (after stripping
+        scheme, port, leading 'www.'), inserts a primary startup_owner_claims row in
+        the same DB transaction.
+      - Returns claim_status: "primary" | "domain_mismatch" | "none".
+
+    Errors: 401 unauthenticated, 400 missing required, 400 invalid enum, 409 slug collision.
+  inputSchema:
+    type: object
+    properties:
+      name: { type: string }
+      website: { type: string, description: "Full URL; normalized to host." }
+      description: { type: string }
+      linkedin_url: { type: string }
+      address: { type: string }
+      street: { type: string }
+      city: { type: string }
+      state: { type: string }
+      lat: { type: number }
+      lng: { type: number }
+      lat_lng_precision: { type: string, enum: [city-jittered, state-fallback] }
+      sector: { type: string, enum: [b2b-software, bio-medtech, consumer, energy, fintech, marketplaces, security] }
+      stage: { type: string, enum: [bootstrapped, pre-seed, seed, series-a, series-b, series-c, series-d-plus] }
+      employees: { type: string, enum: ["2-10", "11-50", "51-200", "201-500", "501-1000", "1000-5000"] }
+      founded_year: { type: integer, minimum: 1900, maximum: 2030 }
+      is_hiring: { type: boolean }
+      job_postings_url: { type: string }
+      tags: { type: array, items: { type: string } }
+      logo_url: { type: string }
+    required: [name, website]
+dataModels:
+  - project: hackathon
+    model: startup
+  - project: hackathon
+    model: startup-owner-claim

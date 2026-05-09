@@ -1,0 +1,7 @@
+name: hackathon-site-header
+description: Top bar with brand mark, two product nav links, and login state (magic-link CTA or signed-in user menu) for every founder-facing page.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /webapp-core/webapp-core.js
+    - /hackathon/ui-shared/theme.js

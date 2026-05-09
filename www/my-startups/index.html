@@ -1,0 +1,407 @@
+---
+title: My Startups — Utah Startup State
+description: Authenticated founder dashboard listing every startup the signed-in user has an active claim on.
+raw: true
+dependencies:
+  libs:
+    - /hackathon/api/api.js
+    - /hackathon/ui-shared/theme.js
+    - /webapp-core/webapp-core.js
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-empty-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+  external:
+    - https://unpkg.com/vue@3/dist/vue.global.prod.js
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Startups — Utah Startup State</title>
+  <meta name="description" content="Authenticated founder dashboard listing every startup you have an active claim on.">
+
+  <meta name="webapp-core-app" content="hackathon">
+
+  {{ .dependenciesImportMap }}
+
+  <!-- Theme tokens are injected by /hackathon/ui-shared/theme.js's applyTheme() side effect on load. -->
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg, #0D192D);
+      color: var(--text, #ffffff);
+      font-family: var(--font-family-base, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+      font-size: var(--font-size-base, 18px);
+      line-height: var(--line-height-base, 1.6);
+      min-height: 100vh;
+    }
+    [v-cloak] { display: none; }
+
+    .page-heading {
+      margin: 0 0 8px;
+      font-size: clamp(1.75rem, 4vw, 2.5rem);
+      font-weight: 700;
+      line-height: 1.1;
+      text-transform: uppercase;
+      letter-spacing: -0.01em;
+      color: var(--brand-green, #11DF81);
+    }
+    .header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+
+    .startup-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .startup-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 24px;
+      padding: 24px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border, #374355);
+      border-radius: 12px;
+      transition: border-color 120ms ease, background 120ms ease;
+    }
+    .startup-row:hover {
+      border-color: var(--brand-green, #11DF81);
+      background: rgba(17, 223, 129, 0.04);
+    }
+
+    .startup-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+    .startup-name {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--text, #ffffff);
+      margin: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      transition: opacity 120ms ease;
+    }
+    /* Lifecycle hint — dim the name on non-active startups so scanning a list
+       of claims signals "this one's no longer operating" without reading the
+       pill in detail. The pill carries the actual label. */
+    .startup-name.is-inactive { opacity: 0.65; }
+    .startup-tagline {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      font-size: 0.9375rem;
+      color: var(--text-muted, #a8b2d1);
+    }
+    .startup-sector {
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-muted, #a8b2d1);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 1px solid var(--border, #374355);
+      color: var(--text-muted, #a8b2d1);
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .badge-primary {
+      color: var(--brand-green, #11DF81);
+      border-color: var(--brand-green, #11DF81);
+      background: rgba(17, 223, 129, 0.08);
+    }
+    /* Lifecycle status pills. Theme.js doesn't expose amber/muted tokens, so
+       these inline hexes match the rest of the file's literal-fallback style.
+       Acquired = amber, shutdown/unknown-inactive = muted gray. */
+    .badge-acquired {
+      color: #F59E0B;
+      border-color: #F59E0B;
+      background: rgba(245, 158, 11, 0.1);
+    }
+    .badge-shutdown {
+      color: #94A3B8;
+      border-color: #94A3B8;
+      background: transparent;
+    }
+
+    /* The shared theme.css (injected by applyTheme()) defines a global
+       `a[href] { color: var(--brand-green); text-decoration: underline; }`
+       rule with specificity (0,1,1). To beat it, button selectors here
+       use `a.btn-foo[href]` (specificity 0,2,1) so anchor pills render
+       with the correct fill/text colors and no underline. */
+    a.btn-edit[href] {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 22px;
+      background: var(--brand-green, #11DF81);
+      color: var(--bg, #0D192D);
+      border: 2px solid var(--brand-green, #11DF81);
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.875rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      text-decoration: none;
+      transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+    a.btn-edit[href]:hover {
+      background: var(--brand-green-light, #A3F0AE);
+      border-color: var(--brand-green-light, #A3F0AE);
+      color: var(--bg, #0D192D);
+      text-decoration: none;
+    }
+
+    a.btn-create[href] {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 28px;
+      background: var(--brand-green, #11DF81);
+      color: var(--bg, #0D192D);
+      border: 2px solid var(--brand-green, #11DF81);
+      border-radius: 999px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      text-decoration: none;
+      font-size: 0.875rem;
+      transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+    a.btn-create[href]:hover {
+      background: var(--brand-green-light, #A3F0AE);
+      border-color: var(--brand-green-light, #A3F0AE);
+      color: var(--bg, #0D192D);
+      text-decoration: none;
+    }
+
+    a.btn-secondary[href] {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 28px;
+      background: transparent;
+      color: var(--text, #ffffff);
+      border: 2px solid var(--brand-green, #11DF81);
+      border-radius: 999px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      text-decoration: none;
+      font-size: 0.875rem;
+      transition: background 120ms ease, color 120ms ease;
+    }
+    a.btn-secondary[href]:hover {
+      background: rgba(17, 223, 129, 0.1);
+      color: var(--text, #ffffff);
+      text-decoration: none;
+    }
+
+    .empty-cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    @media (max-width: 600px) {
+      .startup-row { grid-template-columns: 1fr; }
+      .startup-row a.btn-edit[href] { width: 100%; justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <hackathon-page-shell current-page="directory" style="--hackathon-page-shell-section-rhythm: 32px;">
+    <div id="app" v-cloak>
+      <div class="header-row">
+        <div>
+          <h1 class="page-heading">My Startups</h1>
+        </div>
+        <a class="btn-create" href="/hackathon/startup/new">
+          + Create new startup
+        </a>
+      </div>
+
+      <!-- Loading -->
+      <div v-if="state === 'loading'">
+        <hackathon-loading-state variant="skeleton" lines="4"></hackathon-loading-state>
+      </div>
+
+      <!-- Error -->
+      <hackathon-error-state
+        v-else-if="state === 'error'"
+        title="Couldn&apos;t load your startups"
+        :message="errorMessage"
+        retryable
+        @retry-click="load"
+      ></hackathon-error-state>
+
+      <!-- Empty -->
+      <hackathon-empty-state
+        v-else-if="state === 'ready' && items.length === 0"
+        title="You haven&apos;t claimed any startups yet"
+        description="Claim an existing listing from the directory or create a brand-new startup profile to get started."
+        icon="inbox"
+      >
+        <div slot="cta" class="empty-cta-row">
+          <a class="btn-secondary" href="/hackathon/directory">Browse the directory</a>
+          <a class="btn-create" href="/hackathon/startup/new">Create new startup</a>
+        </div>
+      </hackathon-empty-state>
+
+      <!-- List -->
+      <ul v-else class="startup-list">
+        <li v-for="item in items" :key="item.startup.id" class="startup-row">
+          <div class="startup-meta">
+            <h2 :class="['startup-name', isInactive(item.startup) ? 'is-inactive' : '']">{{ item.startup.name }}</h2>
+            <div class="startup-tagline">
+              <span class="startup-sector">{{ formatSector(item.startup.sector) }}</span>
+              <span aria-hidden="true">·</span>
+              <span :class="['badge', item.is_primary ? 'badge-primary' : '']">
+                {{ item.is_primary ? 'Primary owner' : 'Granted access' }}
+              </span>
+              <span
+                v-if="statusBadge(item.startup)"
+                :class="['badge', statusBadge(item.startup).className]"
+                :title="statusBadge(item.startup).title || null"
+              >
+                {{ statusBadge(item.startup).label }}
+              </span>
+            </div>
+          </div>
+          <a class="btn-edit" :href="editUrl(item.startup)">
+            Edit
+          </a>
+        </li>
+      </ul>
+    </div>
+  </hackathon-page-shell>
+
+  <!-- Vue (production build). Declared under dependencies.external in front
+       matter, but front matter only documents/feeds the import map — it does
+       not actually load the script. The Vue global must be present before
+       the inline `const { createApp } = Vue;` block below runs. -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+
+  <!-- Load shared web components / libs -->
+  <script type="module">
+    import { applyTheme } from '/hackathon/ui-shared/theme.js';
+    applyTheme();
+  </script>
+  <script type="module" src="/webapp-core/webapp-core.js"></script>
+  <script type="module" src="/hackathon/ui-shared/hackathon-page-shell.js"></script>
+  <script type="module" src="/hackathon/ui-shared/hackathon-loading-state.js"></script>
+  <script type="module" src="/hackathon/ui-shared/hackathon-empty-state.js"></script>
+  <script type="module" src="/hackathon/ui-shared/hackathon-error-state.js"></script>
+
+  <script type="module">
+    import api, { HackathonApiError } from '/hackathon/api/api.js';
+
+    const { createApp } = Vue;
+
+    const SECTOR_LABELS = {
+      'b2b-software':  'B2B Software',
+      'bio-medtech':   'Bio / Medtech',
+      'consumer':      'Consumer',
+      'energy':        'Energy',
+      'fintech':       'Fintech',
+      'marketplaces':  'Marketplaces',
+      'security':      'Security',
+    };
+
+    const app = createApp({
+      data() {
+        return {
+          state:        'loading',  // 'loading' | 'ready' | 'error'
+          items:        [],
+          errorMessage: '',
+        };
+      },
+      methods: {
+        formatSector(s) { return SECTOR_LABELS[s] || (s || ''); },
+        isInactive(startup) {
+          const s = startup && startup.company_status;
+          return !!s && s !== 'active';
+        },
+        // Returns the visual treatment for a non-active company_status, or
+        // null when the startup is active (or status missing). Known values
+        // from the source data are 'acquired' and 'shutdown'; company_status
+        // is intentionally not a closed enum, so any other non-active value
+        // falls through to a generic "Inactive" pill rather than rendering
+        // unstyled.
+        statusBadge(startup) {
+          const status = startup && startup.company_status;
+          if (!status || status === 'active') return null;
+          const note = (startup && startup.status_note) || '';
+          if (status === 'acquired') {
+            return { label: 'Acquired', className: 'badge-acquired', title: note };
+          }
+          if (status === 'shutdown') {
+            return { label: 'Shut down', className: 'badge-shutdown', title: note };
+          }
+          return { label: 'Inactive', className: 'badge-shutdown', title: note };
+        },
+        editUrl(startup) {
+          const slug = startup.slug || startup.id;
+          return `/hackathon/startup/${encodeURIComponent(slug)}/edit`;
+        },
+        async load() {
+          this.state = 'loading';
+          this.errorMessage = '';
+          try {
+            const out = await api.startups.listMine();
+            this.items = out?.items || [];
+            this.state = 'ready';
+          } catch (e) {
+            if (e instanceof HackathonApiError && e.status === 401) {
+              // Not signed in — bounce to login with a return-to so the
+              // magic link delivers the user right back here.
+              const here = window.location.pathname + window.location.search;
+              const target = '/hackathon/login?redirect_uri=' + encodeURIComponent(here);
+              window.location.replace(target);
+              return;
+            }
+            console.error('[my-startups] load failed:', e);
+            this.errorMessage = (e && e.message)
+              ? e.message
+              : 'Something went wrong. Please try again.';
+            this.state = 'error';
+          }
+        },
+      },
+      mounted() { this.load(); },
+    });
+    app.config.compilerOptions.isCustomElement = (tag) => tag.startsWith('hackathon-');
+    app.mount('#app');
+  </script>
+</body>
+</html>

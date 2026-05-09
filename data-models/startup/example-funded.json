@@ -1,0 +1,42 @@
+{
+  "id": "salad",
+  "slug": "salad",
+  "name": "Salad",
+  "description": "400 million consumer-grade GPUs in the world lie unused most of the day. Meanwhile, AI/ML companies are fighting for hard-to-find, expensive AI-focused GPUs. Salad connects the two.",
+  "website": "https://www.salad.com",
+  "linkedin_url": "http://www.linkedin.com/company/salad-technologies",
+  "address": "26 South Rio Grande Street, Salt Lake City, UT",
+  "street": "26 South Rio Grande Street",
+  "city": "Salt Lake City",
+  "state": "UT",
+  "lat": 40.7688666,
+  "lng": -111.904466,
+  "lat_lng_precision": null,
+  "stage": "series-a",
+  "employees": "11-50",
+  "sector": "b2b-software",
+  "founded_year": 2018,
+  "is_hiring": false,
+  "job_postings_url": "https://wellfound.com/company/salad-technologies/jobs",
+  "logo_url": "https://logo.clearbit.com/salad.com",
+  "photo_gallery": [],
+  "tags": ["ai", "gpu", "cloud-compute", "infrastructure"],
+  "programs_attended": [
+    {
+      "resource_id": "2611",
+      "title": "Kickstart Fund",
+      "source": "https://kickstart.com/companies"
+    }
+  ],
+  "employees_count": 49,
+  "company_status": "active",
+  "status_note": null,
+  "funding_total_usd": 27480000,
+  "funding_last_round_series": "Series A",
+  "funding_last_round_year": 2024,
+  "open_positions_count": 0,
+  "verification_status": "scraped",
+  "source": "state-provided",
+  "created_at": "2025-04-01T00:00:00Z",
+  "updated_at": "2025-04-15T09:22:11Z"
+}

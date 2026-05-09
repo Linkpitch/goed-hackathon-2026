@@ -1,0 +1,56 @@
+name: list-startup-claims
+path: /hackathon/api/list-startup-claims
+description: |
+  Admin-only listing of every claim (active and revoked) for a startup, joined
+  twice against the users table — once for the claim owner, once for the
+  granted-by user — to support dispute resolution in the admin UI. Ordered by
+  claimed_at ascending. Requires an authenticated admin session
+  (active row in admin_users); the canonical gate is the
+  /hackathon/admin/admin-required middleware, but the routine
+  re-checks for defense-in-depth.
+executionMode: ephemeral
+execute: ./routine
+timeout: 30s
+build:
+  windows: go build -o routine.exe .
+  unix: go build -o routine .
+devWebComponent:
+  file: web-component.js
+  name: list-startup-claims
+toolDefinition:
+  name: list_startup_claims
+  description: |
+    List every claim (active + revoked) for a given startup, with the claim
+    owner's email and (when applicable) the granting admin's email. Used by the
+    admin claim-dispute view. Admin-only.
+  inputSchema:
+    type: object
+    properties:
+      startup_id:
+        type: string
+        description: Slug ID of the startup whose claims should be listed.
+    required:
+      - startup_id
+swarm:
+  dependencies:
+    - /webapp-core/config/watcher
+    - /webapp-core/auth/validate-session
+    - /webapp-core/database/execute-query
+    - /hackathon/admin/admin-required
+  # Wired here so the public /hackathon/api/* traversal also runs the admin
+  # gate; the /hackathon/admin/** traversal already covers it via swarm-level
+  # wiring in /hackathon/admin/swarm.yaml. The routine also keeps a
+  # defense-in-depth re-check in main.go.
+  middleware:
+    routines:
+      - name: admin-required
+        path: /hackathon/admin/admin-required
+        routes:
+          - /**
+dataModels:
+  - project: hackathon
+    model: startup
+  - project: hackathon
+    model: startup-owner-claim
+  - project: hackathon
+    model: admin-user

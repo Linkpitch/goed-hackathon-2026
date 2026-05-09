@@ -1,0 +1,54 @@
+# webapp.yaml — hackathon project
+#
+#
+# The sysadmin email is a placeholder — real GOEO admin emails get
+# added through the admin UI once auth is up.
+
+appName: hackathon
+
+databases:
+  hackathon:
+    type: POSTGRESQL
+    host: $HACKATHON_DB_HOST
+    port: $HACKATHON_DB_PORT
+    name: $HACKATHON_DB_NAME
+    user: $HACKATHON_DB_USER
+    password: $HACKATHON_DB_PASSWORD
+    sslMode: require
+    maxConnections: 20
+
+defaultDatabase: hackathon
+
+s3:
+  hackathon-assets:
+    type: LOCAL
+    directory: ./data/s3/hackathon-assets
+
+defaultS3: hackathon-assets
+
+domains:
+  - hackathon.localhost
+  - dev.linkpitch.io
+
+systemAdminEmails:
+  - kurtis@recursiveai.net
+  - aaron@linkpitch.io
+
+email:
+  host: email-smtp.us-east-2.amazonaws.com
+  port: 587
+  username: $SMTP_USERNAME
+  password: $SMPT_PASS
+  fromEmail: utah-startups@mail.uthentic.net
+  fromName: Utah Startups
+  useTLS: true
+
+auth:
+  enableAuth: true
+  database: hackathon
+  sessionCookieName: session
+  sessionCookieSecure: false
+  sessionExpiryDays: 30
+  magicLinkExpiryMinutes: 15
+  magicLinkBaseUrl: http://dev.linkpitch.io/webapp-core/auth/verify
+  loginUrl: /hackathon/login

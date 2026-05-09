@@ -1,0 +1,9 @@
+name: hackathon-page-shell
+description: Page-level wrapper composing site header + content slot + site footer with the brand background, base typography, and section-rhythm padding. Every founder-facing page uses this as its root component.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js
+  components:
+    - /hackathon/ui-shared/hackathon-site-header.js
+    - /hackathon/ui-shared/hackathon-site-footer.js

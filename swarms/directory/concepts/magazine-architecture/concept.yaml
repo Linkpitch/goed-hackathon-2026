@@ -1,0 +1,13 @@
+id: magazine-architecture
+name: Magazine Architecture
+shortDescription: The Directory's design contract — section ordering, sparse-data fallbacks, sector-spotlight rotation, editorial debt budget, projection use case, and what was cut
+content: concept.md
+tags:
+  - directory
+  - architecture
+  - editorial
+  - design-contract
+relatedConcepts:
+  - /hackathon/directory/directory-overview
+  - /hackathon/directory/map-goals-doc
+  - /hackathon/directory/sector-blurbs

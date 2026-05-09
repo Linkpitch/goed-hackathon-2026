@@ -1,0 +1,148 @@
+name: startup-owner-claim
+description: >
+  A claim of edit ownership over a startup, granted via email-domain match against the
+  startup's website. Tracks who claimed it, when, and which webapp-core user holds the
+  claim. Implements the first-claimer-gets-primary ownership policy: a founder whose
+  email domain matches a startup's website domain auto-gets edit rights if no active
+  primary claim exists; that primary owner can then grant rights to others.
+
+type: object
+
+properties:
+  id:
+    type: string
+    format: uuid
+    description: Primary key. Generated at insert time.
+
+  startup_id:
+    type: string
+    description: >
+      Foreign key to startups.id. Startup IDs are text slugs (e.g. "alcomy",
+      "limitbreak"), not UUIDs. Indexed — the primary access pattern is
+      "all claims for this startup."
+
+  user_id:
+    type: string
+    format: uuid
+    description: >
+      Foreign key to the webapp-core users table. The authenticated user who holds
+      this claim. Combined with startup_id, uniquely identifies an active claim
+      (enforced by partial unique index uq_startup_owner_claims_active).
+
+  email:
+    type: string
+    format: email
+    description: >
+      The email address the claiming user authenticated with at claim time. Stored
+      for audit — provides a human-readable record of which address triggered the
+      domain match, even if the user later changes their email.
+
+  email_domain:
+    type: string
+    description: >
+      The domain portion of the claiming email (e.g. "limitbreak.com"). Stored at
+      claim time, derived from email via split_part(email, '@', 2). Not recomputed
+      after insert — this is the domain that was matched at the moment of the claim.
+
+  website_domain:
+    type: string
+    description: >
+      The domain extracted from the startup's website URL at claim time (e.g.
+      "limitbreak.com"). Stored at claim time, derived from startup.website. Not
+      recomputed after insert — this is the domain that was matched at the moment
+      of the claim, even if the startup's website later changes.
+
+  claimed_at:
+    type: string
+    format: date-time
+    description: Timestamp when the claim was created. Set by the server at insert time; never updated.
+
+  is_primary:
+    type: boolean
+    description: >
+      Whether this is the primary (first) claim for the startup. The first user to
+      successfully claim a startup gets is_primary = true. Primary owners can grant
+      claims to other users (producing rows with is_primary = false). At most one
+      active primary claim per startup is enforced by partial unique index
+      uq_startup_owner_claims_primary.
+
+  granted_by_user_id:
+    type: string
+    format: uuid
+    description: >
+      The user_id of the primary owner who granted this claim. NULL for self-claims
+      (where the user's email domain matched the startup's website domain directly).
+      Populated when a primary owner explicitly adds another user as a co-owner.
+    nullable: true
+
+  revoked_at:
+    type: string
+    format: date-time
+    description: >
+      Timestamp when this claim was revoked. NULL means the claim is active. Set to
+      the current timestamp on revocation; the row is never deleted. Soft-revoke
+      preserves the audit trail and allows re-granting. Both partial unique indexes
+      filter on revoked_at IS NULL, so revoked rows do not count toward the
+      uniqueness constraints.
+    nullable: true
+
+required:
+  - id
+  - startup_id
+  - user_id
+  - email
+  - email_domain
+  - website_domain
+  - claimed_at
+  - is_primary
+
+x-indexes:
+  - name: uq_startup_owner_claims_active
+    type: partial_unique_index
+    columns: [startup_id, user_id]
+    where: "revoked_at IS NULL"
+    purpose: >
+      Prevents a user from holding more than one active claim on the same startup.
+      Revoked claims are excluded so a user can be re-granted access after revocation.
+    ddl: >
+      CREATE UNIQUE INDEX uq_startup_owner_claims_active
+        ON startup_owner_claims (startup_id, user_id)
+        WHERE revoked_at IS NULL;
+
+  - name: uq_startup_owner_claims_primary
+    type: partial_unique_index
+    columns: [startup_id]
+    where: "is_primary = true AND revoked_at IS NULL"
+    purpose: >
+      Enforces at most one active primary owner per startup. If the primary owner's
+      claim is revoked, a new primary can be designated (the uniqueness constraint
+      no longer blocks it).
+    ddl: >
+      CREATE UNIQUE INDEX uq_startup_owner_claims_primary
+        ON startup_owner_claims (startup_id)
+        WHERE is_primary = true AND revoked_at IS NULL;
+
+  - name: idx_startup_owner_claims_startup_id
+    type: btree
+    columns: [startup_id]
+    purpose: >
+      Supports the common query pattern "list all active claims for this startup"
+      used by claim-startup, list-startup-claims, and the admin claim-dispute pages.
+
+naming:
+  database: startup_owner_claim
+  api: startupOwnerClaim
+  frontend: StartupOwnerClaim
+  plural:
+    database: startup_owner_claims
+    api: startupOwnerClaims
+    frontend: StartupOwnerClaims
+
+dependencies:
+  - /webapp-core
+
+examples:
+  - file: example-domain-match.json
+    description: A self-claim by a founder whose email domain matches the startup's website domain. is_primary = true, granted_by_user_id = null.
+  - file: example-granted.json
+    description: A secondary claim added by an existing primary owner. is_primary = false, granted_by_user_id populated.

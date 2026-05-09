@@ -1,0 +1,462 @@
+---
+title: Utah Startup Map — Utah Startup State
+description: Full-bleed map of Utah's startup ecosystem. Pan, zoom, focus pins, share the view as a URL or QR code. Optional presenter mode for projection at investor events.
+raw: true
+dependencies:
+  libs:
+    - /hackathon/api/api.js
+    - /hackathon/ui-shared/theme.js
+    - /webapp-core/webapp-core.js
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/directory/full-map.js
+    - /hackathon/directory/map-share-controls.js
+  external:
+    - https://unpkg.com/vue@3/dist/vue.global.prod.js
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Utah Startup Map — Utah Startup State</title>
+  <meta name="description" content="Full-bleed map of Utah's startup ecosystem. Pan, zoom, share the view, presenter mode for events.">
+
+  <meta name="webapp-core-app" content="hackathon">
+
+  {{ .dependenciesImportMap }}
+
+  <!-- Theme tokens are injected by /hackathon/ui-shared/theme.js's applyTheme() side effect on load. -->
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      background: var(--bg, #0D192D);
+      color: var(--text, #ffffff);
+      font-family: var(--font-family-base, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+      font-size: var(--font-size-base, 18px);
+      line-height: var(--line-height-base, 1.6);
+      min-height: 100vh;
+    }
+    [v-cloak] { display: none; }
+
+    /* ============================================================
+       Layout modes — driven by ?mode=presenter in the URL.
+       ============================================================
+       Per spec Q10 (answered: option c):
+       - Default mode: render inside <hackathon-page-shell> for nav +
+         brand. Map fills the shell content area.
+       - Presenter mode: bypass the shell entirely and render the
+         map full-bleed at 100vw × 100vh — chrome stripped, no header,
+         no footer. The two render branches in the template below are
+         conditional on `presenter`.
+    */
+
+    /* Default-mode shell tweaks: kill the page-shell's default
+       65px section-rhythm so the map sits flush against header/footer
+       and gets as much vertical room as possible. The shell's other
+       chrome (header + footer + brand background) stays in place. */
+    .map-shelled {
+      --hackathon-page-shell-section-rhythm: 0px;
+      --hackathon-page-shell-padding-x: 0px;
+      --hackathon-page-shell-max-width: none;
+    }
+    .map-shelled .map-frame {
+      /* Fill the available shell content height. The shell sets
+         min-height: 100vh on :host with header + footer pushing the
+         content slot in between; we use 75vh as a sensible target
+         that keeps the header visible and gives the map dominant
+         visual weight without forcing the user to scroll past the
+         footer to see anything else. */
+      width: 100%;
+      height: 75vh;
+      min-height: 480px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Presenter mode: shell-free full-bleed. The body becomes the
+       map container, and we lock scroll so the spectacle doesn't get
+       broken by accidental wheel input. */
+    .map-presenter {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .map-presenter .map-frame {
+      position: absolute;
+      inset: 0;
+    }
+
+    /* The map element itself fills its frame. */
+    .map-frame > full-map {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* ----- Overlay controls (only visible in default mode) ----- */
+    .map-overlay-share {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      z-index: 10;
+    }
+    .map-overlay-browse {
+      position: absolute;
+      bottom: 16px;
+      right: 16px;
+      z-index: 10;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(13, 25, 45, 0.85);
+      color: var(--brand-green, #11DF81);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      text-decoration: none;
+      font-size: 0.8rem;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+    .map-overlay-browse:hover {
+      background: rgba(13, 25, 45, 0.95);
+      color: var(--brand-green-light, #A3F0AE);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Vue mount root. The page chooses one of two render modes
+       (presenter vs shelled) via v-if. The presenter branch
+       intentionally does NOT use <hackathon-page-shell>: the spec
+       calls for full-bleed, no chrome. -->
+  <div id="app" v-cloak>
+
+    <!-- =================== Presenter mode ===================
+         No shell, no overlay controls, no nav. The map fills the
+         viewport. A document-level keydown + pointerdown listener
+         (registered in JS) exits presenter mode on any user gesture. -->
+    <div v-if="presenter" class="map-presenter">
+      <div class="map-frame">
+        <full-map
+          :center="center"
+          :zoom="zoom"
+          :sector="sector"
+          :focus-slug="focusSlug"
+          :presenter="true"
+          @view-change="onViewChange"
+        ></full-map>
+      </div>
+    </div>
+
+    <!-- =================== Default mode ===================
+         Page-shell on; map fills a tall content frame. Share
+         controls overlay top-right; "Open in Browse →" affordance
+         bottom-right. -->
+    <hackathon-page-shell
+      v-else
+      current-page="directory"
+      class="map-shelled"
+    >
+      <div class="map-frame">
+        <full-map
+          :center="center"
+          :zoom="zoom"
+          :sector="sector"
+          :focus-slug="focusSlug"
+          :presenter="false"
+          @view-change="onViewChange"
+        ></full-map>
+
+        <map-share-controls
+          class="map-overlay-share"
+          :current-url="currentUrl"
+          @presenter-toggle="onPresenterToggle"
+        ></map-share-controls>
+
+        <!-- "Open in Browse →" — passes sector only (per spec Q11).
+             We don't translate map bbox into city filters because
+             list-startups uses an exact-string city filter, not a
+             geo-bbox filter. -->
+        <a
+          class="map-overlay-browse"
+          :href="openInBrowseHref"
+        >Open in Browse →</a>
+      </div>
+    </hackathon-page-shell>
+  </div>
+
+  <!-- Vue (production build). Front matter declares it under
+       dependencies.external for the dep graph; this <script> tag is
+       what actually loads the global before the inline module runs. -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+
+  <script type="module">
+    import { applyTheme } from '/hackathon/ui-shared/theme.js';
+    applyTheme();
+  </script>
+  <script type="module" src="/webapp-core/webapp-core.js"></script>
+
+  <!-- Custom-element bundles. Declaring them in front matter feeds
+       the import map and dep graph but does NOT load them — these
+       <script type="module"> tags are what register the elements. -->
+  <script type="module" src="/hackathon/ui-shared/hackathon-page-shell.js"></script>
+  <script type="module" src="/hackathon/directory/full-map.js"></script>
+  <script type="module" src="/hackathon/directory/map-share-controls.js"></script>
+
+  <script type="module">
+    import api from '/hackathon/api/api.js';
+
+    const { createApp } = Vue;
+
+    // ============================================================
+    // URL <-> state contract
+    // ============================================================
+    //
+    // Map state lives entirely in query params so any URL is a
+    // shareable map view. The map page is the canonical bearer of
+    // the four-goal contract from map-goals-doc:
+    //   spectacle / density / spatial discovery / shareability.
+    //
+    // Param shape:
+    //   center    "lat,lng"  optional — initial map center
+    //   zoom      number     optional — initial zoom level
+    //   sector    string     optional — single sector filter
+    //                          (one of the 7 closed-enum values)
+    //   focus     string     optional — startup slug to focus
+    //                          (full-map opens its popup on mount)
+    //   mode      "presenter"|absent — presenter mode toggle
+
+    function parseCenter(s) {
+      if (!s) return null;
+      const m = String(s).split(',');
+      if (m.length !== 2) return null;
+      const lat = parseFloat(m[0]);
+      const lng = parseFloat(m[1]);
+      if (Number.isNaN(lat) || Number.isNaN(lng)) return null;
+      return [lat, lng];
+    }
+
+    function readUrlState() {
+      const params = new URLSearchParams(window.location.search);
+      const zoomRaw = params.get('zoom');
+      const zoomNum = zoomRaw == null ? null : parseFloat(zoomRaw);
+      return {
+        center:    parseCenter(params.get('center')),
+        zoom:      Number.isFinite(zoomNum) ? zoomNum : null,
+        sector:    params.get('sector') || '',
+        focusSlug: params.get('focus')  || '',
+        presenter: params.get('mode')   === 'presenter',
+      };
+    }
+
+    function buildSearch({ center, zoom, sector, focusSlug, presenter }) {
+      const params = new URLSearchParams();
+      if (Array.isArray(center) && center.length === 2) {
+        // Trim coords to ~5 decimals — ~1m precision, plenty for map
+        // restore and keeps URLs short / shareable.
+        const fmt = (n) => Number(n).toFixed(5).replace(/\.?0+$/, '');
+        params.set('center', `${fmt(center[0])},${fmt(center[1])}`);
+      }
+      if (zoom != null && Number.isFinite(zoom)) {
+        // 2 decimals is overkill for zoom but matches Leaflet's
+        // fractional-zoom granularity.
+        params.set('zoom', String(Math.round(zoom * 100) / 100));
+      }
+      if (sector)    params.set('sector', sector);
+      if (focusSlug) params.set('focus',  focusSlug);
+      if (presenter) params.set('mode',   'presenter');
+      return params.toString();
+    }
+
+    function buildUrl(state) {
+      const qs = buildSearch(state);
+      return window.location.pathname + (qs ? '?' + qs : '');
+    }
+
+    // ============================================================
+
+    const app = createApp({
+      data() {
+        const initial = readUrlState();
+        return {
+          center:    initial.center,
+          zoom:      initial.zoom,
+          sector:    initial.sector,
+          focusSlug: initial.focusSlug,
+          presenter: initial.presenter,
+          // Debounced view-change writer.
+          _viewTimer: null,
+          // Single-shot exit listeners (presenter mode).
+          _exitListeners: null,
+        };
+      },
+      computed: {
+        // The current full URL, kept in sync with state. Handed to
+        // map-share-controls which uses it for "Share this view" /
+        // QR code generation.
+        currentUrl() {
+          // Use the location origin so the QR + share URLs are
+          // absolute (a copied URL needs to work outside the current
+          // tab).
+          const origin = window.location.origin || '';
+          const qs = buildSearch({
+            center:    this.center,
+            zoom:      this.zoom,
+            sector:    this.sector,
+            focusSlug: this.focusSlug,
+            presenter: this.presenter,
+          });
+          return origin + window.location.pathname + (qs ? '?' + qs : '');
+        },
+        // "Open in Browse →" deep-link. Per spec Q11: pass sector
+        // only. Don't try to translate map bbox into city filters —
+        // list-startups uses an exact-string city filter, not a
+        // geo-bbox filter, so any bbox→city translation would either
+        // be wrong or only match a handful of curated cities.
+        openInBrowseHref() {
+          const params = new URLSearchParams();
+          if (this.sector) params.set('sector', this.sector);
+          const qs = params.toString();
+          return '/hackathon/directory/browse' + (qs ? '?' + qs : '');
+        },
+      },
+      watch: {
+        presenter(now, was) {
+          if (now && !was) {
+            this.attachPresenterExit();
+          } else if (!now && was) {
+            this.detachPresenterExit();
+          }
+        },
+      },
+      methods: {
+        // full-map emits view-change (debounced internally per its
+        // spec) on pan/zoom. Our spec says debounce ~500ms at the page
+        // level too — we do an additional layer here so that the URL
+        // doesn't rewrite on every Leaflet animation frame even if the
+        // component happens to forward them.
+        //
+        // Coordinate-order contract on this page: state.center is
+        // ALWAYS [lat, lng] — matches both readUrlState() (which parses
+        // the "lat,lng" URL string in that order) and buildSearch()
+        // (which writes "lat,lng" back). full-map emits its event
+        // center as native MapLibre [lng, lat], so we swap on entry.
+        onViewChange(ev) {
+          const d = (ev && ev.detail) || {};
+          if (Array.isArray(d.center) && d.center.length === 2) {
+            const [lng, lat] = d.center;
+            this.center = [lat, lng];
+          }
+          if (typeof d.zoom === 'number') {
+            this.zoom = d.zoom;
+          }
+          if (this._viewTimer) clearTimeout(this._viewTimer);
+          this._viewTimer = setTimeout(() => this.syncUrl(), 500);
+        },
+        // map-share-controls emits presenter-toggle when the user
+        // taps the "Presenter" button.
+        onPresenterToggle() {
+          this.presenter = !this.presenter;
+          this.syncUrl();
+        },
+        syncUrl() {
+          const url = buildUrl({
+            center:    this.center,
+            zoom:      this.zoom,
+            sector:    this.sector,
+            focusSlug: this.focusSlug,
+            presenter: this.presenter,
+          });
+          window.history.replaceState({}, '', url);
+        },
+
+        // ---- Presenter exit ----
+        // Per spec Q12: a single keypress OR pointerdown anywhere
+        // exits presenter mode. The map's auto-pan is component-
+        // driven, so any user gesture is unambiguously an exit
+        // signal. Attach listeners ONLY while in presenter mode and
+        // self-detach on first fire (single-shot).
+        attachPresenterExit() {
+          if (this._exitListeners) return; // already attached
+          const exit = (ev) => {
+            // Don't capture the click that activated the toggle —
+            // a small grace period (and the fact that we attach in
+            // a microtask after the watcher fires) means the toggle
+            // click is finished before the listener arms. Belt-and-
+            // suspenders: ignore synthetic-feeling events we may
+            // have just fired.
+            this.presenter = false;
+            this.syncUrl();
+          };
+          // Defer attachment until the next tick so the toggle's
+          // own pointerdown / keydown that flipped us into presenter
+          // doesn't immediately flip us back out.
+          const attachIn = () => {
+            window.addEventListener('keydown',     exit, { once: true });
+            window.addEventListener('pointerdown', exit, { once: true });
+          };
+          this._exitListeners = exit;
+          // Wait one tick after the DOM settles to avoid the
+          // toggling-event re-firing on us.
+          setTimeout(attachIn, 0);
+        },
+        detachPresenterExit() {
+          if (!this._exitListeners) return;
+          // The listeners are { once: true }; if they haven't fired
+          // yet (because the user toggled out via another path —
+          // e.g. a re-rendered share-controls) we still want them
+          // gone so they don't fire later on an unrelated keypress.
+          window.removeEventListener('keydown',     this._exitListeners);
+          window.removeEventListener('pointerdown', this._exitListeners);
+          this._exitListeners = null;
+        },
+
+        // popstate (back/forward) — re-read state from the URL so
+        // browser navigation through history matches what the user
+        // sees. Without this, hitting Back leaves the map at its
+        // current state but the URL changes underneath.
+        onPopState() {
+          const next = readUrlState();
+          this.center    = next.center;
+          this.zoom      = next.zoom;
+          this.sector    = next.sector;
+          this.focusSlug = next.focusSlug;
+          this.presenter = next.presenter;
+        },
+      },
+      mounted() {
+        if (this.presenter) {
+          this.attachPresenterExit();
+        }
+        window.addEventListener('popstate', this.onPopState);
+      },
+      beforeUnmount() {
+        this.detachPresenterExit();
+        window.removeEventListener('popstate', this.onPopState);
+        if (this._viewTimer) clearTimeout(this._viewTimer);
+      },
+    });
+
+    // Custom elements: hackathon-* family + the unprefixed directory
+    // map components (full-map, map-share-controls).
+    app.config.compilerOptions.isCustomElement = (tag) => {
+      return tag.startsWith('hackathon-')
+        || tag === 'full-map'
+        || tag === 'map-share-controls';
+    };
+    app.mount('#app');
+  </script>
+</body>
+</html>

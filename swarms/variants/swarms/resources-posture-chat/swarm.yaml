@@ -1,0 +1,33 @@
+uri: /hackathon/variants/resources-posture-chat
+name: Resources — Posture & Chat
+description: |
+  Resources Navigator variant. Identity-first posture chips above the fold
+  (Just Starting / Growing / Raising / Scaling / Just Exploring) mapped to
+  hand-curated bundles, with a deterministic result list below and a sticky-
+  bottom structured-state chat input that mutates chip state via LLM. Chips
+  and chat manipulate the same filter state — both visible at all times, LLM
+  choices one-tap-correctable.
+
+  Full design brief lives in the sibling resources-plan swarm at
+  brainstorming/the-plan.md. The sibling resources-posture variant is the
+  chips-only half of the same idea, scaffolded as a contrast.
+
+  Planned members (scaffolded separately):
+    - index web page — hosts the page shell, owns the chip-filter state,
+      wires posture chips + result list + chat input together.
+    - posture-chip-grid web component — five tall, breathable, single-select
+      posture chips with one-line subheads; "Just Exploring" as a peer chip
+      and the implicit default.
+    - resource-result-list web component — deterministic result cards
+      rendered from chip-filter state. Standalone copy; explicitly not
+      shared with the sibling resources-posture variant (isolation is the
+      point).
+    - chip-chat-input web component — sticky-bottom chat input that emits
+      chip-state mutations via LLM, with brief animation + one-line receipt
+      of what changed.
+    - variant.yaml declaring {kind: resources, name: "Resources — Posture
+      & Chat", description, owner_email}.
+
+  Dependencies (informational, not declared):
+    - /hackathon/ui-shared (theme tokens + page shell)
+    - /hackathon/api (resources data, chat-driven chip-state inference)

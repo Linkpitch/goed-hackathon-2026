@@ -1,0 +1,4 @@
+kind: resources
+name: "Resources — Posture & Chat"
+description: "Identity-first posture chips above the fold, deterministic result list below, and a sticky-bottom chat input that mutates chip state via LLM — both visible at all times."
+owner_email: hackathon@goeo.utah.gov

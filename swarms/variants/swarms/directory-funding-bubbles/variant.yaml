@@ -1,0 +1,4 @@
+kind: directory
+name: "Funding Bubbles"
+description: "Bubble chart sized by funding_total_usd, colored by sector. Investor-legible at a glance."
+owner_email: hackathon@goeo.utah.gov

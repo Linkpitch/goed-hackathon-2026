@@ -1,0 +1,863 @@
+---
+title: Resources — Posture & Chat
+description: Identity-first posture chips with a sticky-bottom chat input that mutates chip state — both visible at all times, every LLM choice one-tap-correctable.
+raw: true
+dependencies:
+  libs:
+    - /hackathon/ui-shared/theme.js
+    - /hackathon/api/api.js
+    - /webapp-core/webapp-core.js
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-empty-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+    - /hackathon/variants/resources-posture-chat/posture-chip-grid.js
+    - /hackathon/variants/resources-posture-chat/resource-result-list.js
+    - /hackathon/variants/resources-posture-chat/chip-chat-input.js
+  external:
+    - https://unpkg.com/vue@3/dist/vue.global.prod.js
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Resources — Posture & Chat</title>
+  <meta name="description" content="Identity-first posture chips with a sticky-bottom chat input that mutates chip state — both visible at all times.">
+
+  <meta name="webapp-core-app" content="hackathon">
+
+  <!--
+    Import map for this page's declared dependencies. REQUIRED because we
+    load individual component bundles below (not a self-contained swarm
+    bundle), and those bundles use bare specifiers like
+    `alera--shared-js--lit` for cross-swarm imports. Without this tag the
+    page renders blank with a "Failed to resolve module specifier" console
+    error. The {{ .dependenciesImportMap }} template variable is one of
+    the few that still renders even when `raw: true` is set, and it MUST
+    come BEFORE any <script type="module"> tag.
+  -->
+  {{ .dependenciesImportMap }}
+
+  <!-- Theme tokens applied to :root via the theme lib's applyTheme()
+       side effect. Imported here so tokens resolve before components
+       render. Components also fall back to literal hex values
+       (var(--token, #fallback)) if the import is delayed. -->
+  <script type="module">
+    import { applyTheme } from '/hackathon/ui-shared/theme.js';
+    applyTheme();
+  </script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg, #0d192d);
+      color: var(--text, #ffffff);
+      font-family: var(--font-family-base, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+      font-size: var(--font-size-base, 18px);
+      line-height: 1.55;
+    }
+
+    [v-cloak] { display: none; }
+
+    /* ── Above-the-fold stage: identity by posture ──────────────────
+       The brief calls for "a full-screen-tall section with one
+       decision in it" — breathable, single-select, scrollable on
+       mobile. We give it min-height: 100vh on roomy viewports and
+       collapse gracefully on short screens. */
+    .rpc-stage {
+      min-height: clamp(540px, 92vh, 920px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 32px;
+      padding: 32px 0 56px 0;
+    }
+
+    /* ── Page intro / eyebrow ─────────────────────────────────────── */
+    .rpc-intro {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-width: 56ch;
+    }
+    .rpc-intro__eyebrow {
+      margin: 0;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--text, #ffffff);
+    }
+    .rpc-intro__eyebrow::before { content: '/ '; opacity: 0.7; }
+    .rpc-intro__eyebrow::after  { content: ' /'; opacity: 0.7; }
+
+    .rpc-intro__title {
+      margin: 0;
+      font-size: clamp(2rem, 5.6vw, 3.5rem);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.01em;
+      color: var(--text, #ffffff);
+      text-transform: uppercase;
+    }
+    .rpc-intro__lede {
+      margin: 0;
+      color: var(--text-muted, #a8b2d1);
+      font-size: 1.05rem;
+      line-height: 1.55;
+      max-width: 52ch;
+    }
+
+    /* ── Posture-chip-grid sizing ─────────────────────────────────── */
+    posture-chip-grid {
+      display: block;
+      width: 100%;
+    }
+
+    /* ── Active-chip strip (identity / region / industry chips that
+       chat populated) — visible above the result region so the user
+       always sees what produced the list. ─────────────────────────── */
+    .rpc-active {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 0 0 20px 0;
+      padding: 0;
+      list-style: none;
+    }
+    .rpc-active__chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px 5px 14px;
+      border-radius: 9999px;
+      background: rgba(17, 223, 129, 0.12);
+      border: 1px solid rgba(17, 223, 129, 0.35);
+      color: var(--brand-green, #11df81);
+      font-size: 0.78rem;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+    .rpc-active__dim {
+      font-size: 0.62rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      opacity: 0.85;
+    }
+    .rpc-active__sep { opacity: 0.55; }
+    .rpc-active__remove {
+      appearance: none;
+      background: transparent;
+      border: 0;
+      cursor: pointer;
+      color: inherit;
+      padding: 0;
+      margin-left: 4px;
+      width: 16px;
+      height: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.7;
+      border-radius: 9999px;
+    }
+    .rpc-active__remove:hover { opacity: 1; }
+    .rpc-active__remove:focus-visible {
+      outline: 2px solid var(--brand-green, #11df81);
+      outline-offset: 2px;
+    }
+
+    /* ── All-caps + letter-spaced + brand-green section heading,
+       per style guide §2 ("UTAH'S STARTUP COMMUNITY" pattern). ────── */
+    .rpc-section-head {
+      margin: 8px 0 16px 0;
+      color: var(--brand-green, #11df81);
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      line-height: 1.3;
+    }
+    .rpc-section-head__count {
+      color: var(--text-muted, #a8b2d1);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: none;
+      font-size: 0.85rem;
+      margin-left: 8px;
+    }
+
+    /* ── Results region ───────────────────────────────────────────── */
+    .rpc-results {
+      /* Pad the bottom so the sticky chat overlay never covers the
+         last result card. ~140px clears the chat plus its safe-area. */
+      padding-bottom: 140px;
+    }
+    .rpc-state {
+      display: block;
+      max-width: 640px;
+      margin: 0 auto;
+    }
+
+    /* ── Sticky-bottom chat overlay ───────────────────────────────── */
+    .rpc-chat-sticky {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 50;
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)) 16px;
+      background: linear-gradient(
+        to top,
+        var(--bg, #0d192d) 70%,
+        rgba(13, 25, 45, 0)
+      );
+      pointer-events: none; /* let the inner element own pointer events */
+    }
+    .rpc-chat-sticky > chip-chat-input {
+      pointer-events: auto;
+      display: block;
+      max-width: 820px;
+      margin: 0 auto;
+    }
+
+    /* ── Light/Empty fallback chip-chat input (renders only if the
+       <chip-chat-input> custom element fails to upgrade). ─────────── */
+    .rpc-chat-fallback {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 10px 12px;
+      background: var(--bg-elevated, #1a2540);
+      border: 1px solid var(--border, #374355);
+      border-radius: 9999px;
+      color: var(--text-muted, #a8b2d1);
+      font-size: 0.95rem;
+      pointer-events: auto;
+    }
+    .rpc-chat-fallback__input {
+      flex: 1;
+      background: transparent;
+      border: 0;
+      color: var(--text, #ffffff);
+      font: inherit;
+      padding: 8px 12px;
+    }
+    .rpc-chat-fallback__input::placeholder { color: var(--text-muted, #a8b2d1); }
+    .rpc-chat-fallback__input:focus { outline: none; }
+    .rpc-chat-fallback__btn {
+      appearance: none;
+      cursor: pointer;
+      background: var(--brand-green, #11df81);
+      color: var(--bg, #0d192d);
+      border: 0;
+      border-radius: 9999px;
+      padding: 8px 18px;
+      font: inherit;
+      font-weight: 700;
+      font-size: 0.85rem;
+      letter-spacing: 0.04em;
+    }
+    .rpc-chat-fallback__btn:hover { background: var(--brand-green-light, #a3f0ae); }
+
+    /* ── Chat receipt (one-line "Set: X, Y, Z" line) ──────────────── */
+    .rpc-chat-receipt {
+      max-width: 820px;
+      margin: 0 auto 6px auto;
+      padding: 4px 12px;
+      color: var(--text-muted, #a8b2d1);
+      font-size: 0.78rem;
+      letter-spacing: 0.04em;
+      text-align: center;
+      pointer-events: none;
+    }
+    .rpc-chat-receipt strong {
+      color: var(--brand-green, #11df81);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-right: 6px;
+      font-size: 0.7rem;
+    }
+  </style>
+</head>
+<body>
+
+<hackathon-page-shell id="app" current-page="resources" v-cloak>
+
+  <!-- ── Above the fold: identity-by-posture ─────────────────────── -->
+  <section class="rpc-stage">
+    <div class="rpc-intro">
+      <p class="rpc-intro__eyebrow">Find what's right for your business</p>
+      <h1 class="rpc-intro__title">Where are you?</h1>
+      <p class="rpc-intro__lede">
+        Pick what fits — we'll show the Utah programs, capital, and
+        people built for that moment. Not sure? "Just exploring" is the
+        honest answer; you'll see a curated mix that spans the whole
+        ecosystem.
+      </p>
+    </div>
+
+    <posture-chip-grid
+      :selected-posture="state.posture"
+      @posture-change="onPostureChange"
+    ></posture-chip-grid>
+  </section>
+
+  <!-- ── Active-chip strip (chat-driven secondary chips) ─────────── -->
+  <ul
+    v-if="activeSecondaryChips.length > 0"
+    class="rpc-active"
+    aria-label="Filters added by chat"
+  >
+    <li
+      v-for="chip in activeSecondaryChips"
+      :key="chip.dimension + ':' + chip.value"
+      class="rpc-active__chip"
+    >
+      <span class="rpc-active__dim">{{ chip.dimension }}</span>
+      <span class="rpc-active__sep">·</span>
+      <span>{{ chip.label }}</span>
+      <button
+        type="button"
+        class="rpc-active__remove"
+        :aria-label="'Remove ' + chip.label + ' filter'"
+        @click="removeChip(chip)"
+      >
+        <svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M2 2 L10 10 M10 2 L2 10"/>
+        </svg>
+      </button>
+    </li>
+  </ul>
+
+  <!-- ── Results section heading ─────────────────────────────────── -->
+  <h2 class="rpc-section-head">
+    {{ resultsHeading }}
+    <span v-if="!resultsLoading && !resultsError && resources.length > 0" class="rpc-section-head__count">
+      {{ resources.length }}{{ total > resources.length ? ' of ' + total : '' }} result{{ resources.length === 1 ? '' : 's' }}
+    </span>
+  </h2>
+
+  <!-- ── Results region (deterministic — chip-state in, list out) ── -->
+  <section class="rpc-results">
+    <div v-if="resultsLoading" class="rpc-state">
+      <hackathon-loading-state variant="skeleton" lines="6"></hackathon-loading-state>
+    </div>
+
+    <div v-else-if="resultsError" class="rpc-state">
+      <hackathon-error-state
+        title="Couldn't load resources"
+        :message="resultsError"
+        retryable
+        @retry-click="reloadResources"
+      ></hackathon-error-state>
+    </div>
+
+    <div v-else-if="resources.length === 0" class="rpc-state">
+      <hackathon-empty-state
+        title="No matches yet"
+        description="Try a different posture above, or tell the chat a bit about what you're working on."
+        icon="search"
+      ></hackathon-empty-state>
+    </div>
+
+    <resource-result-list
+      v-else
+      :resources="resources"
+      :posture="state.posture"
+    ></resource-result-list>
+  </section>
+
+  <!-- ── Sticky-bottom chat input ────────────────────────────────── -->
+  <div class="rpc-chat-sticky">
+    <p v-if="chatReceipt" class="rpc-chat-receipt" aria-live="polite">
+      <strong>Set</strong>{{ chatReceipt }}
+    </p>
+    <chip-chat-input
+      :pending="chatPending"
+      placeholder="Tell us about you, or what you need…"
+      @chat-submit="onChatSubmit"
+    ></chip-chat-input>
+  </div>
+
+</hackathon-page-shell>
+
+<!-- ─── External: Vue (production build) ─────────────────────────── -->
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+
+<!--
+  Loading order matters. Each <script type="module"> tag below actually
+  fetches + executes the bundle, which is what registers the custom
+  element or runs the lib's side effects. Front-matter declarations
+  alone load NOTHING — the import map only resolves bare specifiers
+  for code that's already importing them.
+
+  Side-effect libs first (theme was loaded inline in <head>):
+    - api: registers globalThis-keyed handles used by variant components
+    - webapp-core: provides session-staleness wiring for header chrome
+  Then the page shell (which transitively loads site-header / footer),
+  then the shared state components, then this variant's three private
+  components.
+-->
+<script type="module">import '/hackathon/api/api.js';</script>
+<script type="module" src="/webapp-core/webapp-core.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-page-shell.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-loading-state.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-empty-state.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-error-state.js"></script>
+<script type="module" src="/hackathon/variants/resources-posture-chat/posture-chip-grid.js"></script>
+<script type="module" src="/hackathon/variants/resources-posture-chat/resource-result-list.js"></script>
+<script type="module" src="/hackathon/variants/resources-posture-chat/chip-chat-input.js"></script>
+
+<script type="module">
+  // ════════════════════════════════════════════════════════════════════
+  //  Resources — Posture & Chat: page-level state, persistence, wiring
+  // ════════════════════════════════════════════════════════════════════
+  //
+  // Architecture (per the design brief at
+  // /hackathon/variants/resources-plan/brainstorming/the-plan.md):
+  //
+  //  • Single source of truth for chip-filter state lives on this page.
+  //  • Posture chips and the chat input both mutate the same state.
+  //  • Result list re-renders deterministically from state via
+  //    api.resources.list(filters). The LLM never generates results —
+  //    only chip-state. That makes every LLM choice one-tap-correctable.
+  //
+  // The state shape:
+  //   {
+  //     posture:      'just-starting' | 'growing' | 'raising' | 'scaling' | null
+  //                   (null === implicit "Just Exploring" default)
+  //     demographics: ResourceTargetDemographic[]   — chat-driven, multi-select
+  //     regions:      ResourceRegionServed[]        — chat-driven, multi-select
+  //     industries:   ResourceIndustryFocus[]       — chat-driven, multi-select
+  //   }
+  //
+  // The api lib registers itself on globalThis as a side effect; we use
+  // that handle here instead of an `import` because this script also
+  // runs as a module and we want a single shared instance.
+
+  import api from '/hackathon/api/api.js';
+
+  const { createApp } = Vue;
+
+  // ─────────────────────────────────────────────────────────────────
+  //  Posture → ListResourcesInput mapping  (v1, hand-curated bundles)
+  // ─────────────────────────────────────────────────────────────────
+  //
+  // The "hand-curated bundle" idea is editorial — long-term these bundles
+  // live in a CMS (or as a structured table the editorial team owns).
+  // For v1 we hard-code the posture → filter shape inline so designers
+  // can iterate by editing this file. Reasonable starter values per the
+  // design brief:
+  //
+  //   Just Starting → very early-stage filter
+  //   Growing       → early operating filter
+  //   Raising       → fundraising-leaning filter (equity OR accelerator/incubator)
+  //   Scaling       → late-stage filter
+  //   Just Exploring → no filter (curated browse)
+  //
+  // NOTE on Raising: the editorial intent is "equity funding OR
+  // accelerator OR incubator" (an OR across two dimensions). The
+  // current /hackathon/api/list-resources routine ANDs across keys but
+  // ORs *within* an array on a single key — meaning we can't express
+  // a true cross-key OR in a single request without server changes.
+  // Until then we approximate by widening the single-key arrays:
+  // we pass `service_type: ['accelerator', 'incubator']` AND
+  // `funding_type: ['equity']`, accepting that the AND between them
+  // narrows the bundle. Future fix: a `chat-to-chip-state` /
+  // `compute-bundle` endpoint that resolves bundles server-side.
+  const POSTURE_TO_FILTER = Object.freeze({
+    'just-starting':  { target_stage: ['idea', 'pre-seed'] },
+    'growing':        { target_stage: ['early', 'seed'] },
+    'raising':        {
+      service_type: ['accelerator', 'incubator'],
+      funding_type: ['equity'],
+    },
+    'scaling':        { target_stage: ['growth', 'late'] },
+    'just-exploring': {}, // implicit default; null posture maps here
+  });
+
+  // ─────────────────────────────────────────────────────────────────
+  //  Pretty-printers for the active-chip strip
+  // ─────────────────────────────────────────────────────────────────
+
+  const DEMOGRAPHIC_LABEL = {
+    'women': 'Women-owned',  'veteran': 'Veteran-owned', 'minority': 'Minority-owned',
+    'latino': 'Latino', 'black': 'Black', 'native': 'Native American',
+    'aapi': 'AAPI', 'pacific-islander': 'Pacific Islander',
+    'lgbtq': 'LGBTQ+', 'new-american': 'New American',
+    'student': 'Student', 'youth': 'Youth', 'rural': 'Rural',
+  };
+  const REGION_LABEL = {
+    'wasatch-front': 'Wasatch Front', 'northern-utah': 'Northern Utah',
+    'southern-utah': 'Southern Utah', 'central-utah': 'Central Utah',
+    'eastern-utah':  'Eastern Utah',  'uinta-basin':   'Uinta Basin',
+    'bear-lake':     'Bear Lake',     'san-juan':      'San Juan',
+    'statewide':     'Statewide',     'national':      'National',
+  };
+  const INDUSTRY_LABEL = {
+    'aerospace-defense': 'Aerospace & defense', 'agriculture': 'Agriculture',
+    'arts-entertainment': 'Arts & entertainment', 'bio': 'Bio',
+    'construction': 'Construction', 'consumer': 'Consumer', 'cpg': 'CPG',
+    'cybersecurity': 'Cybersecurity', 'education': 'Education',
+    'energy': 'Energy', 'film': 'Film', 'financial-services': 'Financial services',
+    'fintech': 'Fintech', 'healthcare-life-sciences': 'Healthcare',
+    'hospitality-food': 'Hospitality & food', 'manufacturing': 'Manufacturing',
+    'medtech': 'Medtech', 'outdoor-rec': 'Outdoor recreation',
+    'retail-ecommerce': 'Retail / ecommerce', 'service-trades': 'Service trades',
+    'software-it': 'Software / IT', 'tourism': 'Tourism',
+  };
+  const POSTURE_LABEL = {
+    'just-starting': 'Just Starting',  'growing': 'Growing',
+    'raising': 'Raising',              'scaling': 'Scaling',
+    'just-exploring': 'Just Exploring',
+  };
+
+  function labelFor(table, value) {
+    if (!value) return '';
+    return table[value] || value.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  //  STUB: chat → chip-state mutation
+  // ─────────────────────────────────────────────────────────────────
+  //
+  //  ⚠️  THIS IS A V1 STUB — REPLACE WHEN THE API EXPOSES A REAL ROUTINE.
+  //
+  //  Real wiring will call something like:
+  //      api.resources.chatToChipState({ message, currentState })
+  //  routed to /hackathon/api/chat-to-chip-state (NOT YET BUILT). That
+  //  endpoint will run an LLM with the demographics / regions /
+  //  industries / postures vocabularies as a tool schema and return
+  //  { nextState, receipt }.
+  //
+  //  Until that exists, this function does naive lowercased keyword
+  //  matching against the same vocabularies. It's deliberately dumb so
+  //  the demo flow is testable end-to-end without backend work, and so
+  //  bugs in this stub never get mistaken for the production behavior.
+  //
+  //  Replacement contract (so swapping it is mechanical):
+  //      input:  { message: string, currentState: ChipState }
+  //      output: { nextState: ChipState, receipt: string }
+  //  Both modes preserve set-not-replace semantics on the multi-select
+  //  arrays (demographics / regions / industries) — explicit "remove"
+  //  language is out of scope for v1 stub and for v1 server.
+  const POSTURE_KEYWORDS = [
+    { posture: 'just-starting', words: ['just starting', 'idea stage', 'just an idea', 'pre-seed', 'preseed', 'starting out', 'incorporate', 'forming'] },
+    { posture: 'growing',       words: ['growing', 'getting customers', 'first customers', 'hiring', 'seed stage', 'early stage', 'early-stage', 'working capital'] },
+    { posture: 'raising',       words: ['raising', 'investors', 'investor', 'venture', ' vc ', 'equity', 'angel', 'accelerator', 'incubator', 'pitch'] },
+    { posture: 'scaling',       words: ['scaling', 'scale up', 'late stage', 'late-stage', 'growth stage', 'growth-stage', 'export', 'international'] },
+    { posture: 'just-exploring',words: ['exploring', 'browsing', 'just looking', 'curious', 'not sure'] },
+  ];
+  const DEMOGRAPHIC_KEYWORDS = {
+    'women': ['woman', 'women', 'women-owned', 'female founder', 'female-owned'],
+    'veteran': ['vet ', 'veteran', 'military', 'service member'],
+    'minority': ['minority', 'minority-owned', 'mbe'],
+    'latino': ['latino', 'latina', 'latinx', 'hispanic'],
+    'black': ['black founder', 'black-owned', 'african american', 'african-american'],
+    'native': ['native american', 'indigenous', 'tribal'],
+    'aapi': ['aapi', 'asian american', 'asian-american'],
+    'pacific-islander': ['pacific islander', 'polynesian', 'samoan', 'tongan'],
+    'lgbtq': ['lgbtq', 'lgbt', 'queer', 'gay-owned'],
+    'new-american': ['immigrant', 'new american', 'refugee'],
+    'student': ['student', 'undergrad', 'in school'],
+    'youth': ['youth', 'teen', 'young entrepreneur'],
+    'rural': ['rural', 'small town', 'farm', 'ranch'],
+  };
+  const REGION_KEYWORDS = {
+    'wasatch-front': ['wasatch front', 'salt lake', 'slc', 'provo', 'orem', 'lehi', 'ogden', 'park city'],
+    'northern-utah': ['northern utah', 'logan', 'cache valley', 'brigham city'],
+    'southern-utah': ['southern utah', 'st george', "st. george", 'cedar city', 'kanab'],
+    'central-utah':  ['central utah', 'nephi', 'richfield', 'manti'],
+    'eastern-utah':  ['eastern utah', 'price', 'moab', 'green river'],
+    'uinta-basin':   ['uinta basin', 'vernal', 'roosevelt'],
+    'bear-lake':     ['bear lake', 'garden city'],
+    'san-juan':      ['san juan', 'blanding', 'monticello'],
+    'statewide':     ['statewide', 'all of utah', 'across utah'],
+  };
+  const INDUSTRY_KEYWORDS = {
+    'aerospace-defense': ['aerospace', 'defense', 'aviation'],
+    'agriculture': ['agriculture', 'farming', 'agtech', 'ag-tech', 'ranching'],
+    'arts-entertainment': ['arts', 'entertainment', 'creator'],
+    'bio': ['biotech', ' bio ', 'biology', 'genomics'],
+    'construction': ['construction', 'contractor', 'building'],
+    'consumer': ['consumer brand', 'd2c', 'dtc'],
+    'cpg': ['cpg', 'consumer packaged goods', 'food brand'],
+    'cybersecurity': ['cyber', 'cybersecurity', 'infosec', 'security software'],
+    'education': ['edtech', 'education', 'school'],
+    'energy': ['energy', 'cleantech', 'solar', 'oil and gas', 'oil & gas'],
+    'film': ['film', 'movie', 'production'],
+    'financial-services': ['financial services', 'wealth management'],
+    'fintech': ['fintech', 'payments', 'banking'],
+    'healthcare-life-sciences': ['healthcare', 'health care', 'health-care', 'medical'],
+    'hospitality-food': ['restaurant', 'hospitality', 'food service', 'cafe'],
+    'manufacturing': ['manufacturing', 'manufacturer', 'factory'],
+    'medtech': ['medtech', 'medical device', 'devices'],
+    'outdoor-rec': ['outdoor', 'recreation', 'ski', 'climbing', 'cycling'],
+    'retail-ecommerce': ['retail', 'ecommerce', 'e-commerce', 'shop'],
+    'service-trades': ['plumbing', 'hvac', 'service trade', 'service trades', 'electrician'],
+    'software-it': ['software', 'saas', 'b2b software', 'app', 'web app', 'platform'],
+    'tourism': ['tourism', 'tourist', 'travel'],
+  };
+
+  function inferStateFromMessage(message, currentState) {
+    const msg = (' ' + (message || '').toLowerCase() + ' ');
+    if (!msg.trim()) return { nextState: currentState, receipt: '' };
+
+    const next = {
+      posture: currentState.posture,
+      demographics: [...currentState.demographics],
+      regions:      [...currentState.regions],
+      industries:   [...currentState.industries],
+    };
+    const set = []; // human-readable additions for the receipt
+
+    // Posture (single-select — last match wins, prefer more specific phrases)
+    for (const { posture, words } of POSTURE_KEYWORDS) {
+      if (words.some((w) => msg.includes(w))) {
+        if (next.posture !== posture) {
+          next.posture = posture;
+          set.push(POSTURE_LABEL[posture]);
+        }
+        break;
+      }
+    }
+
+    // Demographics / regions / industries (multi-select — additive)
+    const dimensions = [
+      { key: 'demographics', table: DEMOGRAPHIC_KEYWORDS, label: DEMOGRAPHIC_LABEL },
+      { key: 'regions',      table: REGION_KEYWORDS,      label: REGION_LABEL },
+      { key: 'industries',   table: INDUSTRY_KEYWORDS,    label: INDUSTRY_LABEL },
+    ];
+    for (const { key, table, label } of dimensions) {
+      for (const [value, words] of Object.entries(table)) {
+        if (words.some((w) => msg.includes(w)) && !next[key].includes(value)) {
+          next[key].push(value);
+          set.push(labelFor(label, value));
+        }
+      }
+    }
+
+    const receipt = set.length > 0 ? set.join(', ') : '';
+    return { nextState: next, receipt };
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  //  State → ListResourcesInput resolver
+  // ─────────────────────────────────────────────────────────────────
+  function buildFilters(state) {
+    const postureKey = state.posture || 'just-exploring';
+    const bundle = POSTURE_TO_FILTER[postureKey] || {};
+
+    const filters = {};
+    // Start from the bundle (target_stage / service_type / funding_type).
+    for (const [k, v] of Object.entries(bundle)) {
+      if (Array.isArray(v) && v.length > 0) filters[k] = v.slice();
+    }
+    // Layer on chat-driven multi-selects.
+    if (state.demographics.length > 0) filters.target_demographics = state.demographics.slice();
+    if (state.regions.length > 0)      filters.regions_served      = state.regions.slice();
+    if (state.industries.length > 0)   filters.industry_focus      = state.industries.slice();
+    // Reasonable list cap — the result region paginates conceptually but
+    // for v1 we just show the first chunk.
+    filters.limit = 50;
+    return filters;
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  //  localStorage persistence
+  // ─────────────────────────────────────────────────────────────────
+  const STORAGE_KEY = 'hackathon.resources-posture-chat.state.v1';
+
+  const VALID_POSTURES = new Set(['just-starting', 'growing', 'raising', 'scaling', 'just-exploring']);
+
+  function makeEmptyState() {
+    return { posture: null, demographics: [], regions: [], industries: [] };
+  }
+
+  function loadStoredState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+      const out = makeEmptyState();
+      if (parsed.posture === null || VALID_POSTURES.has(parsed.posture)) {
+        // Treat 'just-exploring' as the implicit default (null) so the
+        // chips render in their default state on reload.
+        out.posture = parsed.posture === 'just-exploring' ? null : parsed.posture;
+      }
+      for (const key of ['demographics', 'regions', 'industries']) {
+        if (Array.isArray(parsed[key])) {
+          out[key] = parsed[key].filter((v) => typeof v === 'string');
+        }
+      }
+      return out;
+    } catch (e) {
+      return null;
+    }
+  }
+  function saveStoredState(state) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* non-fatal */ }
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  //  Vue app
+  // ─────────────────────────────────────────────────────────────────
+  createApp({
+    data() {
+      return {
+        state: loadStoredState() || makeEmptyState(),
+
+        resources: [],
+        total: 0,
+        resultsLoading: false,
+        resultsError: null,
+
+        chatPending: false,
+        chatReceipt: '',
+        _receiptTimer: null,
+
+        // Generation token — every fetch gets a fresh id; results from
+        // stale fetches are dropped so a fast keyboard user can't see
+        // the previous query overwrite the latest one.
+        _fetchSeq: 0,
+      };
+    },
+
+    computed: {
+      activeSecondaryChips() {
+        const chips = [];
+        for (const v of this.state.demographics) {
+          chips.push({ dimension: 'For',      value: v, label: labelFor(DEMOGRAPHIC_LABEL, v), key: 'demographics' });
+        }
+        for (const v of this.state.regions) {
+          chips.push({ dimension: 'Region',   value: v, label: labelFor(REGION_LABEL, v),      key: 'regions' });
+        }
+        for (const v of this.state.industries) {
+          chips.push({ dimension: 'Industry', value: v, label: labelFor(INDUSTRY_LABEL, v),    key: 'industries' });
+        }
+        return chips;
+      },
+      resultsHeading() {
+        if (this.state.posture && this.state.posture !== 'just-exploring') {
+          return 'Resources for ' + (POSTURE_LABEL[this.state.posture] || this.state.posture);
+        }
+        return 'Resources for you';
+      },
+    },
+
+    watch: {
+      state: {
+        deep: true,
+        handler() {
+          saveStoredState(this.state);
+          this.reloadResources();
+        },
+      },
+    },
+
+    methods: {
+      // ── Chip-grid → state ───────────────────────────────────────
+      onPostureChange(evt) {
+        const next = (evt && evt.detail && evt.detail.posture) || null;
+        // Map the explicit "just-exploring" peer chip back to null so
+        // the state is consistent with the implicit default.
+        const normalized = next === 'just-exploring' ? null : (next || null);
+        this.state = { ...this.state, posture: normalized };
+      },
+
+      // ── Active-chip strip → state ──────────────────────────────
+      removeChip(chip) {
+        const key = chip.key;
+        if (!key || !Array.isArray(this.state[key])) return;
+        this.state = {
+          ...this.state,
+          [key]: this.state[key].filter((v) => v !== chip.value),
+        };
+      },
+
+      // ── Chat input → state (via the v1 stub) ───────────────────
+      async onChatSubmit(evt) {
+        const message = (evt && evt.detail && evt.detail.message) || '';
+        if (!message.trim()) return;
+
+        this.chatPending = true;
+        try {
+          // ⚠️ STUB. Replace with a real api.* call once the
+          //     /hackathon/api/chat-to-chip-state routine ships.
+          //     Keep the input/output shape identical so the swap is
+          //     mechanical: { message, currentState } → { nextState, receipt }.
+          const { nextState, receipt } = inferStateFromMessage(message, this.state);
+
+          // Apply the inferred state. Skip the assignment if nothing
+          // changed so we don't re-fetch on a no-op message.
+          const same =
+            nextState.posture === this.state.posture &&
+            nextState.demographics.length === this.state.demographics.length &&
+            nextState.regions.length === this.state.regions.length &&
+            nextState.industries.length === this.state.industries.length &&
+            nextState.demographics.every((v, i) => v === this.state.demographics[i]) &&
+            nextState.regions.every((v, i) => v === this.state.regions[i]) &&
+            nextState.industries.every((v, i) => v === this.state.industries[i]);
+
+          if (!same) {
+            this.state = nextState;
+          }
+
+          this.flashReceipt(receipt || (same ? 'no changes' : ''));
+        } finally {
+          this.chatPending = false;
+        }
+      },
+
+      flashReceipt(text) {
+        this.chatReceipt = text || '';
+        if (this._receiptTimer) clearTimeout(this._receiptTimer);
+        if (text) {
+          this._receiptTimer = setTimeout(() => { this.chatReceipt = ''; }, 4500);
+        }
+      },
+
+      // ── Result fetching ────────────────────────────────────────
+      async reloadResources() {
+        const seq = ++this._fetchSeq;
+        this.resultsLoading = true;
+        this.resultsError = null;
+        try {
+          const filters = buildFilters(this.state);
+          const out = await api.resources.list(filters);
+          if (seq !== this._fetchSeq) return; // stale — drop
+          this.resources = Array.isArray(out?.resources) ? out.resources : [];
+          this.total = typeof out?.total === 'number' ? out.total : this.resources.length;
+        } catch (e) {
+          if (seq !== this._fetchSeq) return;
+          console.error('[resources-posture-chat] list failed:', e);
+          this.resultsError = (e && e.message)
+            ? e.message
+            : 'Unable to reach the resources API. Try again in a moment.';
+          this.resources = [];
+          this.total = 0;
+        } finally {
+          if (seq === this._fetchSeq) this.resultsLoading = false;
+        }
+      },
+    },
+
+    mounted() {
+      // Initial load uses whatever state was hydrated from localStorage
+      // (or the empty default → "Just Exploring" curated browse view).
+      this.reloadResources();
+    },
+  }).mount('#app');
+</script>
+
+</body>
+</html>

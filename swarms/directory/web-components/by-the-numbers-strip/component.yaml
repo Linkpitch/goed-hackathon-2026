@@ -1,0 +1,8 @@
+name: by-the-numbers-strip
+description: Four-cell editorial chyron for the Directory homepage — companies, funding raised, acquisitions, cities represented. Optional scope prop restricts the aggregates to a sector / city / program. Decorative spectacle; never blocks on errors.
+dependencies:
+  routines:
+    - /hackathon/api/list-startup-stats
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/api/api.js

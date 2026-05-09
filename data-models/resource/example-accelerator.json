@@ -1,0 +1,98 @@
+{
+  "id": "2596",
+  "slug": "mercato-partners",
+  "title": "Mercato Partners",
+  "short_description": "$1B+ AUM growth-stage PE: $10M+ rounds for $10M+ revenue companies; tech, CPG, F&B, secondaries.",
+  "long_description": "Mercato Partners is a Cottonwood Heights, Utah growth-stage private equity firm with $1B AUM across four funds: Traverse (growth tech, latest fund $400M), Savory (restaurants, separately enriched), Prelude (early-stage tech), and Alpha (secondaries). Targets companies with $10M+ revenue and 75%+ YoY growth.",
+  "primary_service": "funding-equity",
+  "service_type": ["funding-equity"],
+  "target_stage": ["growth", "late"],
+  "target_demographics": ["any"],
+  "industry_focus": ["software-it", "cpg", "hospitality-food"],
+  "geographic_scope": "national",
+  "regions_served": [],
+  "counties_served": [],
+  "cities_served": [],
+  "address": "Cottonwood Heights, UT",
+  "lat": null,
+  "lng": null,
+  "link": "https://www.mercatopartners.com/",
+  "application_url": "https://www.mercatopartners.com/contact",
+  "application_type": "inquiry",
+  "email": "admin@mercatopartners.com",
+  "phone": null,
+  "is_free": true,
+  "fee_summary": "Free — equity-based",
+  "deadlines": "rolling",
+  "eligibility_summary": "Growth-stage tech, consumer brand, or F&B companies with $10M+ revenue and ~75% YoY growth; coastal-alternative geographies welcome.",
+  "key_offerings": [
+    {
+      "text": "$10M+ check sizes",
+      "when": null
+    },
+    {
+      "text": "Traverse Fund IV ($400M active growth fund)",
+      "when": {
+        "industry": ["software-it"]
+      }
+    },
+    {
+      "text": "Multi-fund strategy: growth, restaurants, early venture, secondaries",
+      "when": null
+    },
+    {
+      "text": "$1B AUM, 17 active companies",
+      "when": null
+    }
+  ],
+  "funding_amount_range": "10000000-50000000",
+  "funding_type": ["equity"],
+  "tags": ["growth-equity", "private-equity", "consumer", "saas", "secondary"],
+  "goals_served": ["get-investment"],
+  "verification_status": "verified",
+  "verification_notes": "Confirmed $10M+ checks, $10M+ revenue threshold, 4 funds, $1B AUM, 17 active companies via mercatopartners.com.",
+  "source_added_by": "original",
+  "notable_alumni": [
+    {
+      "map_id": "kuali",
+      "name": "Kuali",
+      "match_confidence": "high",
+      "source": "https://mercatopartners.com/portfolio"
+    },
+    {
+      "map_id": "lendio",
+      "name": "Lendio",
+      "match_confidence": "high",
+      "source": "https://mercatopartners.com/portfolio"
+    },
+    {
+      "map_id": "observepoint",
+      "name": "ObservePoint",
+      "match_confidence": "high",
+      "source": "https://mercatopartners.com/portfolio"
+    },
+    {
+      "map_id": "torus",
+      "name": "Torus",
+      "match_confidence": "high",
+      "source": "https://mercatopartners.com/portfolio"
+    },
+    {
+      "map_id": "vasion",
+      "name": "Vasion",
+      "match_confidence": "high",
+      "source": "https://mercatopartners.com/portfolio"
+    }
+  ],
+  "alumni_source_url": "https://mercatopartners.com/portfolio",
+  "alumni_check_notes": "From mercatopartners.com/portfolio. Listed 32; matched 5 to the map.",
+  "programs_attended": null,
+  "description_original": "Mercato Partners, founded in 2007 and based in Cottonwood Heights, Utah, is a private equity firm specializing in growth-stage investments across technology, consumer brands, and food and beverage sectors. The firm manages over $1.6 billion in assets and operates multiple funds, including the Traverse Growth Fund, Savory Restaurant Fund, Prelude Venture Fund, and Alpha Secondary Fund. Mercato Partners has invested in companies such as Central Logic and Cotopaxi, providing both capital and strategic guidance to foster business expansion.",
+  "communities_original": "",
+  "industries_original": "Aerospace and Defense|Agriculture|Arts and Entertainment and Recreation|Consumer Packaged Goods|Financial Services|Hospitality and Food Services|Life Sciences and Healthcare|Manufacturing|Other|Software and Information Technology",
+  "locations_original": "Beaver|Box Elder|Cache|Carbon|Daggett|Davis|Duchesne|Emery|Garfield|Grand|Iron|Juab|Kane|Millard|Morgan|Piute|Rich|Salt Lake|San Juan|Sanpete|Sevier|Summit|Tooele|Uintah|Utah|Wasatch|Washington|Wayne|Weber",
+  "topics_original": "Funding|Late Stage Growth",
+  "deleted_at": null,
+  "created_at": "2026-05-08T00:00:00Z",
+  "updated_at": "2026-05-08T00:00:00Z"
+}

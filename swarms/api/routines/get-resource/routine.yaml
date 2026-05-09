@@ -1,0 +1,49 @@
+name: get-resource
+path: /hackathon/api/get-resource
+description: |
+  Fetch a single resource by id or slug. Public endpoint (no auth
+  required). Admins can pass include=deleted to surface soft-deleted
+  rows; otherwise soft-deleted rows return 404.
+executionMode: ephemeral
+execute: ./routine
+timeout: 30s
+build:
+  windows: go build -o routine.exe .
+  unix: go build -o routine .
+devWebComponent:
+  file: web-component.js
+  name: get-resource
+toolDefinition:
+  name: get_resource
+  description: |
+    Fetch the full record for a single resource by id or slug. Used by
+    the resources search agent for drill-down after list_resources
+    surfaced a candidate. Provide either id or slug, not both.
+  inputSchema:
+    type: object
+    properties:
+      id:
+        type: string
+        description: Resource ID (e.g. "2543", "NN_001").
+      slug:
+        type: string
+        description: URL-safe slug (e.g. "utah-dws").
+      include:
+        type: string
+        description: Admin-only. Set to "deleted" to surface a soft-deleted row.
+swarm:
+  dependencies:
+    - /webapp-core/database/execute-query
+    - /hackathon/admin/admin-detect
+  # Wired here to populate ctx.Metadata.isAdmin so the include=deleted branch
+  # unlocks for active admins; never rejects, so public callers continue to
+  # work and any DB error in admin-detect is a silent fail-open.
+  middleware:
+    routines:
+      - name: admin-detect
+        path: /hackathon/admin/admin-detect
+        routes:
+          - /**
+dataModels:
+  - project: hackathon
+    model: resource

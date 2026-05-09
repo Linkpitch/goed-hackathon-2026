@@ -1,0 +1,6 @@
+name: posture-chip-grid
+description: Five tall, breathable, single-select identity-by-posture chips for the resources-posture variant. Renders Just Starting / Growing / Raising / Scaling, an "or" divider, then "Just Exploring" as a peer chip. Emits posture-change on selection. Variant-private to /hackathon/variants/resources-posture.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js

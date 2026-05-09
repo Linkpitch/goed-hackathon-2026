@@ -1,0 +1,46 @@
+name: api
+description: >
+  Hackathon API client. The single typed surface for all hackathon
+  frontends — founder pages, admin pages, and design-variant frontends.
+  Wraps every routine in /hackathon/api with a typed method, attaches
+  the cookie-based session automatically, and throws HackathonApiError
+  on non-2xx responses with { status, code, message, field } so callers
+  can surface form-level validation errors. Closed-enum filter values
+  are exported as TypeScript string-literal unions sourced from the
+  /hackathon/resource and /hackathon/startup data models.
+dependencies:
+  routines:
+    # Resources (public reads + admin CRUD)
+    - /hackathon/api/list-resources
+    - /hackathon/api/get-resource
+    - /hackathon/api/create-resource
+    - /hackathon/api/update-resource
+    - /hackathon/api/delete-resource
+    # Startups (public reads + founder self-service)
+    - /hackathon/api/list-startups
+    - /hackathon/api/get-startup
+    - /hackathon/api/create-startup
+    - /hackathon/api/update-startup
+    - /hackathon/api/claim-startup
+    - /hackathon/api/list-my-startups
+    - /hackathon/api/upload-startup-asset
+    - /hackathon/api/list-startup-stats
+    # Startup claims (admin)
+    - /hackathon/api/list-startup-claims
+    - /hackathon/api/revoke-startup-claim
+    - /hackathon/api/promote-claim-to-primary
+    # Admins (admin)
+    - /hackathon/api/list-admins
+    - /hackathon/api/add-admin
+    - /hackathon/api/deactivate-admin
+  libs:
+    - /webapp-core/webapp-core.js
+  dataModels:
+    - project: hackathon
+      model: resource
+    - project: hackathon
+      model: startup
+    - project: hackathon
+      model: startup-owner-claim
+    - project: hackathon
+      model: admin-user

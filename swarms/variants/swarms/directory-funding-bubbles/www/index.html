@@ -1,0 +1,619 @@
+---
+title: Funding Bubbles — Startup Directory
+description: Bubble chart of every startup in the directory, sized by total funding raised and colored by sector. Click any bubble to open its public profile.
+raw: true
+dependencies:
+  libs:
+    - /hackathon/ui-shared/theme.js
+    - /hackathon/api/api.js
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+    - /hackathon/variants/directory-funding-bubbles/funding-bubble-chart.js
+  external:
+    - https://unpkg.com/vue@3/dist/vue.global.prod.js
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Funding Bubbles — Startup Directory</title>
+  <meta name="description" content="Bubble chart of every Utah startup, sized by total funding raised and colored by sector. Investor-legible at a glance.">
+
+  <!--
+    Import map for this page's declared dependencies. Required because we
+    load individual component bundles (not a self-contained swarm bundle),
+    and those bundles use bare specifiers like `alera--shared-js--lit` for
+    cross-swarm imports. The {{ .dependenciesImportMap }} template var is
+    one of the few that still renders even when `raw: true` is set.
+    Must come BEFORE any <script type="module"> tag.
+  -->
+  {{ .dependenciesImportMap }}
+
+  <!-- Theme tokens applied to :root via the theme lib's applyTheme() side
+       effect. Imported as a module here so tokens resolve before any page
+       CSS or component renders. The bubble chart and panels also fall back
+       to literal hex values (var(--token, #fallback)). -->
+  <script type="module">
+    import { applyTheme } from '/hackathon/ui-shared/theme.js';
+    applyTheme();
+  </script>
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg, #0d192d);
+      color: var(--text, #ffffff);
+      font-family: var(--font-family-base, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+    }
+
+    [v-cloak] { display: none; }
+
+    /* Override the page shell's centered max-width container — the bubble
+       chart is the headline UX and wants the full viewport width. */
+    hackathon-page-shell {
+      --hackathon-page-shell-max-width: none;
+      --hackathon-page-shell-padding-x: 0;
+      --hackathon-page-shell-section-rhythm: 0;
+    }
+
+    /* ── Page intro (eyebrow + title bar above the chart) ────────── */
+    .fb-intro {
+      padding: 32px 32px 16px 32px;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    .fb-intro__eyebrow {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--brand-green, #11df81);
+      margin: 0 0 6px 0;
+    }
+    .fb-intro__title {
+      font-size: var(--font-size-h2, clamp(1.75rem, 4vw, 2.5rem));
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.01em;
+      margin: 0;
+      color: var(--text, #ffffff);
+      text-transform: uppercase;
+    }
+    .fb-intro__lede {
+      max-width: 70ch;
+      margin: 8px 0 0 0;
+      color: var(--text-muted, #a8b2d1);
+      font-size: 1rem;
+      line-height: 1.55;
+    }
+
+    /* ── Layout: sidebar + chart ─────────────────────────────────── */
+    .fb-layout {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 0;
+      align-items: stretch;
+      width: 100%;
+      box-sizing: border-box;
+      /* Reserve space for site header (~72px) + intro + footer breathing room. */
+      min-height: calc(100vh - 360px);
+    }
+    @media (max-width: 900px) {
+      .fb-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* ── Sidebar ─────────────────────────────────────────────────── */
+    .fb-sidebar {
+      position: sticky;
+      top: 0;
+      align-self: start;
+      padding: 24px 28px;
+      border-right: 1px solid var(--border, #374355);
+      background: var(--bg, #0d192d);
+      box-sizing: border-box;
+      max-height: 100vh;
+      overflow-y: auto;
+    }
+    @media (max-width: 900px) {
+      .fb-sidebar {
+        position: static;
+        border-right: 0;
+        border-bottom: 1px solid var(--border, #374355);
+        max-height: none;
+      }
+    }
+
+    .fb-stat {
+      margin-bottom: 24px;
+    }
+    .fb-stat__label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--text-muted, #a8b2d1);
+      margin: 0 0 4px 0;
+    }
+    .fb-stat__value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--text, #ffffff);
+      margin: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .fb-stat__value--brand {
+      color: var(--brand-green, #11df81);
+    }
+    .fb-stat__sub {
+      margin: 4px 0 0 0;
+      font-size: 0.75rem;
+      color: var(--text-muted, #a8b2d1);
+    }
+
+    .fb-divider {
+      border: 0;
+      border-top: 1px solid var(--border, #374355);
+      margin: 20px 0;
+    }
+
+    /* Top sectors list */
+    .fb-top {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .fb-top__item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.9rem;
+    }
+    .fb-top__swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+    }
+    .fb-top__label {
+      flex: 1;
+      color: var(--text, #ffffff);
+      font-weight: 600;
+      text-transform: capitalize;
+      letter-spacing: 0.02em;
+    }
+    .fb-top__count {
+      color: var(--text-muted, #a8b2d1);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+
+    /* Sticky sector legend */
+    .fb-legend {
+      position: sticky;
+      bottom: 0;
+      background: var(--bg, #0d192d);
+      padding: 16px 0 4px 0;
+      margin-top: 24px;
+      border-top: 1px solid var(--border, #374355);
+    }
+    .fb-legend__title {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--text-muted, #a8b2d1);
+      margin: 0 0 10px 0;
+    }
+    .fb-legend__list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .fb-legend__item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.8rem;
+      color: var(--text, #ffffff);
+    }
+    .fb-legend__swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+    }
+    .fb-legend__label {
+      text-transform: capitalize;
+      letter-spacing: 0.02em;
+    }
+
+    /* ── Chart area ──────────────────────────────────────────────── */
+    .fb-chart {
+      position: relative;
+      min-height: 600px;
+      padding: 12px 24px 24px 24px;
+      box-sizing: border-box;
+    }
+    @media (max-width: 900px) {
+      .fb-chart {
+        min-height: 520px;
+        padding: 12px;
+      }
+    }
+
+    funding-bubble-chart {
+      width: 100%;
+      height: 100%;
+      min-height: 600px;
+      display: block;
+    }
+
+    .fb-state {
+      display: block;
+      max-width: 640px;
+      margin: 60px auto;
+    }
+
+    .fb-meta {
+      margin: 16px 0 0 0;
+      color: var(--text-muted, #a8b2d1);
+      font-size: 0.8rem;
+      letter-spacing: 0.04em;
+    }
+    .fb-meta__pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(168, 178, 209, 0.12);
+      color: var(--text-muted, #a8b2d1);
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-right: 6px;
+    }
+    .fb-meta__pill--dim::before {
+      content: '';
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgba(168, 178, 209, 0.5);
+      display: inline-block;
+    }
+    .fb-meta__pill--funded::before {
+      content: '';
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--brand-green, #11df81);
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+
+<hackathon-page-shell id="app" current-page="directory" v-cloak>
+
+  <section class="fb-intro">
+    <p class="fb-intro__eyebrow">Funding Bubbles · Directory Variant</p>
+    <h1 class="fb-intro__title">Utah's Startup Capital, At a Glance</h1>
+    <p class="fb-intro__lede">
+      Every startup in the directory plotted as a bubble — area proportional to
+      total funding raised, color by sector. Hover for the company name and
+      raised amount; click to open the public profile.
+    </p>
+    <p class="fb-meta" v-if="!loading && !error">
+      <span class="fb-meta__pill fb-meta__pill--funded">Funded</span>
+      <span class="fb-meta__pill fb-meta__pill--dim">Pre-funding</span>
+      <span>Bubble area is proportional to <code>funding_total_usd</code>; pre-funding companies render at the minimum size with reduced opacity.</span>
+    </p>
+  </section>
+
+  <div class="fb-layout">
+
+    <!-- ── Sidebar ─────────────────────────────────────────────── -->
+    <aside class="fb-sidebar" v-if="!loading && !error">
+      <div class="fb-stat">
+        <p class="fb-stat__label">Companies</p>
+        <p class="fb-stat__value">{{ totalCompanies.toLocaleString() }}</p>
+        <p class="fb-stat__sub">{{ fundedCompanies.toLocaleString() }} with disclosed funding</p>
+      </div>
+
+      <div class="fb-stat">
+        <p class="fb-stat__label">Total Raised</p>
+        <p class="fb-stat__value fb-stat__value--brand">{{ totalRaisedFormatted }}</p>
+        <p class="fb-stat__sub">across all funded companies</p>
+      </div>
+
+      <hr class="fb-divider" />
+
+      <div class="fb-stat">
+        <p class="fb-stat__label">Top Sectors</p>
+        <ol class="fb-top">
+          <li
+            v-for="row in topSectors"
+            :key="row.sector"
+            class="fb-top__item"
+          >
+            <span class="fb-top__swatch" :style="{ background: row.color }"></span>
+            <span class="fb-top__label">{{ row.label }}</span>
+            <span class="fb-top__count">{{ row.count }}</span>
+          </li>
+        </ol>
+      </div>
+
+      <!-- Sticky sector legend (full enum) -->
+      <div class="fb-legend">
+        <p class="fb-legend__title">Sector Legend</p>
+        <ul class="fb-legend__list">
+          <li
+            v-for="row in sectorLegend"
+            :key="row.sector"
+            class="fb-legend__item"
+          >
+            <span class="fb-legend__swatch" :style="{ background: row.color }"></span>
+            <span class="fb-legend__label">{{ row.label }}</span>
+          </li>
+        </ul>
+      </div>
+    </aside>
+
+    <!-- ── Chart ───────────────────────────────────────────────── -->
+    <section class="fb-chart">
+      <div v-if="loading" class="fb-state">
+        <hackathon-loading-state></hackathon-loading-state>
+      </div>
+
+      <div v-else-if="error" class="fb-state">
+        <hackathon-error-state
+          title="Couldn't load startups"
+          :message="error"
+          retryable
+          @retry-click="loadStartups"
+        ></hackathon-error-state>
+      </div>
+
+      <funding-bubble-chart
+        v-else
+        ref="chart"
+        min-radius="6"
+        max-radius="80"
+        @bubble-click="onBubbleClick"
+      ></funding-bubble-chart>
+    </section>
+
+  </div>
+
+</hackathon-page-shell>
+
+<!-- Vue (production build) -->
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+
+<!-- Page chrome + state components and the variant's bubble chart. Each
+     <script type="module"> tag here actually loads + executes the bundle,
+     which registers the custom element. Front-matter declarations alone
+     don't load anything. hackathon-page-shell pulls in the site header
+     and footer transitively. The theme lib was applied in <head>. -->
+<script type="module" src="/hackathon/ui-shared/hackathon-page-shell.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-loading-state.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-error-state.js"></script>
+<script type="module" src="/hackathon/variants/directory-funding-bubbles/funding-bubble-chart.js"></script>
+
+<script type="module">
+  import api from '/hackathon/api/api.js';
+
+  // Sector palette mirrors the funding-bubble-chart's internal map so the
+  // sidebar legend and the chart bubbles always agree on a hue. Keep these
+  // in sync with the component (they're documented in its README).
+  const SECTOR_COLORS = {
+    'b2b-software':  '#11df81',
+    'bio-medtech':   '#7dd3fc',
+    'consumer':      '#f472b6',
+    'energy':        '#facc15',
+    'fintech':       '#e5a11a',
+    'marketplaces':  '#a78bfa',
+    'security':      '#f87171',
+  };
+  const SECTOR_FALLBACK = '#a8b2d1';
+  const SECTOR_ORDER = [
+    'b2b-software', 'bio-medtech', 'consumer', 'energy',
+    'fintech', 'marketplaces', 'security',
+  ];
+
+  // Pretty-print sector enum values for display ("b2b-software" → "B2B Software").
+  function prettySector(s) {
+    if (!s) return '';
+    if (s === 'b2b-software') return 'B2B Software';
+    if (s === 'bio-medtech')  return 'Bio / Medtech';
+    return s.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+
+  function formatUsd(v) {
+    if (v == null || !Number.isFinite(v) || v <= 0) return '$0';
+    if (v >= 1e9) {
+      const b = Math.round((v / 1e9) * 10) / 10;
+      const str = Number.isInteger(b) ? b.toFixed(0) : b.toFixed(1);
+      return `$${str}B`;
+    }
+    if (v >= 1e6) {
+      const m = Math.round((v / 1e6) * 10) / 10;
+      const str = Number.isInteger(m) ? m.toFixed(0) : m.toFixed(1);
+      return `$${str}M`;
+    }
+    if (v >= 1e3) return `$${Math.round(v / 1e3)}K`;
+    return `$${Math.round(v)}`;
+  }
+
+  const { createApp } = Vue;
+
+  createApp({
+    data() {
+      return {
+        loading: true,
+        error: null,
+        // The chart layer — funded startups (rendered at full opacity).
+        funded: [],
+        // The full layer — every startup including pre-funding ones.
+        all: [],
+      };
+    },
+
+    computed: {
+      // Combined dataset handed to <funding-bubble-chart>:
+      //   - funded startups go through unchanged (real funding_total_usd).
+      //   - unfunded startups are appended with funding_total_usd = null
+      //     so they render at min-radius and dim under the dim-opacity rule.
+      // De-duplication: pre-funding records are only added if not already
+      // present in `funded` (a startup can only appear once).
+      chartStartups() {
+        if (!this.funded.length && !this.all.length) return [];
+        const seen = new Set(this.funded.map((s) => s.id));
+        const unfunded = this.all
+          .filter((s) => !seen.has(s.id))
+          .map((s) => ({
+            id: s.id,
+            name: s.name,
+            sector: s.sector,
+            funding_total_usd: null,
+          }));
+        return [...this.funded, ...unfunded];
+      },
+
+      totalCompanies() {
+        return this.all.length || this.funded.length;
+      },
+
+      fundedCompanies() {
+        return this.funded.length;
+      },
+
+      totalRaised() {
+        let sum = 0;
+        for (const s of this.funded) {
+          if (typeof s.funding_total_usd === 'number' && s.funding_total_usd > 0) {
+            sum += s.funding_total_usd;
+          }
+        }
+        return sum;
+      },
+
+      totalRaisedFormatted() {
+        return formatUsd(this.totalRaised);
+      },
+
+      // Top three sectors *across all startups* (funded + unfunded), ranked
+      // by company count. The directory's sector composition is the more
+      // useful headline number than just the funded slice.
+      sectorCounts() {
+        const counts = {};
+        const source = this.all.length ? this.all : this.funded;
+        for (const s of source) {
+          const k = s.sector || '(unknown)';
+          counts[k] = (counts[k] || 0) + 1;
+        }
+        return counts;
+      },
+
+      topSectors() {
+        const counts = this.sectorCounts;
+        const rows = Object.keys(counts).map((sector) => ({
+          sector,
+          label: prettySector(sector),
+          count: counts[sector],
+          color: SECTOR_COLORS[sector] || SECTOR_FALLBACK,
+        }));
+        rows.sort((a, b) => b.count - a.count);
+        return rows.slice(0, 3);
+      },
+
+      sectorLegend() {
+        return SECTOR_ORDER.map((sector) => ({
+          sector,
+          label: prettySector(sector),
+          color: SECTOR_COLORS[sector] || SECTOR_FALLBACK,
+        }));
+      },
+    },
+
+    methods: {
+      onBubbleClick(evt) {
+        const id = evt.detail && evt.detail.startup_id;
+        if (!id) return;
+        // The public profile page lives at /hackathon/startup/{slug} — but
+        // the spec says the click handler can navigate by id since startup
+        // ids and slugs are identical at import time per the data model.
+        window.open(
+          `/hackathon/startup/${encodeURIComponent(id)}`,
+          '_blank',
+          'noopener,noreferrer'
+        );
+      },
+
+      // Wait one tick after data lands so the <funding-bubble-chart>
+      // element has been mounted by Vue, then push the dataset onto it
+      // as a property (not an attribute — it's an array).
+      pushDataToChart() {
+        this.$nextTick(() => {
+          const el = this.$refs.chart;
+          if (el) {
+            el.startups = this.chartStartups;
+          }
+        });
+      },
+
+      async loadStartups() {
+        this.loading = true;
+        this.error = null;
+
+        try {
+          // Two calls in parallel:
+          //   1) The funded layer — the headline.
+          //   2) The full layer (all startups, no funding filter) so the
+          //      sidebar stats reflect the whole directory and the chart
+          //      can render unfunded companies as small, dim circles.
+          const [funded, all] = await Promise.all([
+            api.startups.list({ limit: 500, has_funding: true }),
+            api.startups.list({ limit: 500 }),
+          ]);
+
+          this.funded = Array.isArray(funded?.startups) ? funded.startups : [];
+          this.all    = Array.isArray(all?.startups)    ? all.startups    : [];
+        } catch (err) {
+          console.error('Failed to load startups:', err);
+          this.error = err && err.message
+            ? err.message
+            : 'Unable to reach the startup directory. Try again in a moment.';
+        } finally {
+          this.loading = false;
+          if (!this.error) {
+            this.pushDataToChart();
+          }
+        }
+      },
+    },
+
+    mounted() {
+      this.loadStartups();
+    },
+  }).mount('#app');
+</script>
+
+</body>
+</html>

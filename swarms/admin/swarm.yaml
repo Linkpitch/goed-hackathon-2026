@@ -1,0 +1,47 @@
+uri: /hackathon/admin
+name: Hackathon Admin
+type: composed
+description: |
+  GOEO-only operations surface for the hackathon build. Owns full CRUD
+  authoring of resources, admin-override editing of startups (including
+  claim-dispute resolution), and admin-account management. Mounted at
+  /hackathon/admin/*. Auth-gated: webapp-core's auth middleware
+  authenticates the session, then admin-required (this swarm) verifies
+  the user is an active row in admin_users.
+
+# Four-part description model. See /alera/swarms/swarm-description-model.
+#
+# Members (web pages + middleware) are auto-discovered from www/ and
+# middleware/ as they land via the web-page-creator and middleware-creator
+# specialists.
+#
+# Pages (in www/):
+#   - index.html                — landing dashboard
+#   - resources/index.html      — list + filters + create modal
+#   - resources/edit.html       — edit one resource (?id=...)
+#   - startups/index.html       — list + claim-status filter
+#   - startups/edit.html        — admin override edit (?slug=...)
+#   - startups/claims.html      — claim-dispute view per startup (?slug=...)
+#   - admins/index.html         — list/add/deactivate admins
+#
+# Middleware:
+#   - middleware/admin-required — runs after webapp-core's auth, checks
+#     admin_users membership. Auto-discovered from middleware/ but its
+#     middleware.yaml leaves `routes:` empty so it does not apply on
+#     its own. The block below scopes it explicitly to /** of this
+#     swarm — every request walking the /hackathon/admin/ swarm runs
+#     through both webapp-core's auth (inherited from /webapp-core
+#     when /webapp-core is a member of /hackathon) and admin-required.
+#
+# `overridable: false` on admin-required (set in its middleware.yaml)
+# means child routines cannot exclude this gate from below.
+
+middleware:
+  routines:
+    - name: admin-required
+      path: ./admin-required
+      routes:
+        - /**
+      # excludeRoutes intentionally empty — every page and routine in
+      # this swarm is admin-only. The eyebrow "GOEO Admin" is part of
+      # every page's chrome to make this visible to operators.

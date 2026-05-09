@@ -1,0 +1,63 @@
+name: upload-startup-asset
+path: /hackathon/api/upload-startup-asset
+description: |
+  Founder-owner upload of a logo or photo-gallery image for a startup. Validates
+  content type (image/png, image/jpeg, image/webp) and size (<= 5 MB), generates
+  a ULID-keyed object key under startups/{startup_id}/{logos|photos}/, writes
+  to the hackathon-assets bucket via webapp-core's object-storage routine, then
+  updates the startup's logo_url (asset_type=logo) or appends to photo_gallery
+  (asset_type=photo). Requires an authenticated session AND an active,
+  non-revoked claim on the startup.
+executionMode: ephemeral
+execute: ./routine
+timeout: 60s
+build:
+  windows: go build -o routine.exe .
+  unix: go build -o routine .
+devWebComponent:
+  file: web-component.js
+  name: upload-startup-asset
+toolDefinition:
+  name: upload_startup_asset
+  description: |
+    Owner-only upload of a logo or photo-gallery image for a startup. The bytes
+    must be base64-encoded in `data`. Content-type must be image/png, image/jpeg,
+    or image/webp; max 5 MB. Returns the served asset_url and asset_type.
+
+    Requires an authenticated session and an active claim on the startup.
+  inputSchema:
+    type: object
+    properties:
+      startup_id:
+        type: string
+        description: Slug ID of the startup (e.g. "alcomy", "altitude-ai").
+      asset_type:
+        type: string
+        enum: [logo, photo]
+        description: Whether this is the company logo (replaces logo_url) or a photo-gallery image (appended to photo_gallery).
+      filename:
+        type: string
+        description: Original client filename (audit only — server generates the storage key).
+      content_type:
+        type: string
+        enum: [image/png, image/jpeg, image/webp]
+        description: MIME type of the image bytes.
+      data:
+        type: string
+        description: Base64-encoded image bytes. Decoded payload must be <= 5 MB.
+    required:
+      - startup_id
+      - asset_type
+      - content_type
+      - data
+swarm:
+  dependencies:
+    - /webapp-core/config/watcher
+    - /webapp-core/auth/validate-session
+    - /webapp-core/database/execute-query
+    - /webapp-core/storage/object-storage
+dataModels:
+  - project: hackathon
+    model: startup
+  - project: hackathon
+    model: startup-owner-claim

@@ -1,0 +1,10 @@
+uri: /hackathon/variants
+name: Variant Prototyping Harness
+description: |
+  Container swarm under which each design variant of the Resources Navigator
+  and the Startup Directory lives as its own isolated child swarm. Each variant
+  has its own web page and web components — no shared component dependencies
+  between variants — so multiple shapes (quiz vs chat vs smart-filter for
+  Resources; bubbles vs other shapes for Directory) can be prototyped in
+  parallel and compared side-by-side. New variants are spawned on demand by
+  the variant-generator agent.

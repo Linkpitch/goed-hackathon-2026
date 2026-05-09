@@ -1,0 +1,20 @@
+uri: /hackathon/variants/resources-quiz
+name: Resources Navigator — Quiz Variant
+description: |
+  First navigator variant. A four-question guided quiz that translates founder
+  context (stage, sector, location, need) into filter state and surfaces a
+  personalized result list with "Why matched" pills explaining each
+  recommendation.
+
+  Planned members (scaffolded separately):
+    - index web page — hosts the quiz state machine
+      (intro → quiz → results), persists answers to localStorage.
+    - resources-quiz-flow web component — multi-step question UI.
+    - resources-result-list web component — personalized result cards with
+      "Why matched" pills.
+    - variant.yaml declaring {kind: resources, name: "Resources Quiz",
+      description, owner_email}.
+
+  Dependencies (informational, not declared):
+    - /hackathon/ui-shared (theme tokens + page shell)
+    - /hackathon/api (resources data)

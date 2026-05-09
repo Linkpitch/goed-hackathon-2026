@@ -1,0 +1,13 @@
+name: funding-bubble-chart
+description: D3 force-simulation bubble chart of startups, sized by funding_total_usd (area-proportional via sqrt-scaled radius) and colored by the seven-value sector enum. Hover shows name + raised; click emits bubble-click. Renders an empty-state message when no funded startups are present. Variant-private to /hackathon/variants/directory-funding-bubbles.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js
+  dataModels:
+    - project: hackathon
+      model: startup
+  external:
+    - npm:d3-force
+    - npm:d3-scale
+    - npm:d3-selection

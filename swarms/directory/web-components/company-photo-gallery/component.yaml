@@ -1,0 +1,6 @@
+name: company-photo-gallery
+description: Full-bleed swipeable photo carousel for the startup detail page. Renders nothing when the photos array is empty. Lazy-loads images with dot indicators and keyboard navigation. No auto-rotate, no lightbox click-through, no upload UI.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js

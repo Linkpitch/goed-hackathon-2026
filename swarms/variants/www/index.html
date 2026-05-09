@@ -1,0 +1,558 @@
+---
+title: Variant Gallery — Hackathon
+description: Side-by-side gallery of every active design variant for the Resources Navigator and Startup Directory.
+raw: true
+dependencies:
+  libs:
+    - /hackathon/ui-shared/theme.js
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-empty-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+  external:
+    - https://unpkg.com/vue@3/dist/vue.global.prod.js
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Variant Gallery — Hackathon</title>
+  <meta name="description" content="Side-by-side gallery of every active design variant for the Resources Navigator and Startup Directory.">
+
+  <!--
+    Import map for this page's declared dependencies. Required because we
+    load individual component bundles (not a self-contained swarm bundle),
+    and those bundles use bare specifiers like `alera--shared-js--lit` for
+    cross-swarm imports. The {{ .dependenciesImportMap }} template var is
+    one of the few that still renders even when `raw: true` is set.
+    Must come BEFORE any <script type="module"> tag.
+  -->
+  {{ .dependenciesImportMap }}
+
+  <!-- Theme tokens applied to :root via the theme lib's applyTheme() side
+       effect. We import it as a module here so tokens are present before any
+       page CSS or component renders. The components also fall back to literal
+       hex values (var(--token, #fallback)) if the import fails. -->
+  <script type="module">
+    import { applyTheme } from '/hackathon/ui-shared/theme.js';
+    applyTheme();
+  </script>
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg, #0d192d);
+      color: var(--text, #ffffff);
+      font-family: var(--font-family-base, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+    }
+
+    [v-cloak] { display: none; }
+
+    /* ── Page intro ──────────────────────────────────────────── */
+    .vg-intro {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 32px;
+    }
+    .vg-intro__eyebrow {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--brand-green, #11df81);
+      margin: 0;
+    }
+    .vg-intro__title {
+      font-size: var(--font-size-h2, clamp(1.75rem, 4vw, 2.5rem));
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.01em;
+      margin: 0;
+      color: var(--text, #ffffff);
+    }
+    .vg-intro__lede {
+      max-width: 56ch;
+      margin: 0;
+      color: var(--text-muted, #a8b2d1);
+      font-size: 1rem;
+      line-height: 1.55;
+    }
+
+    /* ── Filter tabs ────────────────────────────────────────── */
+    .vg-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 4px;
+      margin: 0 0 32px 0;
+      background: var(--bg-elevated, #2f3d5a);
+      border: 1px solid var(--border, #374355);
+      border-radius: 999px;
+      width: fit-content;
+    }
+    .vg-tab {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--text-muted, #a8b2d1);
+      font: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      padding: 8px 20px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 120ms ease, color 120ms ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .vg-tab:hover {
+      color: var(--text, #ffffff);
+    }
+    .vg-tab--active {
+      background: var(--brand-green, #11df81);
+      color: var(--bg, #0d192d);
+    }
+    .vg-tab--active:hover {
+      color: var(--bg, #0d192d);
+    }
+    .vg-tab__count {
+      font-variant-numeric: tabular-nums;
+      font-size: 0.75rem;
+      opacity: 0.85;
+    }
+
+    /* ── Card grid ──────────────────────────────────────────── */
+    .vg-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 24px;
+    }
+
+    .vg-card {
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-elevated, #2f3d5a);
+      border: 1px solid var(--border, #374355);
+      border-radius: 12px;
+      overflow: hidden;
+      transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+    }
+    .vg-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--brand-green, #11df81);
+      box-shadow: 0 12px 32px -16px rgba(17, 223, 129, 0.35);
+    }
+
+    .vg-card__thumb {
+      position: relative;
+      aspect-ratio: 16 / 10;
+      background: var(--bg, #0d192d);
+      overflow: hidden;
+      border-bottom: 1px solid var(--border, #374355);
+    }
+    .vg-card__thumb img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+    }
+    .vg-card__thumb-fallback {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #0d192d 0%, #2f3d5a 100%);
+      color: var(--text-muted, #a8b2d1);
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+    .vg-card__thumb-fallback svg {
+      width: 36px;
+      height: 36px;
+      margin-bottom: 8px;
+      stroke: var(--brand-green, #11df81);
+      opacity: 0.6;
+    }
+    .vg-card__thumb-fallback-inner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .vg-card__body {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 20px;
+      flex: 1;
+    }
+
+    .vg-card__head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .vg-card__name {
+      margin: 0;
+      font-size: 1.125rem;
+      font-weight: 700;
+      line-height: 1.25;
+      color: var(--text, #ffffff);
+    }
+
+    .vg-tag {
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.6875rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      border: 1px solid transparent;
+    }
+    .vg-tag--directory {
+      background: rgba(17, 223, 129, 0.12);
+      color: var(--brand-green, #11df81);
+      border-color: rgba(17, 223, 129, 0.4);
+    }
+    .vg-tag--resources {
+      background: rgba(229, 161, 26, 0.12);
+      color: var(--accent-amber, #e5a11a);
+      border-color: rgba(229, 161, 26, 0.4);
+    }
+    .vg-tag--unknown {
+      background: rgba(168, 178, 209, 0.12);
+      color: var(--text-muted, #a8b2d1);
+      border-color: var(--border, #374355);
+    }
+
+    .vg-card__description {
+      margin: 0;
+      color: var(--text-muted, #a8b2d1);
+      font-size: 0.9375rem;
+      line-height: 1.5;
+      flex: 1;
+    }
+
+    .vg-card__slug {
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.75rem;
+      color: var(--text-muted, #a8b2d1);
+      opacity: 0.7;
+      word-break: break-all;
+    }
+
+    .vg-card__cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      align-self: flex-start;
+      padding: 10px 22px;
+      border-radius: 999px;
+      background: var(--brand-green, #11df81);
+      color: var(--bg, #0d192d);
+      font-weight: 700;
+      font-size: 0.875rem;
+      letter-spacing: 0.04em;
+      text-decoration: none;
+      transition: background 120ms ease, transform 120ms ease;
+      margin-top: 4px;
+    }
+    .vg-card__cta:hover {
+      background: var(--brand-green-light, #a3f0ae);
+    }
+    .vg-card__cta:focus-visible {
+      outline: 3px solid rgba(17, 223, 129, 0.45);
+      outline-offset: 2px;
+    }
+    .vg-card__cta svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    /* ── Empty / loading / error scaffolding ─────────────────── */
+    .vg-state {
+      display: block;
+      max-width: 640px;
+      margin: 0 auto;
+    }
+
+    .vg-empty-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 22px;
+      border-radius: 999px;
+      border: 2px solid var(--brand-green, #11df81);
+      color: var(--brand-green, #11df81);
+      background: transparent;
+      font-weight: 700;
+      font-size: 0.875rem;
+      letter-spacing: 0.04em;
+      text-decoration: none;
+      transition: background 120ms ease, color 120ms ease;
+    }
+    .vg-empty-cta:hover {
+      background: var(--brand-green, #11df81);
+      color: var(--bg, #0d192d);
+    }
+  </style>
+</head>
+<body>
+
+<hackathon-page-shell id="app" v-cloak>
+
+  <section class="vg-intro">
+    <p class="vg-intro__eyebrow">Variant Gallery</p>
+    <h1 class="vg-intro__title">Design Variants</h1>
+    <p class="vg-intro__lede">
+      Every active design variant for the Resources Navigator and the Startup
+      Directory, built and registered through the variant generator. Pick any
+      tile to open its preview in a new tab.
+    </p>
+  </section>
+
+  <!-- Filter tabs -->
+  <div class="vg-tabs" role="tablist" aria-label="Filter variants by kind" v-if="!loading && !error && variants.length > 0">
+    <button
+      v-for="tab in tabs"
+      :key="tab.value"
+      type="button"
+      role="tab"
+      :aria-selected="filter === tab.value"
+      class="vg-tab"
+      :class="{ 'vg-tab--active': filter === tab.value }"
+      @click="filter = tab.value"
+    >
+      <span>{{ tab.label }}</span>
+      <span class="vg-tab__count">{{ tab.count }}</span>
+    </button>
+  </div>
+
+  <!-- Loading -->
+  <div v-if="loading" class="vg-state">
+    <hackathon-loading-state></hackathon-loading-state>
+  </div>
+
+  <!-- Error -->
+  <div v-else-if="error" class="vg-state">
+    <hackathon-error-state
+      title="Couldn't load variants"
+      :message="error"
+      retryable
+      @retry-click="loadVariants"
+    ></hackathon-error-state>
+  </div>
+
+  <!-- Empty (no variants registered at all) -->
+  <div v-else-if="variants.length === 0" class="vg-state">
+    <hackathon-empty-state
+      title="No variants yet"
+      description="Spin up a new variant by talking to the variant-generator agent — it scaffolds an isolated swarm with its own page and components."
+      icon="compass"
+    >
+      <a
+        slot="cta"
+        class="vg-empty-cta"
+        href="/hackathon/variants/variant-generator"
+      >
+        Open variant-generator chat
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12h14"/>
+          <path d="M13 5l7 7-7 7"/>
+        </svg>
+      </a>
+    </hackathon-empty-state>
+  </div>
+
+  <!-- Empty (filter excludes everything) -->
+  <div v-else-if="filteredVariants.length === 0" class="vg-state">
+    <hackathon-empty-state
+      title="No variants in this kind"
+      description="No registered variants match the current filter. Switch tabs above, or generate one with the variant-generator agent."
+      icon="search"
+    >
+      <a
+        slot="cta"
+        class="vg-empty-cta"
+        href="/hackathon/variants/variant-generator"
+      >
+        Generate a variant
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12h14"/>
+          <path d="M13 5l7 7-7 7"/>
+        </svg>
+      </a>
+    </hackathon-empty-state>
+  </div>
+
+  <!-- Grid -->
+  <div v-else class="vg-grid">
+    <article
+      v-for="variant in filteredVariants"
+      :key="variant.slug"
+      class="vg-card"
+    >
+      <div class="vg-card__thumb">
+        <img
+          v-if="variant.thumbnail_url && !brokenThumbs[variant.slug]"
+          :src="variant.thumbnail_url"
+          :alt="variant.name + ' thumbnail'"
+          loading="lazy"
+          @error="brokenThumbs[variant.slug] = true"
+        />
+        <div v-else class="vg-card__thumb-fallback" aria-hidden="true">
+          <div class="vg-card__thumb-fallback-inner">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="3"/>
+              <circle cx="9" cy="10" r="1.6"/>
+              <path d="M21 15l-5-5L5 21"/>
+            </svg>
+            <span>No preview yet</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="vg-card__body">
+        <header class="vg-card__head">
+          <h2 class="vg-card__name">{{ variant.name }}</h2>
+          <span class="vg-tag" :class="kindTagClass(variant.kind)">{{ variant.kind || 'variant' }}</span>
+        </header>
+
+        <p class="vg-card__description">{{ variant.description || 'No description yet.' }}</p>
+        <p class="vg-card__slug">{{ variant.slug }}</p>
+
+        <a
+          class="vg-card__cta"
+          :href="variant.preview_url"
+          target="_blank"
+          rel="noopener noreferrer"
+          :aria-label="'Open ' + variant.name + ' in a new tab'"
+        >
+          Open
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 4h6v6"/>
+            <path d="M10 14L20 4"/>
+            <path d="M19 14v6H4V4h6"/>
+          </svg>
+        </a>
+      </div>
+    </article>
+  </div>
+
+</hackathon-page-shell>
+
+<!-- Vue (production build) -->
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+
+<!-- Page chrome + state components. Each <script type="module"> tag here
+     actually loads + executes the bundle, which registers the custom element.
+     Front-matter declarations alone don't load anything.
+
+     hackathon-page-shell pulls in hackathon-site-header and
+     hackathon-site-footer transitively, so we don't list them explicitly.
+     The theme lib was already imported in <head> via applyTheme(). -->
+<script type="module" src="/hackathon/ui-shared/hackathon-page-shell.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-loading-state.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-empty-state.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-error-state.js"></script>
+
+<script>
+  const { createApp, reactive } = Vue;
+
+  createApp({
+    data() {
+      return {
+        loading: true,
+        error: null,
+        variants: [],
+        brokenThumbs: reactive({}),
+        filter: 'all',
+      };
+    },
+    computed: {
+      filteredVariants() {
+        if (this.filter === 'all') return this.variants;
+        return this.variants.filter(v => (v.kind || '').toLowerCase() === this.filter);
+      },
+      tabs() {
+        const counts = { all: this.variants.length, directory: 0, resources: 0 };
+        for (const v of this.variants) {
+          const k = (v.kind || '').toLowerCase();
+          if (k === 'directory') counts.directory += 1;
+          else if (k === 'resources') counts.resources += 1;
+        }
+        return [
+          { value: 'all',        label: 'All',        count: counts.all },
+          { value: 'directory',  label: 'Directory',  count: counts.directory },
+          { value: 'resources',  label: 'Resources',  count: counts.resources },
+        ];
+      },
+    },
+    methods: {
+      kindTagClass(kind) {
+        const k = (kind || '').toLowerCase();
+        if (k === 'directory') return 'vg-tag--directory';
+        if (k === 'resources') return 'vg-tag--resources';
+        return 'vg-tag--unknown';
+      },
+      async loadVariants() {
+        this.loading = true;
+        this.error = null;
+        try {
+          // The list-variants routine sits at its swarm URI. Routines accept
+          // POST with a JSON body — empty object means "no filter".
+          const res = await fetch('/hackathon/variants/list-variants', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({}),
+          });
+
+          if (!res.ok) {
+            throw new Error(`Request failed (${res.status} ${res.statusText})`);
+          }
+
+          const data = await res.json();
+          // Tolerate either { variants: [...] } or { _json: { variants: [...] } }.
+          const payload = data && data._json ? data._json : data;
+          const list = Array.isArray(payload?.variants) ? payload.variants : [];
+
+          // Normalize: ensure every entry has a slug + preview_url. Drop
+          // anything malformed so a single bad variant doesn't break the page.
+          this.variants = list.filter(v => v && v.slug && v.preview_url);
+        } catch (err) {
+          console.error('Failed to load variants:', err);
+          this.error = err && err.message
+            ? err.message
+            : 'Unable to reach the variants registry. Try again in a moment.';
+        } finally {
+          this.loading = false;
+        }
+      },
+    },
+    mounted() {
+      this.loadVariants();
+    },
+  }).mount('#app');
+</script>
+
+</body>
+</html>

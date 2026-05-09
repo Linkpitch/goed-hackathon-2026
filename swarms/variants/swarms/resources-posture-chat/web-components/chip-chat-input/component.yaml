@@ -1,0 +1,6 @@
+name: chip-chat-input
+description: Sticky-bottom chat input for the Resources — Posture & Chat variant. Emits chat-submit with the typed text + current chip-filter state; the host page is responsible for translating that into new chip state (LLM in v2, local stub in v1) and calling showReceipt(...) to display a one-line receipt of what changed. Variant-private to /hackathon/variants/resources-posture-chat.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js

@@ -1,0 +1,11 @@
+name: posture-chip-grid
+description: >
+  Canonical five-chip identity-by-posture grid for the Resources Navigator.
+  Single-select chips — Just Starting / Growing / Raising / Scaling, an "or"
+  divider, then Just Exploring as a peer chip below. Emits `posture-change`
+  with `{posture}`. Full ARIA radiogroup with arrow-key navigation. No chat
+  affordances — this is the production-shape canonical, not a variant.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js

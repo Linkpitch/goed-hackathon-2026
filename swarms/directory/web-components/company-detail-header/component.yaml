@@ -1,0 +1,9 @@
+name: company-detail-header
+description: Magazine cover-feel header for a startup detail page — large logo (or sector-colored monogram), h1 company name, sector chip, optional stage chip, city, optional verified badge, optional hiring badge.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js
+  dataModels:
+    - project: hackathon
+      model: startup

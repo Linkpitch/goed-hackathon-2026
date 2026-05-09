@@ -1,0 +1,32 @@
+name: delete-resource
+path: /hackathon/api/delete-resource
+description: |
+  Admin-only soft-delete of a resource. Sets deleted_at = now() so the
+  row stops surfacing in list-resources and get-resource for non-admin
+  callers. Admin gating is enforced upstream by the
+  /hackathon/admin/admin-required middleware.
+executionMode: ephemeral
+execute: ./routine
+timeout: 30s
+build:
+  windows: go build -o routine.exe .
+  unix: go build -o routine .
+devWebComponent:
+  file: web-component.js
+  name: delete-resource
+swarm:
+  dependencies:
+    - /webapp-core/database/execute-query
+    - /hackathon/admin/admin-required
+  # Wired here so the public /hackathon/api/* traversal also runs the admin
+  # gate; the /hackathon/admin/** traversal already covers it via swarm-level
+  # wiring in /hackathon/admin/swarm.yaml.
+  middleware:
+    routines:
+      - name: admin-required
+        path: /hackathon/admin/admin-required
+        routes:
+          - /**
+dataModels:
+  - project: hackathon
+    model: resource

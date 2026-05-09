@@ -1,0 +1,81 @@
+name: update-startup
+path: /hackathon/api/update-startup
+description: |
+  Owner-only edit of a startup. Auth required; caller must hold an active
+  (non-revoked) startup_owner_claims row for the target startup. Validates
+  every supplied field per its closed enum, applies the patch, bumps
+  verification_status from imported/scraped to verified, and updates
+  updated_at.
+
+  Lifecycle fields company_status and status_note are NOT owner-editable
+  — marking a company as acquired/shutdown is admin/curation territory.
+executionMode: ephemeral
+execute: ./routine
+timeout: 30s
+build:
+  windows: go build -o routine.exe main.go
+  unix: go build -o routine main.go
+swarm:
+  dependencies:
+    - /webapp-core/database/execute-query
+    - /webapp-core/auth/validate-session
+devWebComponent:
+  file: web-component.js
+  name: update-startup
+toolDefinition:
+  name: update_startup
+  description: |
+    Update fields on an existing startup. Auth required + active owner claim required.
+
+    Required: id.
+    Optional: any subset of writable fields (name, description, website, linkedin_url,
+              address, street, city, state, lat, lng, lat_lng_precision,
+              stage, employees, sector, founded_year, is_hiring, job_postings_url,
+              logo_url, photo_gallery, tags, employees_count, open_positions_count,
+              funding_total_usd, funding_last_round_series, funding_last_round_year).
+
+    Not owner-editable: company_status, status_note (admin/curation),
+              verification_status, source, programs_attended, slug, id.
+
+    Behavior:
+      - 401 if unauthenticated; 403 if no active claim; 404 if startup not found.
+      - 400 on invalid enum values or empty patch.
+      - Bumps verification_status from imported/scraped → verified.
+      - Sets updated_at = now().
+  inputSchema:
+    type: object
+    properties:
+      id: { type: string }
+      name: { type: string }
+      description: { type: string }
+      website: { type: string }
+      linkedin_url: { type: string }
+      address: { type: string }
+      street: { type: string }
+      city: { type: string }
+      state: { type: string }
+      lat: { type: number }
+      lng: { type: number }
+      lat_lng_precision: { type: string, enum: [city-jittered, state-fallback] }
+      stage: { type: string, enum: [bootstrapped, pre-seed, seed, series-a, series-b, series-c, series-d-plus] }
+      employees: { type: string, enum: ["2-10", "11-50", "51-200", "201-500", "501-1000", "1000-5000"] }
+      sector: { type: string, enum: [b2b-software, bio-medtech, consumer, energy, fintech, marketplaces, security] }
+      founded_year: { type: integer, minimum: 1900, maximum: 2030 }
+      is_hiring: { type: boolean }
+      job_postings_url: { type: string }
+      logo_url: { type: string }
+      photo_gallery: { type: array, items: { type: string } }
+      tags: { type: array, items: { type: string } }
+      employees_count: { type: integer, minimum: 1 }
+      open_positions_count: { type: integer, minimum: 0 }
+      funding_total_usd: { type: integer, minimum: 0 }
+      funding_last_round_series:
+        type: string
+        enum: [Bootstrapped, Pre-seed, Seed, Series A, Series B, Series C, Series D, Series E+, Acquired]
+      funding_last_round_year: { type: integer, minimum: 1900, maximum: 2030 }
+    required: [id]
+dataModels:
+  - project: hackathon
+    model: startup
+  - project: hackathon
+    model: startup-owner-claim

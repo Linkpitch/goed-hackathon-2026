@@ -1,0 +1,2246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Resources Navigator — Utah Startup State</title>
+<meta name="description" content="A guided index of every Utah program, grant, mentor, space, and capital source. Tell us where you are — we'll show you what fits." />
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..800&display=swap">
+
+<style>
+/* ============================================================
+   Hackathon brand tokens  (extracted from /hackathon/ui-shared)
+   ============================================================ */
+:root {
+  --bg:                #0d192d;
+  --bg-band:           #101e36;
+  --bg-deep:           #0a1424;
+  --bg-elevated:       #2f3d5a;
+  --border:            #374355;
+  --text:              #ffffff;
+  --text-muted:        #a8b2d1;
+  --green:             #11df81;
+  --green-light:       #a3f0ae;
+  --green-dark:        #04813e;
+  --green-soft:        rgba(17, 223, 129, 0.14);
+  --amber:             #e5a11a;
+  --hairline:          rgba(255, 255, 255, 0.08);
+  --hairline-strong:   rgba(255, 255, 255, 0.14);
+  --input-bg:          #242d3d;
+
+  --serif: 'Fraunces', 'Times New Roman', Georgia, serif;
+  --sans:  system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  --font-family-base: var(--sans);
+  --font-size-base: 18px;
+
+  --radius-sm:  8px;
+  --radius:     12px;
+  --radius-lg:  16px;
+
+  --container-max: 1200px;
+}
+
+* , *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: var(--font-size-base);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+a { color: var(--green); text-decoration: none; }
+a:hover { color: var(--green-light); }
+button { font: inherit; color: inherit; cursor: pointer; }
+input, textarea, select { font: inherit; color: inherit; }
+input::-webkit-search-cancel-button, input::-webkit-search-decoration { -webkit-appearance: none; }
+::selection { background: var(--green-soft); color: var(--text); }
+
+.icon { width: 1em; height: 1em; flex: 0 0 auto; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.125em; }
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+/* ============================================================
+   Layout
+   ============================================================ */
+.page-main {
+  flex: 1;
+  width: 100%;
+}
+.container {
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 0 32px;
+}
+@media (max-width: 720px) { .container { padding: 0 18px; } }
+
+/* ============================================================
+   Site header (replicated 1:1 from <hackathon-site-header>)
+   ============================================================ */
+.site-header {
+  display: block;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-base);
+}
+.site-header__bar {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 18px 32px;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+.site-header__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.95rem;
+}
+.site-header__brand:hover { color: var(--green); }
+.site-header__brand-mark {
+  width: 28px; height: 28px;
+  flex-shrink: 0;
+  color: var(--green);
+}
+.site-header__brand-mark svg { width: 100%; height: 100%; fill: currentColor; }
+.site-header__nav {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  flex: 1;
+}
+.site-header__nav a {
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.95rem;
+  padding: 6px 0;
+  border-bottom: 2px solid transparent;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.site-header__nav a:hover { color: var(--green); }
+.site-header__nav a.active {
+  color: var(--green);
+  border-bottom-color: var(--green);
+}
+.site-header__login {
+  background: var(--green);
+  color: var(--bg);
+  border: 2px solid var(--green);
+  border-radius: 9999px;
+  padding: 8px 22px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  cursor: pointer;
+  font-family: inherit;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+}
+.site-header__login:hover {
+  background: var(--green-dark);
+  border-color: var(--green-dark);
+  color: var(--bg);
+}
+@media (max-width: 720px) {
+  .site-header__bar {
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 14px 18px;
+  }
+  .site-header__nav {
+    order: 3;
+    flex-basis: 100%;
+    gap: 18px;
+  }
+}
+
+/* ============================================================
+   Hero — same rhythm as before, just brand-tinted
+   ============================================================ */
+.hero {
+  position: relative;
+  padding: clamp(28px, 4.5vw, 48px);
+  background:
+    radial-gradient(800px 320px at 88% -20%, rgba(17, 223, 129, 0.10), transparent 60%),
+    linear-gradient(180deg, var(--bg-band), var(--bg-deep));
+  border: 1px solid var(--hairline);
+  border-radius: 22px;
+  overflow: hidden;
+}
+.hero__eyebrow {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--green);
+  margin: 0 0 14px 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+.hero__eyebrow::before {
+  content: "";
+  width: 28px; height: 1px;
+  background: var(--green);
+}
+.hero__title {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-variation-settings: "opsz" 144;
+  font-size: clamp(1.9rem, 4.4vw, 3.2rem);
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  margin: 0 0 10px 0;
+  text-transform: none;
+}
+.hero__title em {
+  font-style: italic;
+  font-weight: 400;
+  color: var(--green);
+}
+.hero__lede {
+  font-size: clamp(0.98rem, 1.2vw, 1.08rem);
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.7);
+  max-width: 62ch;
+  margin: 0 0 22px 0;
+}
+
+/* Search bar */
+.searchbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  padding: 6px 10px 6px 22px;
+  max-width: 720px;
+  transition: border-color .15s, box-shadow .15s, background-color .15s;
+}
+.searchbar:focus-within {
+  border-color: var(--green);
+  background: rgba(17, 223, 129, 0.04);
+  box-shadow: 0 0 0 4px rgba(17, 223, 129, 0.18);
+}
+.searchbar > .icon { color: rgba(255, 255, 255, 0.55); font-size: 20px; }
+.searchbar input {
+  flex: 1;
+  background: transparent;
+  border: 0; outline: 0;
+  padding: 14px 6px;
+  font-size: 1rem;
+  color: var(--text);
+  font-family: inherit;
+}
+.searchbar input::placeholder { color: rgba(255, 255, 255, 0.4); }
+.searchbar .kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 12px;
+  border: 1px solid var(--hairline-strong);
+  font-family: ui-monospace, SFMono-Regular, monospace;
+}
+.searchbar .clear {
+  background: transparent; border: 0;
+  width: 38px; height: 38px;
+  border-radius: 50%;
+  color: rgba(255, 255, 255, 0.55);
+  display: none;
+  align-items: center; justify-content: center;
+}
+.searchbar .clear:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); }
+.searchbar.has-query .clear { display: inline-flex; }
+
+/* ============================================================
+   Quickstart questions — tight, in-hero
+   ============================================================ */
+.quickstart {
+  margin-top: 26px;
+  display: grid;
+  gap: 18px;
+}
+.qs-row__label {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+  margin: 0 0 8px 4px;
+}
+.qs-row__label .qs-num {
+  display: inline-grid; place-items: center;
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: rgba(17, 223, 129, 0.12);
+  border: 1px solid rgba(17, 223, 129, 0.4);
+  color: var(--green);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0;
+  font-family: var(--sans);
+}
+
+.chips {
+  display: flex; flex-wrap: wrap; gap: 7px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  border: 1px solid var(--hairline-strong);
+  font-size: 0.84rem;
+  font-weight: 500;
+  white-space: nowrap;
+  font-family: inherit;
+  transition: transform .08s ease, background .15s, border-color .15s, color .15s;
+}
+.chip:hover {
+  border-color: rgba(17, 223, 129, 0.45);
+  background: rgba(17, 223, 129, 0.06);
+}
+.chip:active { transform: translateY(1px); }
+.chip > .icon { color: var(--green); font-size: 14px; }
+.chip[aria-pressed="true"] {
+  background: var(--green);
+  color: var(--bg);
+  border-color: var(--green);
+  font-weight: 600;
+}
+.chip[aria-pressed="true"] > .icon { color: var(--bg); }
+.chip:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+/* ============================================================
+   Refine bar  (sticky under header) — slim, monochrome
+   ============================================================ */
+.refine-band {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  margin: 28px -8px 0;
+  padding: 0 8px;
+  background: linear-gradient(180deg, var(--bg) 80%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-bottom: 1px solid transparent;
+  transition: border-color .2s, box-shadow .2s;
+}
+.refine-band.is-stuck {
+  background: rgba(13, 25, 45, 0.92);
+  border-bottom-color: var(--hairline);
+}
+.refine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+}
+.refine .group {
+  display: inline-flex; gap: 6px; flex-wrap: wrap;
+}
+.refine .divider {
+  width: 1px; height: 22px;
+  background: var(--hairline-strong);
+}
+.refine .right {
+  margin-left: auto;
+  display: inline-flex; gap: 12px; align-items: center;
+}
+.refine__count {
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.55);
+  font-feature-settings: "tnum";
+  letter-spacing: 0.02em;
+}
+.iconbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 500;
+  font-family: inherit;
+  letter-spacing: 0.01em;
+  transition: border-color .15s, background-color .15s, color .15s;
+}
+.iconbtn > .icon { font-size: 14px; color: rgba(255, 255, 255, 0.6); }
+.iconbtn:hover {
+  border-color: rgba(17, 223, 129, 0.45);
+  background: rgba(17, 223, 129, 0.04);
+}
+.iconbtn[aria-pressed="true"] {
+  background: var(--green);
+  color: var(--bg);
+  border-color: var(--green);
+}
+.iconbtn[aria-pressed="true"] > .icon { color: var(--bg); }
+
+/* ============================================================
+   Tray (advanced filters) — tighter, in-flow
+   ============================================================ */
+.tray {
+  margin: 12px 0 0;
+  background: var(--bg-band);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  padding: 18px;
+  display: none;
+  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+.tray.open { display: grid; }
+.tray__group h5 {
+  margin: 0 0 10px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--green);
+}
+.tray__group .chips { gap: 5px; }
+.tray__group .chip { font-size: 0.78rem; padding: 6px 10px; }
+.tray__group .chip > .icon { font-size: 12px; }
+
+/* ============================================================
+   Active filter ribbon
+   ============================================================ */
+.activefilters {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  margin: 14px 0 -4px;
+}
+.activefilters:empty { margin: 0; }
+.pill {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 4px 4px 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--hairline-strong);
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+.pill strong { color: var(--text); font-weight: 500; }
+.pill button {
+  background: transparent; border: 0;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  color: rgba(255, 255, 255, 0.5);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.pill button:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+.pill button .icon { width: 11px; height: 11px; }
+.clear-all {
+  background: transparent; border: 0;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--green);
+  padding: 4px 8px;
+  border-radius: 6px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.clear-all:hover { background: var(--green-soft); color: var(--green-light); }
+
+/* ============================================================
+   Results — keep dense, scannable
+   ============================================================ */
+.results-band {
+  background: transparent;
+  padding: 0;
+}
+.sechead {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 18px;
+  margin: 28px 0 16px;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.sechead__title {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-variation-settings: "opsz" 144;
+  font-size: clamp(1.4rem, 2.4vw, 1.9rem);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  margin: 0;
+  text-transform: none;
+}
+.sechead__title em {
+  font-style: italic;
+  color: var(--green);
+  font-weight: 400;
+}
+.sechead__title b {
+  font-family: var(--serif);
+  font-weight: 400;
+  color: var(--green);
+  font-style: normal;
+  font-feature-settings: "tnum";
+}
+.sechead__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+.sechead__sort select {
+  background: var(--input-bg);
+  border: 1px solid var(--hairline-strong);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 0.82rem;
+  font-family: inherit;
+  font-weight: 500;
+}
+.sechead__sort select:focus { outline: 2px solid var(--green); outline-offset: 1px; }
+
+/* Card grid */
+.grid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 18px 16px;
+  background: var(--bg-band);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: transform .14s ease, border-color .15s, background-color .15s;
+}
+.card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(17, 223, 129, 0.45);
+  background: rgba(17, 223, 129, 0.03);
+}
+.card:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.card__stripe {
+  height: 3px;
+  width: 36px;
+  background: var(--green);
+  border-radius: 3px;
+  margin-bottom: 2px;
+}
+.card__ribbon {
+  position: absolute;
+  top: 14px; right: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(17, 223, 129, 0.10);
+  color: var(--green);
+  border: 1px solid rgba(17, 223, 129, 0.30);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-feature-settings: "tnum";
+}
+.card__ribbon .icon { width: 11px; height: 11px; }
+.card__ribbon--funding {
+  background: rgba(229, 161, 26, 0.10);
+  color: var(--amber);
+  border-color: rgba(229, 161, 26, 0.30);
+}
+.card__ribbon--inferred {
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.55);
+  border-color: var(--hairline-strong);
+}
+
+.card__title {
+  font-family: var(--sans);
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1.25;
+  letter-spacing: -0.005em;
+  color: var(--text);
+  margin: 2px 78px 0 0;
+  text-transform: none;
+}
+.card__short {
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.65);
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.card__meta {
+  margin-top: auto;
+  display: flex; flex-wrap: wrap; gap: 6px;
+  padding-top: 6px;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.65);
+  border: 1px solid var(--hairline);
+  font-family: inherit;
+  white-space: nowrap;
+}
+.tag .icon { width: 11px; height: 11px; }
+.tag--solid {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  border-color: var(--hairline-strong);
+}
+.tag--match {
+  background: rgba(17, 223, 129, 0.10);
+  color: var(--green);
+  border-color: rgba(17, 223, 129, 0.30);
+}
+.tag--free {
+  background: rgba(17, 223, 129, 0.06);
+  color: var(--green-light);
+  border-color: rgba(17, 223, 129, 0.22);
+}
+
+/* Empty / loading */
+.empty {
+  padding: 56px 32px;
+  text-align: center;
+  background: var(--bg-band);
+  border: 1px dashed var(--hairline-strong);
+  border-radius: var(--radius-lg);
+  color: rgba(255, 255, 255, 0.6);
+}
+.empty__title {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-style: italic;
+  font-size: 1.5rem;
+  color: var(--text);
+  margin: 0 0 8px 0;
+  text-transform: none;
+}
+.empty__body { margin: 0 0 22px; max-width: 50ch; margin-left: auto; margin-right: auto; }
+
+.skel {
+  background: linear-gradient(90deg, var(--bg-band) 0%, rgba(255,255,255,0.04) 50%, var(--bg-band) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite linear;
+  border-radius: var(--radius);
+  height: 196px;
+  border: 1px solid var(--hairline);
+}
+@keyframes shimmer {
+  0%   { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+/* ============================================================
+   Drawer
+   ============================================================ */
+.drawer-bg {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 8, 16, 0.6);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .18s ease;
+  z-index: 80;
+}
+.drawer-bg.open { opacity: 1; pointer-events: auto; }
+.drawer {
+  position: fixed;
+  top: 0; right: 0; bottom: 0;
+  width: min(580px, 100%);
+  background: var(--bg-band);
+  border-left: 1px solid var(--hairline);
+  z-index: 90;
+  transform: translateX(100%);
+  transition: transform .26s cubic-bezier(.2,.7,.2,1);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+.drawer.open { transform: none; }
+.drawer__header {
+  padding: 22px 24px 18px;
+  border-bottom: 1px solid var(--hairline);
+  display: flex; gap: 14px; align-items: flex-start;
+  position: relative;
+}
+.drawer__header::after {
+  content: "";
+  position: absolute;
+  bottom: -1px; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, var(--green), transparent 70%);
+  opacity: 0.5;
+}
+.drawer__title-wrap { flex: 1 1 auto; min-width: 0; }
+.drawer__eyebrow {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--green);
+  margin: 0 0 8px 0;
+}
+.drawer__title {
+  font-family: var(--sans);
+  font-weight: 700;
+  font-size: 1.4rem;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  color: var(--text);
+  margin: 0;
+  text-transform: none;
+}
+.drawer__close {
+  flex: 0 0 auto;
+  width: 38px; height: 38px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--hairline-strong);
+  color: var(--text);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.drawer__close:hover { border-color: rgba(17, 223, 129, 0.45); color: var(--green); }
+.drawer__close .icon { width: 18px; height: 18px; }
+
+.drawer__body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 22px 24px 32px;
+  display: flex; flex-direction: column; gap: 24px;
+}
+.drawer__section h4 {
+  margin: 0 0 12px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--green);
+}
+.drawer__intro-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.drawer__desc {
+  font-size: 1rem;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.85);
+}
+.kv {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 8px 18px;
+  font-size: 0.92rem;
+}
+.kv dt { color: rgba(255, 255, 255, 0.55); }
+.kv dd { margin: 0; color: var(--text); }
+.kv dd a { color: var(--green); text-decoration: none; word-break: break-word; }
+.kv dd a:hover { color: var(--green-light); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.kv .muted { color: rgba(255, 255, 255, 0.55); }
+
+.offerings { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.offerings li {
+  display: flex; gap: 12px;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+}
+.offerings .ck {
+  width: 22px; height: 22px;
+  flex: 0 0 auto;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.55);
+  display: inline-grid; place-items: center;
+}
+.offerings .ck .icon { width: 12px; height: 12px; }
+.offerings li.match {
+  background: rgba(17, 223, 129, 0.07);
+  border-color: rgba(17, 223, 129, 0.35);
+}
+.offerings li.match .ck {
+  background: var(--green);
+  color: var(--bg);
+}
+
+.drawer__actions {
+  padding: 18px 24px;
+  border-top: 1px solid var(--hairline);
+  display: flex; gap: 10px; flex-wrap: wrap;
+  background: var(--bg-deep);
+}
+.btn {
+  display: inline-flex;
+  align-items: center; justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 22px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  border: 1px solid var(--hairline-strong);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  transition: background-color .15s, color .15s, border-color .15s, transform .12s;
+}
+.btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.3); transform: translateY(-1px); }
+.btn--primary {
+  background: var(--green);
+  color: var(--bg);
+  border-color: var(--green);
+}
+.btn--primary:hover {
+  background: var(--green-light);
+  border-color: var(--green-light);
+  color: var(--bg);
+  filter: none;
+}
+.btn .icon { font-size: 16px; }
+
+/* ============================================================
+   Site footer (replicated 1:1 from <hackathon-site-footer>)
+   ============================================================ */
+.site-footer {
+  display: block;
+  color: var(--text);
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-base);
+  margin-top: auto;
+}
+.site-footer__container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding-left: 32px;
+  padding-right: 32px;
+}
+.site-footer__connect {
+  background: #182438;
+}
+.site-footer__connect .site-footer__container {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  font-size: 0.95rem;
+}
+.site-footer__connect-label {
+  color: var(--text);
+  font-weight: 600;
+  margin-right: 6px;
+}
+.site-footer__connect-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+}
+.site-footer__connect a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text);
+  width: 22px; height: 22px;
+}
+.site-footer__connect a:hover { color: var(--green); }
+.site-footer__connect svg {
+  width: 18px; height: 18px;
+  fill: currentColor;
+  stroke: none;
+}
+.site-footer__main { background: #07101f; }
+.site-footer__main .site-footer__container {
+  display: grid;
+  grid-template-columns: 1.4fr 1.2fr 1fr;
+  gap: 48px;
+  padding-top: 48px;
+  padding-bottom: 48px;
+}
+.site-footer__col h3 {
+  margin: 0 0 14px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+  font-family: var(--font-family-base);
+}
+.site-footer__brand-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.site-footer__brand-mark svg {
+  width: 40px; height: 40px;
+  color: var(--green);
+  fill: currentColor;
+  stroke: none;
+}
+.site-footer__wordmark {
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-size: 1.1rem;
+  line-height: 1.1;
+  color: var(--text);
+}
+.site-footer__wordmark .sub {
+  display: block;
+  font-size: 0.85rem;
+  letter-spacing: 0.18em;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.site-footer__attribution {
+  color: var(--text-muted);
+  line-height: 1.55;
+  font-size: 0.95rem;
+}
+.site-footer__attribution a {
+  color: var(--green);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.site-footer__attribution p { margin: 0 0 10px; }
+.site-footer__links {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.site-footer__links li { margin-bottom: 10px; }
+.site-footer__links a {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+  font-size: 0.95rem;
+}
+.site-footer__links a:hover {
+  color: var(--green);
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
+}
+.site-footer__utah { background: #2a2a2a; border-top: 1px solid var(--border); }
+.site-footer__utah .site-footer__container {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  flex-wrap: wrap;
+  padding-top: 16px;
+  padding-bottom: 16px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.site-footer__utah-wordmark {
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: var(--text);
+  font-size: 1rem;
+}
+.site-footer__utah-stat {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0 auto;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+.site-footer__utah-stat a {
+  color: var(--text-muted);
+  text-decoration: none;
+}
+.site-footer__utah-stat a:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+@media (max-width: 720px) {
+  .site-footer__main .site-footer__container {
+    grid-template-columns: 1fr;
+    gap: 32px;
+    padding-top: 32px;
+    padding-bottom: 32px;
+  }
+  .site-footer__utah .site-footer__container { gap: 14px; }
+  .site-footer__utah-stat { margin-left: 0; gap: 12px; }
+}
+
+/* ============================================================
+   Mobile
+   ============================================================ */
+@media (max-width: 720px) {
+  .card__title { margin-right: 0; padding-right: 86px; }
+  .drawer { width: 100%; }
+  .kv { grid-template-columns: 1fr; gap: 4px 0; }
+  .kv dt { color: rgba(255, 255, 255, 0.45); margin-top: 8px; font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; }
+  .kv dt:first-child { margin-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     SVG ICON SPRITE  (Lucide-style line icons)
+     ============================================================ -->
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute; width:0; height:0; overflow:hidden;" aria-hidden="true">
+  <defs>
+    <symbol id="i-search"     viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-x"          viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-check"      viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="i-star"       viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></symbol>
+    <symbol id="i-sliders"    viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/></symbol>
+    <symbol id="i-globe"      viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
+    <symbol id="i-calendar"   viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></symbol>
+    <symbol id="i-gift"       viewBox="0 0 24 24"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></symbol>
+    <symbol id="i-coins"      viewBox="0 0 24 24"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></symbol>
+    <symbol id="i-pin"        viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="i-mail"       viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/></symbol>
+    <symbol id="i-phone"      viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+    <symbol id="i-target"     viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+    <symbol id="i-trending"   viewBox="0 0 24 24"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></symbol>
+    <symbol id="i-graduation" viewBox="0 0 24 24"><path d="M22 10v6"/><path d="M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/></symbol>
+    <symbol id="i-lightbulb"  viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14a5 5 0 1 0-6.18 0A4 4 0 0 1 10 17h4a4 4 0 0 1 1.09-3z"/></symbol>
+    <symbol id="i-flask"      viewBox="0 0 24 24"><path d="M9 2v6L4 18a2 2 0 0 0 1.7 3h12.6A2 2 0 0 0 20 18L15 8V2"/><line x1="8" y1="2" x2="16" y2="2"/><line x1="6.5" y1="13" x2="17.5" y2="13"/></symbol>
+    <symbol id="i-megaphone"  viewBox="0 0 24 24"><path d="m3 11 18-8v18l-18-8Z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></symbol>
+    <symbol id="i-bank"       viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M3 10h18"/><path d="m12 3 9 7H3z"/><path d="M5 21V10"/><path d="M9 21V10"/><path d="M15 21V10"/><path d="M19 21V10"/></symbol>
+    <symbol id="i-microscope" viewBox="0 0 24 24"><path d="M6 18h8"/><path d="M3 22h18"/><path d="M14 22a7 7 0 1 0 0-14h-1"/><path d="M9 14h2"/><path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"/><path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"/></symbol>
+    <symbol id="i-building"   viewBox="0 0 24 24"><path d="M3 22V8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14"/><path d="M3 22h18"/><path d="M8 6V2h8v4"/><path d="M9 12h.01"/><path d="M13 12h.01"/><path d="M9 16h.01"/><path d="M13 16h.01"/></symbol>
+    <symbol id="i-users"      viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-scale"      viewBox="0 0 24 24"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></symbol>
+    <symbol id="i-rocket"     viewBox="0 0 24 24"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09Z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2Z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></symbol>
+    <symbol id="i-landmark"   viewBox="0 0 24 24"><line x1="3" y1="22" x2="21" y2="22"/><line x1="6" y1="18" x2="6" y2="11"/><line x1="10" y1="18" x2="10" y2="11"/><line x1="14" y1="18" x2="14" y2="11"/><line x1="18" y1="18" x2="18" y2="11"/><polygon points="12 2 20 7 4 7"/></symbol>
+    <symbol id="i-info"       viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></symbol>
+    <symbol id="i-wallet"     viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></symbol>
+    <symbol id="i-hammer"     viewBox="0 0 24 24"><path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9"/><path d="M17.64 15 22 10.64"/><path d="m20.91 11.7-1.25-1.25c-.6-.6-.93-1.4-.93-2.25v-.86L16.01 4.6a5.56 5.56 0 0 0-3.94-1.64H9l.92.82A6.18 6.18 0 0 1 12 8.4v1.56l2 2h2.47l2.26 1.91"/></symbol>
+    <symbol id="i-up-down" viewBox="0 0 24 24"><path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3l1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5z"/><path d="M19 14l.7 2.1L21.8 17l-2.1.7L19 20l-.7-2.3L16 17l2.1-.7z"/><path d="M5 16l.7 2.1L7.8 19l-2.1.7L5 22l-.7-2.3L2 19l2.1-.7z"/></symbol>
+    <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6"/></symbol>
+  </defs>
+</svg>
+
+<!-- ============================================================
+     SITE HEADER  (1:1 with <hackathon-site-header>)
+     ============================================================ -->
+<header class="site-header" role="banner">
+  <div class="site-header__bar">
+    <a class="site-header__brand" href="/">
+      <span class="site-header__brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="currentColor"><polygon points="2,4 30,4 16,28"/></svg>
+      </span>
+      <span>Startup State</span>
+    </a>
+    <nav class="site-header__nav" aria-label="Product navigation">
+      <a href="/hackathon/resources" class="active" aria-current="page">Resources</a>
+      <a href="/hackathon/directory">Directory</a>
+    </nav>
+    <a class="site-header__login" href="/hackathon/login">Login</a>
+  </div>
+</header>
+
+<!-- ============================================================
+     APP CONTAINER
+     ============================================================ -->
+<main class="page-main">
+<div class="container" style="padding-top: 32px; padding-bottom: 72px;">
+
+<!-- ============================================================
+     HERO  (single editorial card containing intro + quickstart)
+     ============================================================ -->
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero__eyebrow">Resources Navigator · 2025</div>
+  <h1 class="hero__title" id="hero-title">
+    Find your <em>next move.</em>
+  </h1>
+  <p class="hero__lede">
+    A live index of every program, grant, mentor, space, and capital source built for Utah founders. Tell us where you are — we'll show you what fits.
+  </p>
+
+  <div class="searchbar" id="searchbar" role="search">
+    <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+    <input id="q" type="search" autocomplete="off" spellcheck="false"
+           placeholder="Search by name, keyword, city, industry…" aria-label="Search resources" />
+    <button class="clear" id="qclear" type="button" aria-label="Clear search">
+      <svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>
+    </button>
+    <span class="kbd" aria-hidden="true">/</span>
+  </div>
+
+  <div class="quickstart">
+    <div class="qs-row">
+      <div class="qs-row__label"><span class="qs-num">1</span> What do you need help with?</div>
+      <div class="chips" id="goalChips" role="group" aria-label="Goals"></div>
+    </div>
+    <div class="qs-row">
+      <div class="qs-row__label"><span class="qs-num">2</span> Where are you in the journey?</div>
+      <div class="chips" id="stageChips" role="group" aria-label="Stage"></div>
+    </div>
+    <div class="qs-row">
+      <div class="qs-row__label"><span class="qs-num">3</span> Where are you based?</div>
+      <div class="chips" id="regionChips" role="group" aria-label="Region"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     REFINE BAR  (sticky, just the row)
+     ============================================================ -->
+<div class="refine-band" id="refineBand">
+  <div class="refine" role="toolbar" aria-label="Refine results">
+    <div class="group" id="quickFlags"></div>
+    <span class="divider" aria-hidden="true"></span>
+    <button class="iconbtn" id="trayBtn" type="button" aria-pressed="false" aria-controls="tray">
+      <svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>
+      More filters
+    </button>
+    <div class="right">
+      <span class="refine__count" id="rcount"></span>
+    </div>
+  </div>
+</div>
+
+<!-- Tray (advanced filters) — in flow, expands below the bar -->
+<div class="tray" id="tray" aria-hidden="true">
+  <div class="tray__group">
+    <h5>Industry</h5>
+    <div class="chips" id="industryChips"></div>
+  </div>
+  <div class="tray__group">
+    <h5>Demographic focus</h5>
+    <div class="chips" id="demographicChips"></div>
+  </div>
+  <div class="tray__group">
+    <h5>Service type</h5>
+    <div class="chips" id="serviceChips"></div>
+  </div>
+</div>
+
+<!-- Active-filter ribbon — in flow with results, not the sticky bar -->
+<div class="activefilters" id="activefilters" aria-live="polite"></div>
+
+<!-- ============================================================
+     RESULTS
+     ============================================================ -->
+<section class="results-band" aria-label="Results">
+  <header class="sechead">
+    <h2 id="resTitle" class="sechead__title">Top matches</h2>
+    <label class="sechead__sort">
+      <span>Sort by</span>
+      <select id="sort" aria-label="Sort results">
+        <option value="match">Best match</option>
+        <option value="alpha">A → Z</option>
+        <option value="verified">Verified first</option>
+        <option value="free">Free first</option>
+      </select>
+    </label>
+  </header>
+
+  <div id="results" class="grid" aria-live="polite">
+    <div class="skel"></div><div class="skel"></div><div class="skel"></div>
+    <div class="skel"></div><div class="skel"></div><div class="skel"></div>
+  </div>
+</section>
+
+</div><!-- /container -->
+</main>
+
+<!-- ============================================================
+     SITE FOOTER  (1:1 with <hackathon-site-footer>)
+     ============================================================ -->
+<footer class="site-footer" role="contentinfo">
+  <div class="site-footer__connect">
+    <div class="site-footer__container">
+      <span class="site-footer__connect-label">Let's connect</span>
+      <span class="site-footer__connect-icons">
+        <a href="https://www.facebook.com/businessutah" aria-label="Facebook" target="_blank" rel="noreferrer">
+          <svg viewBox="0 0 24 24"><path d="M13.5 21v-7.5h2.55l.4-3h-2.95V8.6c0-.86.27-1.45 1.5-1.45H16.6V4.5c-.3-.05-1.34-.13-2.55-.13-2.52 0-4.25 1.54-4.25 4.36V10.5H7v3h2.8V21h3.7z"/></svg>
+        </a>
+        <a href="https://www.instagram.com/businessutah" aria-label="Instagram" target="_blank" rel="noreferrer">
+          <svg viewBox="0 0 24 24"><path d="M12 2.2c3.2 0 3.58.01 4.85.07 1.17.05 1.8.25 2.23.41.56.22.96.48 1.38.9.42.42.68.82.9 1.38.16.42.36 1.06.41 2.23.06 1.27.07 1.65.07 4.85s-.01 3.58-.07 4.85c-.05 1.17-.25 1.8-.41 2.23-.22.56-.48.96-.9 1.38-.42.42-.82.68-1.38.9-.42.16-1.06.36-2.23.41-1.27.06-1.65.07-4.85.07s-3.58-.01-4.85-.07c-1.17-.05-1.8-.25-2.23-.41a3.7 3.7 0 0 1-1.38-.9 3.7 3.7 0 0 1-.9-1.38c-.16-.42-.36-1.06-.41-2.23C2.21 15.58 2.2 15.2 2.2 12s.01-3.58.07-4.85c.05-1.17.25-1.8.41-2.23.22-.56.48-.96.9-1.38.42-.42.82-.68 1.38-.9.42-.16 1.06-.36 2.23-.41C8.42 2.21 8.8 2.2 12 2.2zM12 0C8.74 0 8.33.01 7.05.07 5.78.13 4.9.33 4.14.63a5.9 5.9 0 0 0-2.13 1.38A5.9 5.9 0 0 0 .63 4.14C.33 4.9.13 5.78.07 7.05.01 8.33 0 8.74 0 12s.01 3.67.07 4.95c.06 1.27.26 2.15.56 2.91.31.79.73 1.46 1.38 2.13.67.65 1.34 1.07 2.13 1.38.76.3 1.64.5 2.91.56C8.33 23.99 8.74 24 12 24s3.67-.01 4.95-.07c1.27-.06 2.15-.26 2.91-.56a5.9 5.9 0 0 0 2.13-1.38 5.9 5.9 0 0 0 1.38-2.13c.3-.76.5-1.64.56-2.91.06-1.28.07-1.69.07-4.95s-.01-3.67-.07-4.95c-.06-1.27-.26-2.15-.56-2.91a5.9 5.9 0 0 0-1.38-2.13A5.9 5.9 0 0 0 19.86.63c-.76-.3-1.64-.5-2.91-.56C15.67.01 15.26 0 12 0zm0 5.84a6.16 6.16 0 1 0 0 12.32 6.16 6.16 0 0 0 0-12.32zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.4-11.85a1.44 1.44 0 1 0 0 2.88 1.44 1.44 0 0 0 0-2.88z"/></svg>
+        </a>
+        <a href="https://x.com/businessutah" aria-label="X" target="_blank" rel="noreferrer">
+          <svg viewBox="0 0 24 24"><path d="M23 4.6c-.8.36-1.7.6-2.6.7a4.6 4.6 0 0 0 2-2.5c-.9.5-1.8.9-2.8 1.1a4.5 4.5 0 0 0-7.7 4.1A12.8 12.8 0 0 1 1.7 3.2a4.5 4.5 0 0 0 1.4 6.1c-.7 0-1.4-.2-2-.5v.1c0 2.2 1.5 4 3.6 4.4-.4.1-.8.2-1.2.2-.3 0-.6 0-.9-.1.6 1.8 2.3 3.1 4.3 3.1A9 9 0 0 1 1 18.4 12.7 12.7 0 0 0 7.9 20.4c8.3 0 12.8-6.9 12.8-12.8v-.6c.9-.6 1.7-1.4 2.3-2.4z"/></svg>
+        </a>
+        <a href="https://www.linkedin.com/company/businessutah/" aria-label="LinkedIn" target="_blank" rel="noreferrer">
+          <svg viewBox="0 0 24 24"><path d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.05-1.86-3.05-1.86 0-2.15 1.45-2.15 2.95v5.67H9.34V9h3.41v1.56h.05a3.74 3.74 0 0 1 3.36-1.84c3.6 0 4.26 2.37 4.26 5.45v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.72v20.56C0 23.23.79 24 1.77 24h20.45C23.2 24 24 23.23 24 22.28V1.72C24 .77 23.2 0 22.22 0z"/></svg>
+        </a>
+        <a href="https://www.youtube.com/channel/UC8Ombh9mGzeKq_KzKyA1oeA" aria-label="YouTube" target="_blank" rel="noreferrer">
+          <svg viewBox="0 0 24 24"><path d="M23.5 6.5a3 3 0 0 0-2.1-2.1C19.5 4 12 4 12 4s-7.5 0-9.4.4A3 3 0 0 0 .5 6.5C.1 8.4.1 12 .1 12s0 3.6.4 5.5c.2 1 .9 1.8 2.1 2.1C4.5 20 12 20 12 20s7.5 0 9.4-.4a3 3 0 0 0 2.1-2.1c.4-1.9.4-5.5.4-5.5s0-3.6-.4-5.5zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>
+        </a>
+        <a href="mailto:startup@utah.gov" aria-label="Email">
+          <svg viewBox="0 0 24 24"><path d="M22 6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6zm-2 0l-8 5-8-5h16zm0 12H4V8l8 5 8-5v10z"/></svg>
+        </a>
+        <a href="tel:+18015388680" aria-label="Phone">
+          <svg viewBox="0 0 24 24"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A18 18 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.24.2 2.45.57 3.57a1 1 0 0 1-.24 1.02l-2.21 2.2z"/></svg>
+        </a>
+      </span>
+    </div>
+  </div>
+
+  <div class="site-footer__main">
+    <div class="site-footer__container">
+      <div class="site-footer__col">
+        <div class="site-footer__brand-mark">
+          <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><polygon points="2,4 30,4 16,28"/></svg>
+          <span class="site-footer__wordmark">
+            Startup
+            <span class="sub">State</span>
+          </span>
+        </div>
+        <div class="site-footer__attribution">
+          <p>
+            Utah Governor's Office of<br>
+            Economic Opportunity (GOEO)<br>
+            60 East South Temple, Suite 300<br>
+            Salt Lake City, Utah 84111-1041
+          </p>
+          <p><a href="mailto:startup@utah.gov">startup@utah.gov</a></p>
+        </div>
+      </div>
+      <div class="site-footer__col">
+        <h3>Journey</h3>
+        <ul class="site-footer__links">
+          <li><a href="/hackathon/resources">Startup Resources</a></li>
+          <li><a href="/hackathon/directory">Startup Directory</a></li>
+        </ul>
+      </div>
+      <div class="site-footer__col">
+        <h3>About</h3>
+        <div class="site-footer__attribution">
+          <p>
+            This site augments
+            <a href="https://startup.utah.gov" target="_blank" rel="noreferrer">startup.utah.gov</a>
+            with founder-focused tools.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="site-footer__utah">
+    <div class="site-footer__container">
+      <span class="site-footer__utah-wordmark">UTAH</span>
+      <span>An official state of Utah website</span>
+      <ul class="site-footer__utah-stat">
+        <li><a href="https://utah.gov" target="_blank" rel="noreferrer">Utah.gov</a></li>
+        <li><a href="https://utah.gov/index.html" target="_blank" rel="noreferrer">Home</a></li>
+        <li><a href="https://startup.utah.gov/brand/" target="_blank" rel="noreferrer">Media and Press</a></li>
+        <li><a href="https://utah.gov/disclaimer.html" target="_blank" rel="noreferrer">Terms of Use</a></li>
+        <li><a href="https://utah.gov/privacypolicy.html" target="_blank" rel="noreferrer">Privacy Policy</a></li>
+        <li><a href="https://utah.gov/accessibility.html" target="_blank" rel="noreferrer">Accessibility Policy</a></li>
+        <li><a href="https://www.utah.gov/support/translate.html" target="_blank" rel="noreferrer">Translate</a></li>
+      </ul>
+    </div>
+  </div>
+</footer>
+
+<div class="drawer-bg" id="drawerBg" aria-hidden="true"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" aria-hidden="true"></aside>
+
+<script>
+/* =========================================================
+   Taxonomy (display labels, icon ids, ordering)
+   ========================================================= */
+const GOALS = [
+  ["learn-business-basics",     "Learn the basics",     "i-graduation"],
+  ["validate-idea",             "Validate my idea",     "i-flask"],
+  ["find-customers",            "Find customers",       "i-megaphone"],
+  ["get-investment",            "Raise investment",     "i-trending"],
+  ["get-loan",                  "Get a loan",           "i-bank"],
+  ["get-grant",                 "Win a grant",          "i-target"],
+  ["get-sbir-research-funding", "SBIR / R&D funding",   "i-microscope"],
+  ["find-space",                "Find space",           "i-building"],
+  ["hire-and-train",            "Hire & train team",    "i-users"],
+  ["legal-and-ip",              "Legal & IP help",      "i-scale"],
+  ["scale-operations",          "Scale operations",     "i-rocket"],
+  ["win-government-contracts",  "Win gov contracts",    "i-landmark"],
+  ["export-international",      "Sell internationally", "i-globe"],
+];
+const STAGES = [
+  ["idea",     "Just an idea"],
+  ["pre-seed", "Pre-seed"],
+  ["seed",     "Seed"],
+  ["early",    "Early"],
+  ["growth",   "Growth"],
+  ["late",     "Mature"],
+];
+const REGIONS = [
+  ["wasatch-front", "Wasatch Front"],
+  ["northern-utah", "Northern Utah"],
+  ["central-utah",  "Central Utah"],
+  ["southern-utah", "Southern Utah"],
+  ["eastern-utah",  "Eastern Utah"],
+  ["uinta-basin",   "Uinta Basin"],
+  ["bear-lake",     "Bear Lake"],
+  ["san-juan",      "San Juan"],
+  ["statewide",     "Anywhere in Utah"],
+];
+const INDUSTRIES = [
+  ["software-it","Software / IT"],
+  ["retail-ecommerce","Retail & e-comm"],
+  ["manufacturing","Manufacturing"],
+  ["cpg","CPG"],
+  ["hospitality-food","Hospitality & food"],
+  ["agriculture","Agriculture"],
+  ["healthcare-life-sciences","Healthcare"],
+  ["bio","Bio"],
+  ["medtech","Medtech"],
+  ["fintech","Fintech"],
+  ["aerospace-defense","Aerospace & defense"],
+  ["cybersecurity","Cybersecurity"],
+  ["energy","Energy"],
+  ["tourism","Tourism"],
+  ["outdoor-rec","Outdoor rec"],
+  ["arts-entertainment","Arts & entertainment"],
+  ["film","Film"],
+  ["service-trades","Service & trades"],
+  ["construction","Construction"],
+];
+const DEMOGRAPHICS = [
+  ["women","Women"],
+  ["minority","BIPOC / minority"],
+  ["veteran","Veteran"],
+  ["rural","Rural"],
+  ["youth","Youth"],
+  ["student","Student"],
+  ["new-american","New American"],
+  ["latino","Latino"],
+  ["black","Black"],
+  ["native","Native"],
+  ["aapi","AAPI"],
+  ["pacific-islander","Pacific Islander"],
+  ["lgbtq","LGBTQ+"],
+];
+const SERVICES = [
+  ["accelerator","Accelerator"],
+  ["incubator","Incubator"],
+  ["mentorship","Mentorship"],
+  ["education","Education"],
+  ["training","Training"],
+  ["funding-grant","Grants"],
+  ["funding-loan","Loans"],
+  ["funding-equity","Equity / VC"],
+  ["funding-prize","Prizes"],
+  ["coworking","Coworking"],
+  ["makerspace","Makerspace"],
+  ["real-estate","Real estate"],
+  ["legal","Legal"],
+  ["chamber","Chamber"],
+  ["econ-dev","Econ dev"],
+  ["gov-agency","Gov agency"],
+  ["trade-association","Trade assoc."],
+  ["ecosystem-org","Ecosystem org"],
+  ["networking","Networking"],
+  ["event","Events"],
+  ["data-research","Data & research"],
+  ["marketing-sales","Marketing & sales"],
+  ["export-trade","Export & trade"],
+  ["talent","Talent"],
+  ["tax-incentive","Tax incentives"],
+];
+const SERVICE_LABEL = Object.fromEntries(SERVICES);
+const STAGE_LABEL = Object.fromEntries(STAGES);
+const REGION_LABEL = Object.fromEntries(REGIONS);
+const INDUSTRY_LABEL = Object.fromEntries(INDUSTRIES);
+const DEMO_LABEL = Object.fromEntries(DEMOGRAPHICS);
+const GOAL_LABEL = Object.fromEntries(GOALS.map(g => [g[0], g[1]]));
+
+/* Icon helper */
+function svg(id, extraClass = "") {
+  return `<svg class="icon ${extraClass}" aria-hidden="true"><use href="#${id}"/></svg>`;
+}
+
+/* =========================================================
+   State (mirrored to URL hash)
+   ========================================================= */
+const state = {
+  q: "",
+  goals: new Set(), stages: new Set(), regions: new Set(),
+  industries: new Set(), demographics: new Set(), services: new Set(),
+  free: false, rolling: false, remote: false,
+  sort: "match",
+};
+
+function parseHash() {
+  const h = location.hash.replace(/^#/, "");
+  if (!h) return;
+  const params = new URLSearchParams(h);
+  if (params.get("q")) state.q = params.get("q");
+  for (const [key, set] of [
+      ["g", state.goals], ["s", state.stages], ["r", state.regions],
+      ["i", state.industries], ["d", state.demographics], ["t", state.services]]) {
+    const v = params.get(key);
+    if (v) v.split(",").filter(Boolean).forEach(x => set.add(x));
+  }
+  if (params.get("free") === "1") state.free = true;
+  if (params.get("rolling") === "1") state.rolling = true;
+  if (params.get("remote") === "1") state.remote = true;
+  if (params.get("sort")) state.sort = params.get("sort");
+}
+function writeHash() {
+  const p = new URLSearchParams();
+  if (state.q) p.set("q", state.q);
+  if (state.goals.size) p.set("g", [...state.goals].join(","));
+  if (state.stages.size) p.set("s", [...state.stages].join(","));
+  if (state.regions.size) p.set("r", [...state.regions].join(","));
+  if (state.industries.size) p.set("i", [...state.industries].join(","));
+  if (state.demographics.size) p.set("d", [...state.demographics].join(","));
+  if (state.services.size) p.set("t", [...state.services].join(","));
+  if (state.free) p.set("free", "1");
+  if (state.rolling) p.set("rolling", "1");
+  if (state.remote) p.set("remote", "1");
+  if (state.sort && state.sort !== "match") p.set("sort", state.sort);
+  const s = p.toString();
+  const newHash = s ? "#" + s : "";
+  if (newHash !== location.hash) {
+    history.replaceState(null, "", location.pathname + location.search + newHash);
+  }
+}
+
+/* =========================================================
+   Mojibake repair (data file has â€" / â€™ etc.)
+   ========================================================= */
+const MOJIBAKE = [
+  ["\u00e2\u20ac\u201d", "\u2014"],
+  ["\u00e2\u20ac\u201c", "\u2013"],
+  ["\u00e2\u20ac\u02dc", "\u2018"],
+  ["\u00e2\u20ac\u2122", "\u2019"],
+  ["\u00e2\u20ac\u0153", "\u201c"],
+  ["\u00e2\u20ac\u009d", "\u201d"],
+  ["\u00e2\u20ac\u00a6", "\u2026"],
+  ["\u00e2\u20ac\u00a2", "\u2022"],
+  ["\u00c3\u00a9","\u00e9"], ["\u00c3\u00a8","\u00e8"], ["\u00c3\u00b1","\u00f1"],
+  ["\u00c3\u00a1","\u00e1"], ["\u00c3\u00ad","\u00ed"], ["\u00c3\u00b3","\u00f3"],
+  ["\u00c3\u00ba","\u00fa"], ["\u00c3\u00b6","\u00f6"], ["\u00c2\u00a0"," "],
+];
+function fixStr(s) {
+  if (typeof s !== "string") return s;
+  if (s.indexOf("\u00e2") === -1 && s.indexOf("\u00c3") === -1 && s.indexOf("\u00c2") === -1) return s;
+  let out = s;
+  for (const [from, to] of MOJIBAKE) {
+    if (out.indexOf(from) !== -1) out = out.split(from).join(to);
+  }
+  return out;
+}
+function fixMojibake(arr) {
+  for (const r of arr) {
+    for (const k in r) {
+      const v = r[k];
+      if (typeof v === "string") r[k] = fixStr(v);
+      else if (Array.isArray(v)) {
+        for (let i = 0; i < v.length; i++) {
+          if (typeof v[i] === "string") v[i] = fixStr(v[i]);
+          else if (v[i] && typeof v[i] === "object") {
+            for (const kk in v[i]) {
+              if (typeof v[i][kk] === "string") v[i][kk] = fixStr(v[i][kk]);
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+/* =========================================================
+   Data
+   ========================================================= */
+let RESOURCES = [];
+
+async function loadData() {
+  try {
+    const res = await fetch("/hackathon/data/resources.json", { credentials: "same-origin" });
+    if (!res.ok) throw new Error(res.statusText);
+    RESOURCES = await res.json();
+  } catch (e) {
+    console.error("Failed to load resources", e);
+    document.getElementById("results").innerHTML =
+      `<div class="empty">
+        <p class="empty__title">We couldn't load the resources index.</p>
+        <p class="empty__body">Please refresh, or check your connection.</p>
+      </div>`;
+    return;
+  }
+  fixMojibake(RESOURCES);
+  for (const r of RESOURCES) {
+    r.__blob = [
+      r.title, r.short_description, r.long_description,
+      ...(r.tags || []), r.address, r.fee_summary, r.eligibility_summary,
+      ...(r.cities_served || []), ...(r.counties_served || []), ...(r.regions_served || []),
+      ...(r.service_type || []), ...(r.industry_focus || []),
+    ].filter(Boolean).join(" \u0001 ").toLowerCase();
+  }
+  buildUI();
+  render();
+}
+
+/* =========================================================
+   Filtering & scoring
+   ========================================================= */
+function tokensFromQuery(q) {
+  return q.toLowerCase().split(/\s+/).filter(t => t.length > 1);
+}
+function passes(r) {
+  if (state.q) {
+    const toks = tokensFromQuery(state.q);
+    for (const t of toks) if (!r.__blob.includes(t)) return false;
+  }
+  if (state.goals.size) {
+    const gs = r.goals_served || [];
+    if (!gs.some(g => state.goals.has(g))) return false;
+  }
+  if (state.stages.size) {
+    const ts = r.target_stage || [];
+    const hasAny = ts.includes("any");
+    if (!hasAny && !ts.some(s => state.stages.has(s))) return false;
+  }
+  if (state.regions.size) {
+    const scope = r.geographic_scope;
+    const rs = r.regions_served || [];
+    const broad = scope === "statewide" || scope === "national";
+    const ok = broad || rs.some(x => state.regions.has(x)) ||
+               (state.regions.has("statewide") && (broad || scope === "multi-county"));
+    if (!ok) return false;
+  }
+  if (state.industries.size) {
+    const ind = r.industry_focus || [];
+    const hasAny = ind.includes("any");
+    if (!hasAny && !ind.some(i => state.industries.has(i))) return false;
+  }
+  if (state.demographics.size) {
+    const dem = r.target_demographics || [];
+    const hasAny = dem.includes("any");
+    if (!hasAny && !dem.some(i => state.demographics.has(i))) return false;
+  }
+  if (state.services.size) {
+    const svc = r.service_type || [];
+    if (!svc.some(s => state.services.has(s))) return false;
+  }
+  if (state.free && !r.is_free) return false;
+  if (state.rolling) {
+    const dl = (r.deadlines || "").toLowerCase();
+    if (!(dl.includes("rolling") || dl.includes("ongoing") || dl === "")) return false;
+  }
+  if (state.remote) {
+    if (!(r.geographic_scope === "statewide" || r.geographic_scope === "national")) return false;
+  }
+  return true;
+}
+
+function score(r) {
+  let s = 0;
+  if (state.goals.size) {
+    const gs = r.goals_served || [];
+    s += gs.filter(g => state.goals.has(g)).length * 14;
+  }
+  if (state.stages.size) {
+    const ts = r.target_stage || [];
+    let hits = 0;
+    for (const st of state.stages) if (ts.includes(st)) hits++;
+    if (hits) s += hits * 8;
+    else if (ts.includes("any")) s += 2;
+  }
+  if (state.industries.size) {
+    const ind = r.industry_focus || [];
+    let hits = 0;
+    for (const i of state.industries) if (ind.includes(i)) hits++;
+    if (hits) s += hits * 7;
+    else if (ind.includes("any")) s += 1;
+  }
+  if (state.demographics.size) {
+    const dem = r.target_demographics || [];
+    let hits = 0;
+    for (const d of state.demographics) if (dem.includes(d)) hits++;
+    if (hits) s += hits * 9;
+  }
+  if (state.regions.size) {
+    const rs = r.regions_served || [];
+    let hits = 0;
+    for (const reg of state.regions) if (rs.includes(reg)) hits++;
+    if (hits) s += hits * 6;
+    else if (r.geographic_scope === "statewide") s += 2;
+  }
+  if (state.services.size) {
+    const sv = r.service_type || [];
+    for (const s2 of state.services) if (sv.includes(s2)) s += 4;
+  }
+  if (r.verification_status === "verified") s += 1.5;
+  if (state.free && r.is_free) s += 2;
+  if (state.q) {
+    const t = r.title.toLowerCase();
+    for (const tok of tokensFromQuery(state.q)) if (t.includes(tok)) s += 3;
+  }
+  return s;
+}
+
+/* =========================================================
+   UI building
+   ========================================================= */
+function makeChip({ label, value, group, iconId }) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "chip";
+  b.dataset.group = group;
+  b.dataset.value = value;
+  b.setAttribute("aria-pressed", "false");
+  if (iconId) b.innerHTML = svg(iconId);
+  b.appendChild(document.createTextNode(label));
+  return b;
+}
+
+function buildUI() {
+  // chip groups
+  for (const [val, lbl, ico] of GOALS)
+    document.getElementById("goalChips").appendChild(makeChip({ label: lbl, value: val, group: "goals", iconId: ico }));
+  for (const [val, lbl] of STAGES)
+    document.getElementById("stageChips").appendChild(makeChip({ label: lbl, value: val, group: "stages" }));
+  for (const [val, lbl] of REGIONS)
+    document.getElementById("regionChips").appendChild(makeChip({ label: lbl, value: val, group: "regions" }));
+  for (const [val, lbl] of INDUSTRIES)
+    document.getElementById("industryChips").appendChild(makeChip({ label: lbl, value: val, group: "industries" }));
+  for (const [val, lbl] of DEMOGRAPHICS)
+    document.getElementById("demographicChips").appendChild(makeChip({ label: lbl, value: val, group: "demographics" }));
+  for (const [val, lbl] of SERVICES)
+    document.getElementById("serviceChips").appendChild(makeChip({ label: lbl, value: val, group: "services" }));
+
+  // Quick flags
+  const qf = document.getElementById("quickFlags");
+  qf.appendChild(flagBtn("free",    "i-gift",     "Free only"));
+  qf.appendChild(flagBtn("rolling", "i-calendar", "Rolling deadline"));
+  qf.appendChild(flagBtn("remote",  "i-globe",    "Statewide & remote"));
+
+  syncChipPressed();
+  document.body.addEventListener("click", onChipClick);
+
+  // Search
+  const q = document.getElementById("q");
+  q.value = state.q;
+  q.addEventListener("input", () => {
+    state.q = q.value;
+    document.getElementById("searchbar").classList.toggle("has-query", !!q.value);
+    debounceRender();
+  });
+  document.getElementById("qclear").addEventListener("click", () => {
+    q.value = ""; state.q = "";
+    document.getElementById("searchbar").classList.remove("has-query");
+    render();
+    q.focus();
+  });
+  document.getElementById("searchbar").classList.toggle("has-query", !!q.value);
+
+  // Sort
+  const sort = document.getElementById("sort");
+  sort.value = state.sort;
+  sort.addEventListener("change", () => { state.sort = sort.value; render(); });
+
+  // Tray
+  const trayBtn = document.getElementById("trayBtn");
+  const tray = document.getElementById("tray");
+  if (state.industries.size || state.demographics.size || state.services.size) {
+    tray.classList.add("open");
+    trayBtn.setAttribute("aria-pressed", "true");
+  }
+  trayBtn.addEventListener("click", () => {
+    const open = tray.classList.toggle("open");
+    trayBtn.setAttribute("aria-pressed", open ? "true" : "false");
+    tray.setAttribute("aria-hidden", open ? "false" : "true");
+  });
+
+  // Drawer
+  document.getElementById("drawerBg").addEventListener("click", closeDrawer);
+
+  // Keyboard
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (document.getElementById("drawer").classList.contains("open")) {
+        closeDrawer(); return;
+      }
+    }
+    if (e.key === "/" && document.activeElement.tagName !== "INPUT" && document.activeElement.tagName !== "TEXTAREA") {
+      e.preventDefault(); q.focus(); q.select();
+    }
+  });
+
+  // Sticky shadow on refine bar
+  const refine = document.getElementById("refineBand");
+  const sentinel = document.createElement("div");
+  sentinel.style.cssText = "position:absolute;top:0;left:0;height:1px;width:1px;pointer-events:none;";
+  refine.parentNode.insertBefore(sentinel, refine);
+  const io = new IntersectionObserver(([e]) => {
+    refine.classList.toggle("is-stuck", !e.isIntersecting);
+  }, { rootMargin: "-1px 0px 0px 0px", threshold: [1] });
+  io.observe(sentinel);
+}
+
+function flagBtn(key, iconId, label) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "iconbtn";
+  b.dataset.flag = key;
+  b.setAttribute("aria-pressed", state[key] ? "true" : "false");
+  b.innerHTML = svg(iconId) + label;
+  b.addEventListener("click", () => {
+    state[key] = !state[key];
+    b.setAttribute("aria-pressed", state[key] ? "true" : "false");
+    render();
+  });
+  return b;
+}
+
+function onChipClick(e) {
+  const b = e.target.closest(".chip");
+  if (!b || !b.dataset.group) return;
+  const g = b.dataset.group;
+  const v = b.dataset.value;
+  const set = state[g];
+  if (!set || !(set instanceof Set)) return;
+  if (set.has(v)) set.delete(v); else set.add(v);
+  b.setAttribute("aria-pressed", set.has(v) ? "true" : "false");
+  render();
+}
+
+function syncChipPressed() {
+  document.querySelectorAll(".chip").forEach(b => {
+    const g = b.dataset.group, v = b.dataset.value;
+    if (!g || !state[g]) return;
+    b.setAttribute("aria-pressed", state[g].has(v) ? "true" : "false");
+  });
+}
+
+/* =========================================================
+   Render
+   ========================================================= */
+let renderTimer = null;
+function debounceRender() {
+  clearTimeout(renderTimer);
+  renderTimer = setTimeout(render, 90);
+}
+
+function render() {
+  writeHash();
+  const filtered = RESOURCES.filter(passes);
+  let scored;
+  if (state.sort === "alpha") {
+    scored = filtered.slice().sort((a,b) => a.title.localeCompare(b.title));
+  } else if (state.sort === "verified") {
+    scored = filtered.slice().sort((a,b) => {
+      const av = a.verification_status === "verified" ? 1 : 0;
+      const bv = b.verification_status === "verified" ? 1 : 0;
+      return bv - av || a.title.localeCompare(b.title);
+    });
+  } else if (state.sort === "free") {
+    scored = filtered.slice().sort((a,b) =>
+      (b.is_free?1:0) - (a.is_free?1:0) || score(b) - score(a));
+  } else {
+    scored = filtered.slice().sort((a,b) => score(b) - score(a));
+  }
+
+  const totalActive =
+    state.goals.size + state.stages.size + state.regions.size +
+    state.industries.size + state.demographics.size + state.services.size +
+    (state.free?1:0) + (state.rolling?1:0) + (state.remote?1:0) +
+    (state.q?1:0);
+
+  const t = document.getElementById("resTitle");
+  if (totalActive === 0) {
+    t.innerHTML = `Browse all <b>${scored.length}</b> resources`;
+  } else if (scored.length === 0) {
+    t.innerHTML = `<em>No matches.</em>`;
+  } else {
+    t.innerHTML = `<b>${scored.length}</b> ${scored.length===1?"match":"matches"} <em>for you</em>`;
+  }
+
+  renderActiveFilters();
+
+  const rc = document.getElementById("rcount");
+  rc.textContent = scored.length === RESOURCES.length
+    ? `${RESOURCES.length} total`
+    : `${scored.length} of ${RESOURCES.length}`;
+
+  const out = document.getElementById("results");
+  out.innerHTML = "";
+  if (scored.length === 0) {
+    out.innerHTML = `
+      <div class="empty">
+        <p class="empty__title">Nothing matches those filters yet.</p>
+        <p class="empty__body">Try removing a filter or broadening your stage / region. Statewide programs cover the whole state.</p>
+        <button class="btn" id="clearAllBtn" type="button">Clear all filters</button>
+      </div>`;
+    document.getElementById("clearAllBtn")?.addEventListener("click", clearAll);
+    return;
+  }
+
+  const frag = document.createDocumentFragment();
+  for (const r of scored) frag.appendChild(renderCard(r));
+  out.appendChild(frag);
+}
+
+function renderActiveFilters() {
+  const c = document.getElementById("activefilters");
+  c.innerHTML = "";
+  const parts = [];
+  if (state.q) parts.push({ label: `“${state.q}”`, kind: "q" });
+  for (const v of state.goals)        parts.push({ label: GOAL_LABEL[v]||v,       kind: "goals", v });
+  for (const v of state.stages)       parts.push({ label: `Stage: ${STAGE_LABEL[v]||v}`, kind: "stages", v });
+  for (const v of state.regions)      parts.push({ label: REGION_LABEL[v]||v,     kind: "regions", v });
+  for (const v of state.industries)   parts.push({ label: INDUSTRY_LABEL[v]||v,   kind: "industries", v });
+  for (const v of state.demographics) parts.push({ label: DEMO_LABEL[v]||v,       kind: "demographics", v });
+  for (const v of state.services)     parts.push({ label: SERVICE_LABEL[v]||v,    kind: "services", v });
+  if (state.free)    parts.push({ label: "Free only",          kind: "free" });
+  if (state.rolling) parts.push({ label: "Rolling deadline",   kind: "rolling" });
+  if (state.remote)  parts.push({ label: "Statewide & remote", kind: "remote" });
+
+  if (!parts.length) return;
+
+  for (const p of parts) {
+    const pill = document.createElement("span");
+    pill.className = "pill";
+    const strong = document.createElement("strong");
+    strong.textContent = p.label;
+    pill.appendChild(strong);
+    const x = document.createElement("button");
+    x.type = "button";
+    x.setAttribute("aria-label", "Remove filter " + p.label);
+    x.innerHTML = svg("i-x");
+    x.addEventListener("click", () => {
+      if (p.kind === "q") {
+        state.q = "";
+        const q = document.getElementById("q"); q.value = "";
+        document.getElementById("searchbar").classList.remove("has-query");
+      } else if (p.kind === "free" || p.kind === "rolling" || p.kind === "remote") {
+        state[p.kind] = false;
+        const b = document.querySelector(`.iconbtn[data-flag="${p.kind}"]`);
+        if (b) b.setAttribute("aria-pressed", "false");
+      } else {
+        state[p.kind].delete(p.v);
+        syncChipPressed();
+      }
+      render();
+    });
+    pill.appendChild(x);
+    c.appendChild(pill);
+  }
+  const clearBtn = document.createElement("button");
+  clearBtn.className = "clear-all";
+  clearBtn.type = "button";
+  clearBtn.textContent = "Clear all";
+  clearBtn.addEventListener("click", clearAll);
+  c.appendChild(clearBtn);
+}
+function clearAll() {
+  state.q = "";
+  state.goals.clear(); state.stages.clear(); state.regions.clear();
+  state.industries.clear(); state.demographics.clear(); state.services.clear();
+  state.free = state.rolling = state.remote = false;
+  document.getElementById("q").value = "";
+  document.getElementById("searchbar").classList.remove("has-query");
+  document.querySelectorAll(".iconbtn[data-flag]").forEach(b => b.setAttribute("aria-pressed", "false"));
+  syncChipPressed();
+  render();
+}
+
+/* Color stripe by primary service family — restrained palette
+   sticking to brand: green for opportunity-flow services,
+   amber for capital, slate for infrastructure / institutional. */
+const STRIPE_COLOR = {
+  "funding-grant":  "var(--amber)", "funding-loan": "var(--amber)",
+  "funding-equity": "var(--amber)", "funding-prize":"var(--amber)",
+  "tax-incentive":  "var(--amber)",
+  "accelerator":    "var(--green)", "incubator":   "var(--green)",
+  "mentorship":     "var(--green)",
+  "education":      "var(--green-light)", "training": "var(--green-light)", "talent": "var(--green-light)",
+  "coworking":      "var(--green)", "makerspace": "var(--green)", "real-estate": "var(--green)",
+  "legal":          "var(--text-muted)", "gov-agency": "var(--text-muted)",
+  "chamber":        "var(--text-muted)", "econ-dev": "var(--text-muted)",
+  "trade-association":"var(--text-muted)", "ecosystem-org": "var(--text-muted)",
+  "event":          "var(--green)", "networking": "var(--green)",
+  "marketing-sales":"var(--green)", "export-trade":"var(--green-light)",
+  "data-research":  "var(--green-light)",
+};
+
+function fmtMoney(s) {
+  if (!s) return null;
+  const m = String(s).match(/^(\d+)\s*[-\u2013\u2014]\s*(\d+)$/);
+  if (!m) return s;
+  const fmt = n => {
+    n = +n;
+    if (n >= 1_000_000) {
+      const v = n / 1_000_000;
+      return "$" + (v % 1 === 0 ? v.toFixed(0) : v.toFixed(1)) + "M";
+    }
+    if (n >= 1000) {
+      const v = n / 1000;
+      return "$" + (v % 1 === 0 ? v.toFixed(0) : v.toFixed(1)) + "K";
+    }
+    return "$" + n;
+  };
+  return fmt(m[1]) + "\u2013" + fmt(m[2]);
+}
+function geoLabel(r) {
+  if (r.geographic_scope === "national") return "National";
+  if (r.geographic_scope === "statewide") return "Statewide (UT)";
+  const cities = r.cities_served || [];
+  const counties = r.counties_served || [];
+  const regions = (r.regions_served || []).map(x => REGION_LABEL[x] || x);
+  if (cities.length) return cities.length <= 2 ? cities.join(", ") : `${cities[0]} +${cities.length-1}`;
+  if (counties.length) return counties.length === 1 ? `${counties[0]} County` : `${counties[0]} +${counties.length-1} cos.`;
+  if (regions.length) return regions[0];
+  return r.geographic_scope || "—";
+}
+
+function renderCard(r) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "card";
+  btn.setAttribute("aria-label", `Open ${r.title}`);
+  btn.addEventListener("click", () => openDrawer(r));
+
+  // ribbon
+  let ribbon = "";
+  if (r.primary_service && r.primary_service.startsWith("funding-")) {
+    const amt = r.funding_amount_range ? ` · ${fmtMoney(r.funding_amount_range)}` : "";
+    ribbon = `<span class="card__ribbon card__ribbon--funding">${svg("i-coins")}${escapeHtml(SERVICE_LABEL[r.primary_service]||"Funding")}${escapeHtml(amt)}</span>`;
+  } else if (r.is_free) {
+    ribbon = `<span class="card__ribbon">${svg("i-check")}Free</span>`;
+  } else if (r.verification_status === "inferred") {
+    ribbon = `<span class="card__ribbon card__ribbon--inferred">${svg("i-info")}Inferred</span>`;
+  }
+
+  const stripeColor = STRIPE_COLOR[r.primary_service] || "var(--green)";
+
+  const tags = [];
+  if (r.primary_service) tags.push(`<span class="tag tag--solid">${escapeHtml(SERVICE_LABEL[r.primary_service] || r.primary_service)}</span>`);
+  tags.push(`<span class="tag">${svg("i-pin")}${escapeHtml(geoLabel(r))}</span>`);
+  if (state.goals.size) {
+    const matched = (r.goals_served||[]).filter(g => state.goals.has(g));
+    for (const m of matched.slice(0, 2))
+      tags.push(`<span class="tag tag--match">${svg("i-check")}${escapeHtml(GOAL_LABEL[m]||m)}</span>`);
+  }
+  if (state.demographics.size) {
+    const matched = (r.target_demographics||[]).filter(d => state.demographics.has(d));
+    for (const m of matched.slice(0, 1))
+      tags.push(`<span class="tag tag--match">${svg("i-check")}${escapeHtml(DEMO_LABEL[m]||m)}</span>`);
+  }
+  if (r.is_free && r.primary_service && r.primary_service.startsWith("funding-")) {
+    tags.push(`<span class="tag tag--free">${svg("i-check")}Free</span>`);
+  }
+
+  btn.innerHTML = `
+    ${ribbon}
+    <div class="card__stripe" style="background:${stripeColor}"></div>
+    <h3 class="card__title"></h3>
+    <p class="card__short"></p>
+    <div class="card__meta">${tags.join("")}</div>
+  `;
+  btn.querySelector(".card__title").textContent = r.title;
+  btn.querySelector(".card__short").textContent = r.short_description || "";
+  return btn;
+}
+
+/* =========================================================
+   Drawer / detail
+   ========================================================= */
+function openDrawer(r) {
+  const d = document.getElementById("drawer");
+  const bg = document.getElementById("drawerBg");
+  d.innerHTML = "";
+
+  const header = document.createElement("header");
+  header.className = "drawer__header";
+  const titleWrap = document.createElement("div");
+  titleWrap.className = "drawer__title-wrap";
+  const eyebrow = document.createElement("p");
+  eyebrow.className = "drawer__eyebrow";
+  eyebrow.textContent = SERVICE_LABEL[r.primary_service] || r.primary_service || "Resource";
+  const title = document.createElement("h2");
+  title.id = "drawerTitle";
+  title.className = "drawer__title";
+  title.textContent = r.title;
+  titleWrap.appendChild(eyebrow); titleWrap.appendChild(title);
+  header.appendChild(titleWrap);
+
+  const close = document.createElement("button");
+  close.className = "drawer__close";
+  close.type = "button";
+  close.setAttribute("aria-label", "Close");
+  close.innerHTML = svg("i-x");
+  close.addEventListener("click", closeDrawer);
+  header.appendChild(close);
+  d.appendChild(header);
+
+  const body = document.createElement("div");
+  body.className = "drawer__body";
+
+  // Intro meta tags
+  const introMeta = document.createElement("div");
+  introMeta.className = "drawer__intro-meta";
+  const tparts = [];
+  tparts.push(`<span class="tag tag--solid">${escapeHtml(SERVICE_LABEL[r.primary_service] || r.primary_service)}</span>`);
+  tparts.push(`<span class="tag">${svg("i-pin")}${escapeHtml(geoLabel(r))}</span>`);
+  if (r.is_free) tparts.push(`<span class="tag tag--free">${svg("i-check")}Free</span>`);
+  if (r.verification_status === "inferred") tparts.push(`<span class="tag" style="color:var(--amber);border-color:rgba(229,161,26,.3);background:rgba(229,161,26,.08);">${svg("i-info")}Inferred</span>`);
+  if (r.funding_amount_range) tparts.push(`<span class="tag" style="color:var(--amber);border-color:rgba(229,161,26,.3);background:rgba(229,161,26,.08);">${svg("i-coins")}${escapeHtml(fmtMoney(r.funding_amount_range))}</span>`);
+  if (r.deadlines) tparts.push(`<span class="tag">${svg("i-calendar")}${escapeHtml(r.deadlines)}</span>`);
+  introMeta.innerHTML = tparts.join("");
+  body.appendChild(introMeta);
+
+  // Description
+  const desc = document.createElement("div");
+  desc.className = "drawer__desc";
+  desc.textContent = r.long_description || r.short_description || "";
+  body.appendChild(desc);
+
+  // Key offerings
+  if (r.key_offerings && r.key_offerings.length) {
+    const sec = document.createElement("section");
+    sec.className = "drawer__section";
+    sec.innerHTML = `<h4>What you get</h4>`;
+    const ul = document.createElement("ul");
+    ul.className = "offerings";
+    for (const o of r.key_offerings) {
+      const li = document.createElement("li");
+      let isMatch = false;
+      if (o.when) {
+        if (o.when.industry && [...state.industries].some(i => o.when.industry.includes(i))) isMatch = true;
+        if (o.when.stage && [...state.stages].some(s => o.when.stage.includes(s))) isMatch = true;
+        if (o.when.demographic && [...state.demographics].some(d => o.when.demographic.includes(d))) isMatch = true;
+      }
+      if (isMatch) li.classList.add("match");
+      const ck = document.createElement("span"); ck.className = "ck";
+      ck.innerHTML = isMatch ? svg("i-star") : svg("i-check");
+      const span = document.createElement("span");
+      span.textContent = o.text || "";
+      li.appendChild(ck); li.appendChild(span);
+      ul.appendChild(li);
+    }
+    sec.appendChild(ul);
+    body.appendChild(sec);
+  }
+
+  // Eligibility
+  if (r.eligibility_summary) {
+    const sec = document.createElement("section");
+    sec.className = "drawer__section";
+    const h = document.createElement("h4"); h.textContent = "Who qualifies";
+    const p = document.createElement("p"); p.style.margin = "0"; p.style.fontSize = "0.95rem"; p.style.lineHeight = "1.55";
+    p.textContent = r.eligibility_summary;
+    sec.appendChild(h); sec.appendChild(p);
+    body.appendChild(sec);
+  }
+
+  // Cost
+  if (r.fee_summary) {
+    const sec = document.createElement("section");
+    sec.className = "drawer__section";
+    const h = document.createElement("h4"); h.textContent = "Cost";
+    const p = document.createElement("p"); p.style.margin = "0"; p.style.fontSize = "0.95rem"; p.style.lineHeight = "1.55";
+    p.textContent = r.fee_summary;
+    sec.appendChild(h); sec.appendChild(p);
+    body.appendChild(sec);
+  }
+
+  // KV details
+  const sec = document.createElement("section");
+  sec.className = "drawer__section";
+  sec.innerHTML = `<h4>Details</h4>`;
+  const dl = document.createElement("dl");
+  dl.className = "kv";
+  const rows = [];
+  if (r.application_type) rows.push(["How to engage", appLabel(r.application_type)]);
+  if (r.application_url || r.link) {
+    const url = r.application_url || r.link;
+    rows.push(["Apply", `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(prettyUrl(url))} <svg class="icon" style="width:11px;height:11px;"><use href="#i-arrow-up-right"/></svg></a>`]);
+  }
+  if (r.link && r.application_url && r.link !== r.application_url) {
+    rows.push(["Website", `<a href="${escapeHtml(r.link)}" target="_blank" rel="noopener">${escapeHtml(prettyUrl(r.link))} <svg class="icon" style="width:11px;height:11px;"><use href="#i-arrow-up-right"/></svg></a>`]);
+  }
+  if (r.email) rows.push(["Email", `<a href="mailto:${escapeHtml(r.email)}">${escapeHtml(r.email)}</a>`]);
+  if (r.phone) rows.push(["Phone", `<a href="tel:${escapeHtml(r.phone)}">${escapeHtml(r.phone)}</a>`]);
+  if (r.address) rows.push(["Address", escapeHtml(r.address)]);
+  if (r.target_stage && r.target_stage.length)
+    rows.push(["Stages", r.target_stage.map(s => STAGE_LABEL[s]||s).join(", ")]);
+  if (r.industry_focus && r.industry_focus.length)
+    rows.push(["Industries", r.industry_focus.map(s => INDUSTRY_LABEL[s]||s).join(", ")]);
+  if (r.target_demographics && r.target_demographics.length &&
+      !(r.target_demographics.length === 1 && r.target_demographics[0] === "any"))
+    rows.push(["Focus", r.target_demographics.map(s => DEMO_LABEL[s]||s).join(", ")]);
+  for (const [k, v] of rows) {
+    const dt = document.createElement("dt"); dt.textContent = k;
+    const dd = document.createElement("dd"); dd.innerHTML = v;
+    dl.appendChild(dt); dl.appendChild(dd);
+  }
+  sec.appendChild(dl);
+  body.appendChild(sec);
+
+  d.appendChild(body);
+
+  // Action footer
+  const actions = document.createElement("div");
+  actions.className = "drawer__actions";
+  if (r.application_url || r.link) {
+    const a = document.createElement("a");
+    a.className = "btn btn--primary";
+    a.href = r.application_url || r.link;
+    a.target = "_blank"; a.rel = "noopener";
+    a.innerHTML = `${appCta(r.application_type)} ${svg("i-arrow-up-right")}`;
+    actions.appendChild(a);
+  }
+  if (r.email) {
+    const a = document.createElement("a");
+    a.className = "btn";
+    a.href = "mailto:" + r.email;
+    a.innerHTML = `${svg("i-mail")} Email`;
+    actions.appendChild(a);
+  }
+  if (r.phone) {
+    const a = document.createElement("a");
+    a.className = "btn";
+    a.href = "tel:" + r.phone;
+    a.innerHTML = `${svg("i-phone")} Call`;
+    actions.appendChild(a);
+  }
+  d.appendChild(actions);
+
+  d.classList.add("open");
+  d.setAttribute("aria-hidden", "false");
+  bg.classList.add("open");
+  bg.setAttribute("aria-hidden", "false");
+  setTimeout(() => close.focus(), 50);
+  document.body.style.overflow = "hidden";
+}
+function closeDrawer() {
+  const d = document.getElementById("drawer");
+  const bg = document.getElementById("drawerBg");
+  d.classList.remove("open");
+  d.setAttribute("aria-hidden", "true");
+  bg.classList.remove("open");
+  bg.setAttribute("aria-hidden", "true");
+  document.body.style.overflow = "";
+}
+function appLabel(t) {
+  return ({
+    "self-serve":         "Sign up online",
+    "application":        "Application required",
+    "inquiry":            "Reach out to start a conversation",
+    "membership":         "Join as a member",
+    "event-registration": "Register for events",
+    "walk-in":            "Walk in / drop by",
+  })[t] || t;
+}
+function appCta(t) {
+  return ({
+    "self-serve":         "Get started",
+    "application":        "Apply now",
+    "inquiry":            "Get in touch",
+    "membership":         "Join",
+    "event-registration": "Register",
+    "walk-in":            "Find their location",
+  })[t] || "Visit website";
+}
+function prettyUrl(u) {
+  try {
+    const url = new URL(u);
+    return url.hostname.replace(/^www\./, "") + (url.pathname && url.pathname !== "/" ? url.pathname : "");
+  } catch { return u; }
+}
+function escapeHtml(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+}
+
+/* =========================================================
+   Bootstrap
+   ========================================================= */
+parseHash();
+loadData();
+window.addEventListener("hashchange", () => {
+  state.q = "";
+  state.goals.clear(); state.stages.clear(); state.regions.clear();
+  state.industries.clear(); state.demographics.clear(); state.services.clear();
+  state.free = state.rolling = state.remote = false;
+  state.sort = "match";
+  parseHash();
+  document.getElementById("q").value = state.q;
+  document.getElementById("sort").value = state.sort;
+  document.getElementById("searchbar").classList.toggle("has-query", !!state.q);
+  document.querySelectorAll(".iconbtn[data-flag]").forEach(b => {
+    b.setAttribute("aria-pressed", state[b.dataset.flag] ? "true" : "false");
+  });
+  syncChipPressed();
+  render();
+});
+</script>
+</body>
+</html>

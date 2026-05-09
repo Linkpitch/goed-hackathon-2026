@@ -1,0 +1,14 @@
+name: full-map
+description: Full-bleed interactive Utah startup map for the /directory/map page. Sector-colored pins, city-cluster badges, lat_lng_precision-aware rendering, presenter mode, and rich URL-state shareability. The Directory's spectacle surface.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js
+    - /hackathon/api/api.js
+  components:
+    - /hackathon/ui-shared/hackathon-startup-card.js
+  dataModels:
+    - project: hackathon
+      model: startup
+  external:
+    - npm:maplibre-gl

@@ -1,0 +1,19 @@
+name: admin-detect
+description: Soft-detects whether the authenticated user is an active GOEO admin and injects isAdmin/adminUserId into metadata. Never rejects — non-admins, anonymous callers, and (intentionally) DB errors all pass through cleanly with no metadata. Wire onto public-with-extras /hackathon/api routes that branch on admin status.
+execute: ./middleware
+build:
+  windows: go build -o middleware.exe
+  unix: go build -o middleware
+swarm:
+  dependencies:
+    - /webapp-core/database/execute-query
+runOnInternal: false
+overridable: true
+tags:
+  - authz
+  - admin-detect
+timeout: 10s
+# Routes intentionally omitted: this middleware is opt-in per route. Consuming
+# /hackathon/api routines list it in their routine.yaml middleware chain when
+# they want admin-aware metadata. Empty routes means "matches nothing on its
+# own" — the consuming declaration scopes it.

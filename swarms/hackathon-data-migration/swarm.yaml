@@ -1,0 +1,6 @@
+uri: /hackathon/hackathon-data-migration
+name: "hackathon-data-migration"
+description: |
+  Plan for migrating data in the hackathon project.
+references:
+  artifact-controller: /alera/planning

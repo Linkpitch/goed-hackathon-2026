@@ -1,0 +1,84 @@
+name: list-startup-stats
+path: /hackathon/api/list-startup-stats
+description: |
+  Aggregate stats for the Startup Directory's "by the numbers" sections,
+  the mini-map's per-cluster counts, and the sector / city / program
+  page numbers strips. Single call returns total companies, total
+  funding raised, acquisitions count, and cities represented, plus an
+  optional per-cluster breakdown. Honors a scope object (sector, city,
+  program_id) so it powers both the global homepage chyron and per-
+  section variants. Public — no auth required.
+executionMode: ephemeral
+execute: ./routine
+timeout: 30s
+build:
+  windows: go build -o routine.exe main.go
+  unix: go build -o routine main.go
+swarm:
+  dependencies:
+    - /webapp-core/database/execute-query
+devWebComponent:
+  file: web-component.js
+  name: list-startup-stats
+toolDefinition:
+  name: list_startup_stats
+  description: |
+    Return aggregate stats for the Startup Directory. All inputs optional.
+
+    Request:
+      scope (optional object) — restricts every aggregate:
+        scope.sector     — one of: b2b-software, bio-medtech, consumer,
+                           energy, fintech, marketplaces, security
+        scope.city       — exact city match (case-insensitive on the raw
+                           messy column; pass exactly the value you want)
+        scope.program_id — resource id; matches startups whose
+                           programs_attended jsonb contains
+                           {resource_id: <id>}
+
+    Response (camelCase, by spec — this is a computed payload, not a row):
+      {
+        totalCompanies:    int  // active + acquired companies in scope
+        fundingRaisedUsd:  int  // SUM(funding_total_usd) over active+acquired in scope
+        acquisitionsCount: int  // company_status='acquired' in scope
+        citiesRepresented: int  // distinct lower(trim(city)) over active+acquired
+        perCluster?: {           // omitted when scope.city or scope.program_id set
+          "salt-lake-city": { companies, fundingRaisedUsd },
+          "lehi":           { ... },
+          "provo":          { ... },
+          "park-city":      { ... },
+          "ogden":          { ... },
+          "st-george":      { ... }
+        }
+      }
+
+    Implicit base filter: company_status IN ('active','acquired') for
+    every metric except acquisitionsCount, which targets 'acquired'
+    specifically. company_status='shutdown' rows are excluded
+    everywhere.
+
+    Errors: 400 on invalid scope.sector value; 500 on DB failure.
+  inputSchema:
+    type: object
+    properties:
+      scope:
+        type: object
+        description: Optional scope object restricting all aggregates. All fields optional.
+        properties:
+          sector:
+            type: string
+            enum: [b2b-software, bio-medtech, consumer, energy, fintech, marketplaces, security]
+            description: Restrict aggregates to a single sector.
+          city:
+            type: string
+            description: |
+              Exact city match (case-insensitive). The raw `city` column is
+              messy free text in source data, so callers should pass the
+              precise value they want.
+          program_id:
+            type: string
+            description: |
+              Resource id. Matches startups whose programs_attended jsonb
+              contains {resource_id: <id>}.
+dataModels:
+  - project: hackathon
+    model: startup

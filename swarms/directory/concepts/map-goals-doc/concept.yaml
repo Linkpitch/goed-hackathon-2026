@@ -1,0 +1,11 @@
+id: map-goals-doc
+name: Map Goals
+shortDescription: What the Directory map owns and doesn't — four goals, design implications, sector-color palette, and the binding MapLibre decision shared across all three map components
+content: concept.md
+tags:
+  - directory
+  - map
+  - design-contract
+relatedConcepts:
+  - /hackathon/directory/directory-overview
+  - /hackathon/directory/magazine-architecture

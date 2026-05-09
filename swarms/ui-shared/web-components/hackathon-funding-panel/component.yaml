@@ -1,0 +1,6 @@
+name: hackathon-funding-panel
+description: Investor-legible card showing total raised, last round, and named investors for a startup. Renders nothing when funding data is absent.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js

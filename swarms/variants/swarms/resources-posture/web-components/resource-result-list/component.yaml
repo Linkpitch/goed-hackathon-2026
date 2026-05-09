@@ -1,0 +1,14 @@
+name: resource-result-list
+description: Deterministic posture-driven result cards for the Resources Posture variant — calls api.resources.list(filter) and renders title, short description, primary-service chip, stage chips, geography chip, free/fee chip, and funding-range chip. Variant-private to /hackathon/variants/resources-posture; emits resource-select on card tap.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js
+    - /hackathon/api/api.js
+  components:
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-empty-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+  dataModels:
+    - project: hackathon
+      model: resource

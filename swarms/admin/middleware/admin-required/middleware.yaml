@@ -1,0 +1,19 @@
+name: admin-required
+description: Verifies the authenticated user is an active row in admin_users. Must run after webapp-core's auth middleware. Returns 403 if the user is not an admin or has been deactivated.
+execute: ./middleware
+build:
+  windows: go build -o middleware.exe
+  unix: go build -o middleware
+swarm:
+  dependencies:
+    - /webapp-core/database/execute-query
+runOnInternal: false
+overridable: false
+tags:
+  - authz
+  - admin
+timeout: 10s
+# Routes intentionally omitted: this middleware is wired in by consuming
+# swarms (the admin swarm and admin-only /hackathon/api routines) by
+# listing it explicitly in their middleware chain. Empty routes means
+# "matches nothing on its own" — the consuming declaration scopes it.

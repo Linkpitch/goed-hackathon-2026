@@ -1,0 +1,13 @@
+name: startup-card-row
+description: Horizontal-scrolling row of <hackathon-startup-card> instances for the Directory homepage — fetches via list-startups, passes variant through to the cards, hides itself when result count is below minCount. Used for "Recently funded", "Now hiring", "Recent outcomes", and similar editorial shelves.
+dependencies:
+  routines:
+    - /hackathon/api/list-startups
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/api/api.js
+  components:
+    - /hackathon/ui-shared/hackathon-startup-card.js
+  dataModels:
+    - project: hackathon
+      model: startup

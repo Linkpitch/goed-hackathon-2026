@@ -1,0 +1,57 @@
+name: revoke-startup-claim
+path: /hackathon/api/revoke-startup-claim
+description: |
+  Admin-only soft-revoke of a startup-owner claim. Sets revoked_at = now() on
+  the target claim. If the revoked claim was the primary, finds the
+  oldest other active (non-revoked) claim on the same startup and
+  promotes it to primary; if none exists, the startup ends up unclaimed
+  (allowed). The revoke + promote pair runs in a single transaction so
+  the partial unique index uq_startup_owner_claims_primary never sees
+  zero or two primaries simultaneously. Requires an authenticated admin
+  session.
+executionMode: ephemeral
+execute: ./routine
+timeout: 30s
+build:
+  windows: go build -o routine.exe .
+  unix: go build -o routine .
+devWebComponent:
+  file: web-component.js
+  name: revoke-startup-claim
+toolDefinition:
+  name: revoke_startup_claim
+  description: |
+    Admin-only revoke of a single startup-owner claim. Soft-revokes via
+    revoked_at = now(). If the revoked claim was primary, promotes the
+    oldest other active claim to primary in the same transaction.
+  inputSchema:
+    type: object
+    properties:
+      claim_id:
+        type: string
+        description: UUID of the claim to revoke.
+      reason:
+        type: string
+        description: Optional audit note explaining why the claim was revoked.
+    required:
+      - claim_id
+swarm:
+  dependencies:
+    - /webapp-core/config/watcher
+    - /webapp-core/auth/validate-session
+    - /webapp-core/database/execute-query
+    - /hackathon/admin/admin-required
+  # Wired here so the public /hackathon/api/* traversal also runs the admin
+  # gate; the /hackathon/admin/** traversal already covers it via swarm-level
+  # wiring in /hackathon/admin/swarm.yaml.
+  middleware:
+    routines:
+      - name: admin-required
+        path: /hackathon/admin/admin-required
+        routes:
+          - /**
+dataModels:
+  - project: hackathon
+    model: startup-owner-claim
+  - project: hackathon
+    model: admin-user

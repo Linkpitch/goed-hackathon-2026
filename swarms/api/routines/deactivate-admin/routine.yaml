@@ -1,0 +1,50 @@
+name: deactivate-admin
+path: /hackathon/api/deactivate-admin
+description: Admin-only — soft-deactivate an admin row by user_id. Refuses to remove the last active admin.
+executionMode: ephemeral
+execute: ./routine
+timeout: 30s
+build:
+  windows: go build -o routine.exe .
+  unix: go build -o routine .
+devWebComponent:
+  file: web-component.js
+  name: deactivate-admin
+toolDefinition:
+  name: deactivate_admin
+  description: |
+    Admin-only. Soft-deactivate an admin by setting is_active=false and stamping
+    deactivated_at=now() on the matching admin_users row.
+
+    Refuses to deactivate the last active admin (returns 409). The system
+    requires at least one active admin at all times so that admin operations
+    remain available.
+
+    Setting is_active=false vacates the slot in the partial unique index on
+    lower(email) WHERE is_active=true, so the same email can be re-added later
+    via add-admin.
+  inputSchema:
+    type: object
+    properties:
+      user_id:
+        type: string
+        format: uuid
+        description: webapp-core user_id of the admin to deactivate (admin_users.user_id).
+    required:
+      - user_id
+swarm:
+  dependencies:
+    - /webapp-core/database/execute-query
+    - /hackathon/admin/admin-required
+  # Wired here so the public /hackathon/api/* traversal also runs the admin
+  # gate; the /hackathon/admin/** traversal already covers it via swarm-level
+  # wiring in /hackathon/admin/swarm.yaml.
+  middleware:
+    routines:
+      - name: admin-required
+        path: /hackathon/admin/admin-required
+        routes:
+          - /**
+dataModels:
+  - project: hackathon
+    model: admin-user

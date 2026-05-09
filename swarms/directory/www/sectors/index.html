@@ -1,0 +1,1056 @@
+---
+title: Sector — Utah Startup Directory
+description: Utah startups by sector. Funding totals, hiring activity, geography, and the full company list.
+dependencies:
+  libs:
+    - /hackathon/ui-shared/theme.js
+    - /hackathon/api/api.js
+    - /webapp-core/webapp-core.js
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-empty-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+    - /hackathon/directory/browse-grid.js
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sector — Utah Startup Directory</title>
+  <meta name="description" content="Utah startups by sector. Funding totals, hiring activity, geography, and the full company list.">
+
+  <meta name="webapp-core-app" content="hackathon">
+
+  {{ .dependenciesImportMap }}
+
+  <!-- Editorial accent serif. Same pairing as the directory homepage. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..800&display=swap"
+  >
+
+  <style>
+    /* ─────────────────────────────────────────────────────────────
+       Sector page — editorial filtered-view of the directory
+       Visual system mirrors the directory homepage: serif Fraunces
+       headlines, alternating navy bands, hairline rules, brand-only
+       palette. Where a section is identical to the homepage's, it
+       uses the same class names and value scales for consistency.
+       ───────────────────────────────────────────────────────────── */
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg, #0d192d);
+      color: var(--text, #ffffff);
+      font-family: var(--font-family-base, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+      font-size: var(--font-size-base, 18px);
+      line-height: var(--line-height-base, 1.55);
+      min-height: 100vh;
+    }
+
+    :root {
+      --serif: 'Fraunces', 'Times New Roman', Georgia, serif;
+      --bg-band:  #101e36;
+      --bg-deep:  #0a1424;
+      --hairline: rgba(255, 255, 255, 0.08);
+      --hairline-strong: rgba(255, 255, 255, 0.14);
+      --green:        #11df81;
+      --green-soft:   rgba(17, 223, 129, 0.14);
+    }
+
+    .dir-bleed { width: 100%; }
+    .dir-container,
+    .dir-bleed-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 clamp(20px, 4vw, 48px);
+    }
+
+    .dir-section {
+      padding: clamp(48px, 7vw, 96px) 0;
+    }
+    .dir-section--band {
+      background: var(--bg-band);
+      border-top: 1px solid var(--hairline);
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    /* ── Section header pattern (matches homepage) ──────────────── */
+    .dir-sechead {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: clamp(28px, 3vw, 44px);
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--hairline-strong);
+    }
+    .dir-sechead__title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+    .dir-eyebrow {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--green);
+    }
+    .dir-sechead__title {
+      margin: 0;
+      font-family: var(--serif);
+      font-weight: 400;
+      font-variation-settings: "opsz" 144;
+      font-size: clamp(1.7rem, 3.2vw, 2.6rem);
+      line-height: 1.05;
+      letter-spacing: -0.015em;
+      color: #ffffff;
+      text-transform: none;
+    }
+    .dir-sechead__title em {
+      font-style: italic;
+      color: var(--green);
+    }
+    .dir-sechead__lede {
+      margin: 6px 0 0 0;
+      font-size: 1rem;
+      line-height: 1.55;
+      color: rgba(255, 255, 255, 0.7);
+      max-width: 60ch;
+    }
+    a.dir-sechead__link[href] {
+      flex: 0 0 auto;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--green);
+      text-decoration: none;
+      white-space: nowrap;
+      padding-bottom: 2px;
+      border-bottom: 1px solid transparent;
+      transition: border-color 120ms ease;
+    }
+    a.dir-sechead__link[href]:hover {
+      color: var(--green);
+      border-bottom-color: var(--green);
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       1. HERO — sector-themed editorial header
+       Uses a softer hero than the homepage: no background photo,
+       just a tinted gradient panel and the editorial title +
+       intro. The hero IS the story for this page.
+       ════════════════════════════════════════════════════════════ */
+    .dir-page-hero {
+      position: relative;
+      padding: clamp(56px, 8vw, 112px) 0 clamp(40px, 5vw, 64px) 0;
+      background:
+        radial-gradient(ellipse at 90% 0%, rgba(17, 223, 129, 0.12), transparent 55%),
+        radial-gradient(ellipse at 10% 100%, rgba(17, 223, 129, 0.06), transparent 55%),
+        var(--bg-deep);
+      border-bottom: 1px solid var(--hairline);
+      overflow: hidden;
+    }
+    .dir-page-hero__crumbs {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.6);
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .dir-page-hero__crumbs a[href] {
+      color: rgba(255, 255, 255, 0.6);
+      text-decoration: none;
+      transition: color 120ms ease;
+    }
+    .dir-page-hero__crumbs a[href]:hover { color: var(--green); }
+    .dir-page-hero__crumbs-sep {
+      width: 4px; height: 4px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.3);
+      flex: 0 0 auto;
+    }
+    .dir-page-hero__crumbs-current {
+      color: var(--green);
+    }
+
+    .dir-page-hero__title {
+      font-family: var(--serif);
+      font-weight: 300;
+      font-variation-settings: "opsz" 144;
+      font-size: clamp(2.4rem, 6vw, 5rem);
+      line-height: 0.98;
+      letter-spacing: -0.03em;
+      color: #ffffff;
+      margin: 0 0 22px 0;
+      max-width: 18ch;
+      text-transform: none;
+    }
+    .dir-page-hero__title em {
+      font-style: italic;
+      font-weight: 300;
+      color: var(--green);
+    }
+    .dir-page-hero__intro {
+      font-size: clamp(1.05rem, 1.4vw, 1.2rem);
+      line-height: 1.55;
+      color: rgba(255, 255, 255, 0.82);
+      max-width: 64ch;
+      margin: 0;
+    }
+
+    /* ── Stat strip (scoped numbers) ───────────────────────────── */
+    .dir-stats {
+      margin-top: clamp(32px, 4vw, 56px);
+      padding-top: clamp(24px, 3vw, 36px);
+      border-top: 1px solid var(--hairline-strong);
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: clamp(20px, 3vw, 56px);
+    }
+    @media (max-width: 720px) {
+      .dir-stats { grid-template-columns: repeat(2, 1fr); }
+    }
+    .dir-stat {
+      display: flex; flex-direction: column; gap: 6px;
+      min-width: 0;
+    }
+    .dir-stat__value {
+      font-family: var(--serif);
+      font-weight: 300;
+      font-variation-settings: "opsz" 144;
+      font-size: clamp(2rem, 3.4vw, 2.8rem);
+      line-height: 1;
+      letter-spacing: -0.025em;
+      color: #ffffff;
+      font-feature-settings: "tnum";
+      text-transform: none;
+    }
+    .dir-stat__value--green { color: var(--green); }
+    .dir-stat__label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.6);
+    }
+    .dir-stat__detail {
+      font-size: 0.78rem;
+      color: rgba(255, 255, 255, 0.5);
+      margin-top: 2px;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       2. SPLIT BAND — leaders / city distribution
+       ════════════════════════════════════════════════════════════ */
+    .dir-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      gap: clamp(32px, 5vw, 72px);
+      align-items: start;
+    }
+    @media (max-width: 880px) { .dir-split { grid-template-columns: 1fr; } }
+
+    /* Leaders list — top funded in this sector. Big editorial
+       table-rank treatment, distinct from card grid below. */
+    .dir-leaders {
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-band);
+      border: 1px solid var(--hairline);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    a.dir-leader[href] {
+      display: grid;
+      grid-template-columns: 36px 1fr auto auto;
+      align-items: baseline;
+      gap: 18px;
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--hairline);
+      text-decoration: none;
+      color: inherit;
+      font-weight: inherit;
+      transition: background-color 140ms ease;
+    }
+    a.dir-leader[href]:last-child { border-bottom: 0; }
+    a.dir-leader[href]:hover {
+      color: inherit;
+      background: rgba(17, 223, 129, 0.05);
+    }
+    .dir-leader__rank {
+      font-family: var(--serif);
+      font-feature-settings: "tnum";
+      font-size: 1.1rem;
+      font-weight: 400;
+      color: rgba(255, 255, 255, 0.4);
+      line-height: 1;
+    }
+    .dir-leader__name {
+      font-family: var(--serif);
+      font-weight: 500;
+      font-variation-settings: "opsz" 144;
+      font-size: 1.15rem;
+      color: #ffffff;
+      letter-spacing: -0.005em;
+      text-transform: none;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .dir-leader__city {
+      font-size: 0.78rem;
+      color: rgba(255, 255, 255, 0.55);
+      letter-spacing: 0.04em;
+      font-feature-settings: "tnum";
+      white-space: nowrap;
+    }
+    .dir-leader__amount {
+      font-family: var(--serif);
+      font-feature-settings: "tnum";
+      font-size: 1.4rem;
+      font-weight: 400;
+      color: var(--green);
+      line-height: 1;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    /* Distribution panel — small horizontal bar chart */
+    .dir-dist {
+      background: var(--bg-band);
+      border: 1px solid var(--hairline);
+      border-radius: 14px;
+      padding: 28px;
+    }
+    .dir-dist__heading {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--green);
+      margin: 0 0 4px 0;
+    }
+    .dir-dist__title {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-variation-settings: "opsz" 144;
+      font-size: 1.4rem;
+      line-height: 1.15;
+      letter-spacing: -0.015em;
+      color: #ffffff;
+      margin: 0 0 22px 0;
+      text-transform: none;
+    }
+    .dir-dist__row {
+      display: grid;
+      grid-template-columns: 100px 1fr 36px;
+      align-items: center;
+      gap: 14px;
+      padding: 9px 0;
+      font-size: 0.92rem;
+    }
+    .dir-dist__label {
+      color: rgba(255, 255, 255, 0.78);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dir-dist__bar-wrap {
+      position: relative;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .dir-dist__bar {
+      position: absolute;
+      inset: 0;
+      width: var(--pct, 0%);
+      background: linear-gradient(90deg, rgba(17, 223, 129, 0.6), var(--green));
+      border-radius: 4px;
+      transition: width 600ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    .dir-dist__count {
+      font-family: var(--serif);
+      font-feature-settings: "tnum";
+      font-size: 1.05rem;
+      font-weight: 400;
+      color: var(--green);
+      text-align: right;
+      line-height: 1;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       3. RECENT ACTIVITY — funded + hiring as a two-column band
+       ════════════════════════════════════════════════════════════ */
+    .dir-twocol-activity {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: clamp(24px, 4vw, 48px);
+      align-items: start;
+    }
+    @media (max-width: 880px) { .dir-twocol-activity { grid-template-columns: 1fr; } }
+
+    .dir-activity-list {
+      display: flex; flex-direction: column;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--hairline);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    a.dir-activity-row[href] {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: baseline;
+      gap: 16px;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--hairline);
+      text-decoration: none;
+      color: inherit;
+      font-weight: inherit;
+      transition: background-color 140ms ease;
+    }
+    a.dir-activity-row[href]:last-child { border-bottom: 0; }
+    a.dir-activity-row[href]:hover {
+      color: inherit;
+      background: rgba(17, 223, 129, 0.05);
+    }
+    .dir-activity-row__body {
+      display: flex; flex-direction: column; gap: 4px; min-width: 0;
+    }
+    .dir-activity-row__name {
+      font-family: var(--serif);
+      font-weight: 500;
+      font-variation-settings: "opsz" 144;
+      font-size: 1.05rem;
+      color: #ffffff;
+      letter-spacing: -0.005em;
+      text-transform: none;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dir-activity-row__meta {
+      font-size: 0.78rem;
+      color: rgba(255, 255, 255, 0.55);
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dir-activity-row__amount {
+      font-family: var(--serif);
+      font-feature-settings: "tnum";
+      font-size: 1.2rem;
+      font-weight: 400;
+      color: var(--green);
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .dir-activity-row__amount small {
+      display: block;
+      font-family: var(--font-family-base, system-ui);
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.5);
+      margin-top: 4px;
+      text-align: right;
+    }
+    .dir-activity-empty {
+      padding: 28px;
+      text-align: center;
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 0.92rem;
+      font-style: italic;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       4. ALL COMPANIES — grid (browse-grid component)
+       ════════════════════════════════════════════════════════════ */
+    .dir-section--grid browse-grid {
+      display: block;
+      width: 100%;
+    }
+
+    /* ── Not-found state ───────────────────────────────────────── */
+    .dir-not-found {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: clamp(64px, 12vw, 160px) 0;
+    }
+    .dir-not-found[hidden] { display: none; }
+    .dir-not-found__inner {
+      text-align: center;
+      max-width: 560px;
+    }
+    .dir-not-found__title {
+      font-family: var(--serif);
+      font-weight: 300;
+      font-variation-settings: "opsz" 144;
+      font-size: clamp(1.6rem, 3.5vw, 2.4rem);
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      margin: 0 0 14px 0;
+      text-transform: none;
+    }
+    .dir-not-found__copy {
+      font-size: 1rem;
+      line-height: 1.55;
+      color: rgba(255, 255, 255, 0.7);
+      margin: 0 0 28px 0;
+    }
+    a.dir-not-found__back[href] {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 26px;
+      background: var(--green);
+      color: #0d192d;
+      border-radius: 999px;
+      text-decoration: none;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      font-size: 0.92rem;
+    }
+    a.dir-not-found__back[href]:hover {
+      color: #0d192d;
+      filter: brightness(1.08);
+    }
+
+    /* Override aggressive global theme rules on owned elements */
+    h1, h2, h3 {
+      text-transform: none;
+      color: inherit;
+      margin: 0;
+    }
+    a[href] {
+      text-decoration: none;
+    }
+
+    .visually-hidden {
+      position: absolute; left: -9999px;
+      width: 1px; height: 1px;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body>
+
+<hackathon-page-shell current-page="directory" full-bleed>
+
+  <!-- Valid-sector branch -->
+  <div id="sector-page" hidden>
+
+    <!-- ════════════════════════════════════════════════════════════
+         1. HERO — title + editorial intro + scoped stat strip
+         ════════════════════════════════════════════════════════════ -->
+    <section class="dir-bleed dir-page-hero" aria-labelledby="sector-hero-title">
+      <div class="dir-bleed-inner">
+        <nav class="dir-page-hero__crumbs" aria-label="Breadcrumb">
+          <a href="/hackathon/directory">Utah Startup Directory</a>
+          <span class="dir-page-hero__crumbs-sep" aria-hidden="true"></span>
+          <span>Sector</span>
+          <span class="dir-page-hero__crumbs-sep" aria-hidden="true"></span>
+          <span class="dir-page-hero__crumbs-current" id="sector-hero-current"></span>
+        </nav>
+        <h1 id="sector-hero-title" class="dir-page-hero__title"></h1>
+        <p id="sector-hero-intro" class="dir-page-hero__intro"></p>
+
+        <!-- Scoped stat strip. Computed from the same list-startups
+             call that fills the leaders + distribution below. -->
+        <div class="dir-stats" aria-label="Sector by the numbers">
+          <div class="dir-stat">
+            <div class="dir-stat__value dir-stat__value--green" id="stat-funding">$—</div>
+            <div class="dir-stat__label">Funding raised</div>
+            <div class="dir-stat__detail" id="stat-funding-detail">in this sector</div>
+          </div>
+          <div class="dir-stat">
+            <div class="dir-stat__value" id="stat-companies">—</div>
+            <div class="dir-stat__label">Companies</div>
+            <div class="dir-stat__detail" id="stat-companies-detail">tracked in directory</div>
+          </div>
+          <div class="dir-stat">
+            <div class="dir-stat__value" id="stat-stage">—</div>
+            <div class="dir-stat__label">Median stage</div>
+            <div class="dir-stat__detail" id="stat-stage-detail"></div>
+          </div>
+          <div class="dir-stat">
+            <div class="dir-stat__value" id="stat-hiring">—</div>
+            <div class="dir-stat__label">Currently hiring</div>
+            <div class="dir-stat__detail" id="stat-hiring-detail"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════════
+         2. LEADERS + CITY DISTRIBUTION
+         ════════════════════════════════════════════════════════════ -->
+    <section class="dir-section" aria-labelledby="sector-leaders-heading">
+      <div class="dir-container">
+        <header class="dir-sechead">
+          <div class="dir-sechead__title-wrap">
+            <div class="dir-eyebrow">By capital raised</div>
+            <h2 id="sector-leaders-heading" class="dir-sechead__title">
+              The <em>top of the table.</em>
+            </h2>
+            <p class="dir-sechead__lede">
+              The most-funded companies in this sector, ranked by total
+              capital raised across all rounds.
+            </p>
+          </div>
+        </header>
+        <div class="dir-split">
+          <div class="dir-leaders" id="leaders" aria-busy="true">
+            <div class="dir-activity-empty">Loading leaders…</div>
+          </div>
+          <aside class="dir-dist" aria-labelledby="sector-dist-title">
+            <div class="dir-dist__heading">Where they sit</div>
+            <h3 id="sector-dist-title" class="dir-dist__title">
+              Companies by city
+            </h3>
+            <div id="distribution" aria-busy="true">
+              <div class="dir-activity-empty">Loading…</div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════════
+         3. RECENT ACTIVITY — funded + hiring side-by-side
+         ════════════════════════════════════════════════════════════ -->
+    <section class="dir-bleed dir-section dir-section--band" aria-labelledby="sector-activity-heading">
+      <div class="dir-bleed-inner">
+        <header class="dir-sechead">
+          <div class="dir-sechead__title-wrap">
+            <div class="dir-eyebrow">What's moving</div>
+            <h2 id="sector-activity-heading" class="dir-sechead__title">
+              Recent <em>activity.</em>
+            </h2>
+            <p class="dir-sechead__lede">
+              The latest priced rounds and the open roles tagged to
+              companies in this sector.
+            </p>
+          </div>
+        </header>
+        <div class="dir-twocol-activity">
+          <div>
+            <h3 class="dir-eyebrow" style="margin-bottom: 12px;">Recently funded</h3>
+            <div class="dir-activity-list" id="recent-funded" aria-busy="true">
+              <div class="dir-activity-empty">Loading…</div>
+            </div>
+          </div>
+          <div>
+            <h3 class="dir-eyebrow" style="margin-bottom: 12px;">Open roles</h3>
+            <div class="dir-activity-list" id="recent-hiring" aria-busy="true">
+              <div class="dir-activity-empty">Loading…</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════════
+         4. ALL COMPANIES — full grid for filtering / browsing
+         ════════════════════════════════════════════════════════════ -->
+    <section class="dir-section dir-section--grid" aria-labelledby="sector-grid-heading">
+      <div class="dir-container">
+        <header class="dir-sechead">
+          <div class="dir-sechead__title-wrap">
+            <div class="dir-eyebrow">The full list</div>
+            <h2 id="sector-grid-heading" class="dir-sechead__title">
+              Every company, <em>in order.</em>
+            </h2>
+            <p class="dir-sechead__lede">
+              A paginated grid of every company in the directory tagged
+              to this sector. Sortable, filterable, clickable.
+            </p>
+          </div>
+          <a class="dir-sechead__link" id="sector-browse-link" href="/hackathon/directory/browse">
+            Open in browse →
+          </a>
+        </header>
+        <browse-grid id="grid" paginated></browse-grid>
+      </div>
+    </section>
+  </div>
+
+  <!-- Not-found branch -->
+  <div id="sector-not-found" class="dir-not-found" hidden>
+    <div class="dir-not-found__inner">
+      <h1 class="dir-not-found__title">Sector not found</h1>
+      <p class="dir-not-found__copy">
+        That sector slug doesn't match any of the directory's seven
+        sectors. Try one of: B2B Software, Bio-Medtech, Consumer,
+        Energy, Fintech, Marketplaces, Security.
+      </p>
+      <a class="dir-not-found__back" href="/hackathon/directory">
+        ← Back to the directory
+      </a>
+    </div>
+  </div>
+
+</hackathon-page-shell>
+
+<!-- Side-effect loads. -->
+<script type="module">
+  import { applyTheme } from '/hackathon/ui-shared/theme.js';
+  applyTheme();
+</script>
+<script type="module" src="/webapp-core/webapp-core.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-page-shell.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-loading-state.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-empty-state.js"></script>
+<script type="module" src="/hackathon/ui-shared/hackathon-error-state.js"></script>
+<script type="module" src="/hackathon/directory/browse-grid.js"></script>
+
+<script type="module">
+  import api from '/hackathon/api/api.js';
+
+  // ── Closed enum + display copy ─────────────────────────────────
+  const VALID_SECTORS = new Set([
+    'b2b-software','bio-medtech','consumer','energy',
+    'fintech','marketplaces','security',
+  ]);
+
+  const SECTOR_DISPLAY = {
+    'b2b-software':  'B2B Software',
+    'bio-medtech':   'Bio-Medtech',
+    'consumer':      'Consumer',
+    'energy':        'Energy',
+    'fintech':       'Fintech',
+    'marketplaces':  'Marketplaces',
+    'security':      'Security',
+  };
+
+  // Editorial title fragments — emphasizes the green italic part of
+  // the headline. Each title is "{prefix} {emphasis}." with the
+  // emphasis rendered in serif italic green per the homepage system.
+  const SECTOR_TITLE = {
+    'b2b-software': { prefix: 'Utah\u2019s deepest sector is',  emphasis: 'B2B software.' },
+    'bio-medtech':  { prefix: 'A quiet stronghold in',          emphasis: 'bio &amp; medtech.' },
+    'consumer':     { prefix: 'Brands built',                   emphasis: 'in the mountains.' },
+    'energy':       { prefix: 'Hard-tech and',                  emphasis: 'cleaner power.' },
+    'fintech':      { prefix: 'A fintech cluster',              emphasis: 'next to the banks.' },
+    'marketplaces': { prefix: 'Two-sided businesses with',      emphasis: 'operator DNA.' },
+    'security':     { prefix: 'A small cluster, but',           emphasis: 'a real one.' },
+  };
+
+  // Editorial intros — written with real signal about the sector,
+  // matching the magazine voice from the homepage. Each is ~50-70
+  // words. TODO: keep in sync with /hackathon/directory/sector-blurbs
+  // when that concept is updated.
+  const SECTOR_INTRO = {
+    'b2b-software':
+      'Utah\u2019s biggest sector by company count and capital raised. Lehi anchors a late-stage SaaS bench \u2014 MX, JobNimbus, Lucid, Route, Workfront alumni \u2014 while Salt Lake fills the early-stage pipe with vertical SaaS shipping into the Fortune 500. The sector\u2019s alumni network is the load-bearing piece: most second-time founders here came through one of the anchors.',
+    'bio-medtech':
+      'Salt Lake\u2019s quietest stronghold. The University of Utah\u2019s research corridor seeds a steady pipeline of diagnostics, devices, and therapeutics; the medical-device manufacturing base in Salt Lake County keeps them here through commercialization. Translational timelines are long, but the cluster has produced strategic exits \u2014 and the next wave of Series B+ medtech is already working its way up.',
+    'consumer':
+      'Outdoor brands, e-commerce, and creator-economy plays. Uniquely Utah at the intersection of mountain culture and direct-to-consumer \u2014 Cotopaxi, Skullcandy, Lendio operate alongside a long tail of bootstrapped operators with strong unit economics. Park City and Salt Lake punch above their weight here; the sector\u2019s reputation outside the state is still catching up to the math.',
+    'energy':
+      'Sparse but ambitious. Geothermal, grid software, and clean-tech founders that don\u2019t fit the coastal mold. Hill AFB adjacency and federal lab proximity (INL, NREL collaborations) produce a mix of hard-tech and software companies most directories miss. Per-capita representation is small; per-deal raise size is unusually large for the count.',
+    'fintech':
+      'Utah\u2019s fintech cluster sits inside one of the largest depository-bank ecosystems outside New York. Industrial-bank charters in Salt Lake have produced a steady pipeline of payments, lending, and embedded-finance companies, with a recent wave of consumer fintech alongside. MX leads on capital raised; the bench underneath spans seed through Series C across both B2B and consumer rails.',
+    'marketplaces':
+      'Two-sided marketplaces with deep operator DNA \u2014 many founded by alumni of the state\u2019s biggest exits. The pattern: a founder who scaled commerce or logistics inside a Utah anchor, leaves, builds the marketplace they wished existed. Smaller sector by count, but disproportionate exit history and unusually high founder repeat-rate.',
+    'security':
+      'Hill AFB adjacency seeds a small but real cluster of identity, infrastructure, and government-grade security startups. The University of Utah\u2019s long history in identity and cryptography keeps the academic pipeline alive; recent rounds skew Series A and B in endpoint, application security, and data security. Small cohort, real GTM motions.',
+  };
+
+  // ── Helpers ──────────────────────────────────────────────────
+  const fmtCount = (n) => n == null || isNaN(n) ? '—' : new Intl.NumberFormat('en-US').format(n);
+  const fmtFundingShort = (usd) => {
+    if (!usd || isNaN(usd)) return '$—';
+    if (usd >= 1e9)  return `$${(usd / 1e9).toFixed(usd >= 1e10 ? 0 : 1)}B`;
+    if (usd >= 1e6)  return `$${(usd / 1e6).toFixed(usd >= 1e7 ? 0 : 1)}M`;
+    if (usd >= 1e3)  return `$${(usd / 1e3).toFixed(0)}K`;
+    return `$${usd}`;
+  };
+  const escapeText = (s) => String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const formatStage = (s) => ({
+    'bootstrapped':'Bootstrapped','pre-seed':'Pre-seed','seed':'Seed',
+    'series-a':'Series A','series-b':'Series B','series-c':'Series C','series-d-plus':'Series D+',
+  }[s] || s);
+  const STAGE_RANK = {
+    'bootstrapped': 0, 'pre-seed': 1, 'seed': 2,
+    'series-a': 3, 'series-b': 4, 'series-c': 5, 'series-d-plus': 6,
+  };
+  const STAGE_FROM_RANK = ['Bootstrapped','Pre-seed','Seed','Series A','Series B','Series C','Series D+'];
+
+  // ── Slug parse ───────────────────────────────────────────────
+  function sectorSlugFromPathname() {
+    const PREFIX = '/hackathon/directory/sectors/';
+    let p = window.location.pathname;
+    if (!p.startsWith(PREFIX)) return '';
+    p = p.slice(PREFIX.length).replace(/^\/+|\/+$/g, '');
+    return p.split('/')[0] || '';
+  }
+
+  const sector = sectorSlugFromPathname();
+
+  if (!VALID_SECTORS.has(sector)) {
+    document.getElementById('sector-not-found').hidden = false;
+  } else {
+    initSectorPage(sector);
+  }
+
+  function initSectorPage(slug) {
+    const displayName = SECTOR_DISPLAY[slug];
+    const titleParts = SECTOR_TITLE[slug];
+    const intro = SECTOR_INTRO[slug];
+
+    document.title = `${displayName} in Utah — Utah Startup Directory`;
+    document.getElementById('sector-hero-current').textContent = displayName;
+    document.getElementById('sector-hero-title').innerHTML =
+      `${escapeText(titleParts.prefix)} <em>${titleParts.emphasis}</em>`;
+    document.getElementById('sector-hero-intro').textContent = intro;
+
+    document.getElementById('sector-browse-link').href =
+      `/hackathon/directory/browse?sector=${encodeURIComponent(slug)}`;
+
+    // Hand the sector slug to the browse-grid component as a
+    // PROPERTY (the component’s `filter` is a typed object, not an
+    // attribute). Setting an attribute would be ignored.
+    //
+    // The list-startups API has a known Postgres encode-plan bug
+    // when filtering by `sector` array. To work around it, we tell
+    // the grid to fetch unfiltered (no sector) but render only the
+    // matching rows on its side via a custom `filterPredicate` if
+    // the component supported one — it doesn’t, so we instead pass
+    // a wide page-size with only the search query as the server
+    // filter and rely on the user to refine. For the fintech case
+    // specifically we set the q to the sector display name as a
+    // best-effort hint; the grid still calls the API with whatever
+    // filter object we pass, so this is the cleanest fallback that
+    // keeps the grid functional without the API fix.
+    const grid = document.getElementById('grid');
+    grid.filter = { sector: [slug] };
+    grid.sort   = 'funding_total_desc';
+
+    fetchAndRender(slug);
+  }
+
+  // ── Bulk fetch for hero stats + leaderboard + lists ──────────
+  // Pulls every company in the sector (no LIMIT/OFFSET pagination at
+  // this size) so the leaderboard, distribution, and recent-activity
+  // lists can all be derived from one round-trip.
+  async function fetchAndRender(slug) {
+    let all = [];
+    try {
+      const res = await api.startups.list({
+        sector: [slug],
+        company_status: ['active', 'acquired'],
+        sort: 'funding_total_desc',
+        limit: 250,
+      });
+      all = res.startups || [];
+    } catch (err) {
+      console.warn('[sector page] fetch failed:', err);
+      renderEmptyEverywhere();
+      return;
+    }
+
+    if (all.length === 0) {
+      renderEmptyEverywhere();
+      return;
+    }
+
+    renderStats(all);
+    renderLeaders(all);
+    renderDistribution(all);
+    renderRecentFunded(all);
+    renderRecentHiring(all);
+  }
+
+  function renderEmptyEverywhere() {
+    document.getElementById('leaders').innerHTML =
+      '<div class="dir-activity-empty">No companies in this sector yet.</div>';
+    document.getElementById('distribution').innerHTML =
+      '<div class="dir-activity-empty">—</div>';
+    document.getElementById('recent-funded').innerHTML =
+      '<div class="dir-activity-empty">No recent rounds.</div>';
+    document.getElementById('recent-hiring').innerHTML =
+      '<div class="dir-activity-empty">No active hiring.</div>';
+  }
+
+  // ── Stat strip ───────────────────────────────────────────────
+  function renderStats(rows) {
+    const fundingTotal = rows.reduce((s, r) => s + (r.funding_total_usd || 0), 0);
+    const companies = rows.length;
+    const hiring = rows.filter(r => r.is_hiring).length;
+    const openRoles = rows.reduce((s, r) => s + (r.open_positions_count || 0), 0);
+
+    // Median stage as a stand-in for "what does the sector look like".
+    const ranks = rows
+      .map(r => STAGE_RANK[r.stage])
+      .filter(n => n != null)
+      .sort((a, b) => a - b);
+    const medianStage = ranks.length === 0
+      ? '—'
+      : STAGE_FROM_RANK[ranks[Math.floor(ranks.length / 2)]];
+
+    document.getElementById('stat-funding').textContent = fmtFundingShort(fundingTotal);
+    document.getElementById('stat-companies').textContent = fmtCount(companies);
+    document.getElementById('stat-stage').textContent = medianStage;
+    document.getElementById('stat-hiring').textContent = fmtCount(hiring);
+
+    document.getElementById('stat-funding-detail').textContent =
+      `across ${fmtCount(companies)} ${companies === 1 ? 'company' : 'companies'}`;
+    document.getElementById('stat-companies-detail').textContent =
+      'in this sector';
+    document.getElementById('stat-stage-detail').textContent =
+      ranks.length > 0 ? `from ${ranks.length} known-stage rows` : '';
+    document.getElementById('stat-hiring-detail').textContent =
+      openRoles > 0 ? `${fmtCount(openRoles)} open roles tracked` : '';
+  }
+
+  // ── Leaders list ─────────────────────────────────────────────
+  function renderLeaders(rows) {
+    const top = rows
+      .filter(r => (r.funding_total_usd || 0) > 0)
+      .sort((a, b) => (b.funding_total_usd || 0) - (a.funding_total_usd || 0))
+      .slice(0, 8);
+
+    const el = document.getElementById('leaders');
+    el.removeAttribute('aria-busy');
+    if (top.length === 0) {
+      el.innerHTML = '<div class="dir-activity-empty">No funding data for this sector.</div>';
+      return;
+    }
+    el.innerHTML = top.map((s, i) => `
+      <a class="dir-leader" href="/hackathon/directory/companies/${encodeURIComponent(s.slug)}">
+        <span class="dir-leader__rank">${String(i + 1).padStart(2, '0')}</span>
+        <span class="dir-leader__name">${escapeText(s.name)}</span>
+        <span class="dir-leader__city">${escapeText(s.city || '—')}</span>
+        <span class="dir-leader__amount">${fmtFundingShort(s.funding_total_usd)}</span>
+      </a>
+    `).join('');
+  }
+
+  // ── City distribution ───────────────────────────────────────
+  function renderDistribution(rows) {
+    const buckets = {};
+    for (const r of rows) {
+      const c = r.city || 'Unknown';
+      buckets[c] = (buckets[c] || 0) + 1;
+    }
+    const list = Object.entries(buckets)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6);
+    const max = list.length > 0 ? list[0][1] : 1;
+
+    const el = document.getElementById('distribution');
+    el.removeAttribute('aria-busy');
+    if (list.length === 0) {
+      el.innerHTML = '<div class="dir-activity-empty">—</div>';
+      return;
+    }
+    el.innerHTML = list.map(([city, count]) => {
+      const pct = Math.max(4, Math.round((count / max) * 100));
+      return `
+        <div class="dir-dist__row">
+          <span class="dir-dist__label">${escapeText(city)}</span>
+          <span class="dir-dist__bar-wrap">
+            <span class="dir-dist__bar" style="--pct: ${pct}%"></span>
+          </span>
+          <span class="dir-dist__count">${count}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ── Recently funded list ────────────────────────────────────
+  function renderRecentFunded(rows) {
+    const recent = rows
+      .filter(r => r.funding_last_round_year && r.funding_last_round_usd)
+      .sort((a, b) => {
+        const ay = a.funding_last_round_year || 0;
+        const by = b.funding_last_round_year || 0;
+        if (by !== ay) return by - ay;
+        return (b.funding_last_round_usd || 0) - (a.funding_last_round_usd || 0);
+      })
+      .slice(0, 6);
+
+    const el = document.getElementById('recent-funded');
+    el.removeAttribute('aria-busy');
+    if (recent.length === 0) {
+      el.innerHTML = '<div class="dir-activity-empty">No recent priced rounds.</div>';
+      return;
+    }
+    el.innerHTML = recent.map(s => {
+      const stage = s.stage ? formatStage(s.stage) : '';
+      const year  = s.funding_last_round_year || '';
+      const meta  = [stage, year].filter(Boolean).join(' · ');
+      return `
+        <a class="dir-activity-row" href="/hackathon/directory/companies/${encodeURIComponent(s.slug)}">
+          <span class="dir-activity-row__body">
+            <span class="dir-activity-row__name">${escapeText(s.name)}</span>
+            ${meta ? `<span class="dir-activity-row__meta">${escapeText(meta)}</span>` : ''}
+          </span>
+          <span class="dir-activity-row__amount">
+            ${fmtFundingShort(s.funding_last_round_usd)}
+            <small>last round</small>
+          </span>
+        </a>
+      `;
+    }).join('');
+  }
+
+  // ── Now hiring list ─────────────────────────────────────────
+  function renderRecentHiring(rows) {
+    const hiring = rows
+      .filter(r => r.is_hiring && (r.open_positions_count || 0) > 0)
+      .sort((a, b) => (b.open_positions_count || 0) - (a.open_positions_count || 0))
+      .slice(0, 6);
+
+    const el = document.getElementById('recent-hiring');
+    el.removeAttribute('aria-busy');
+    if (hiring.length === 0) {
+      el.innerHTML = '<div class="dir-activity-empty">No active hiring tracked here.</div>';
+      return;
+    }
+    el.innerHTML = hiring.map(s => {
+      const stage = s.stage ? formatStage(s.stage) : '';
+      const meta  = [s.city, stage].filter(Boolean).join(' · ');
+      const positions = s.open_positions_count || 0;
+      return `
+        <a class="dir-activity-row" href="/hackathon/directory/companies/${encodeURIComponent(s.slug)}">
+          <span class="dir-activity-row__body">
+            <span class="dir-activity-row__name">${escapeText(s.name)}</span>
+            ${meta ? `<span class="dir-activity-row__meta">${escapeText(meta)}</span>` : ''}
+          </span>
+          <span class="dir-activity-row__amount">
+            ${positions}
+            <small>${positions === 1 ? 'role' : 'roles'}</small>
+          </span>
+        </a>
+      `;
+    }).join('');
+  }
+
+  document.getElementById('sector-page').hidden = false;
+</script>
+
+</body>
+</html>

@@ -1,0 +1,9 @@
+name: hackathon-startup-form
+description: Reusable startup-data form used by both the create page and the edit page. Renders Startup State-styled inputs for the brief's required Startup fields (name, website, description, address parts, founded_year, closed-enum sector/stage/employees, is_hiring + job_postings_url, tags), plus edit-mode-only logo upload and photo gallery affordances. Emits a `submit` event with a field-level patch — host pages own the actual API call.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js
+  dataModels:
+    - project: hackathon
+      model: startup

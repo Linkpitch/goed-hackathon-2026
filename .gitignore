@@ -1,0 +1,55 @@
+# ============================================
+# Alera Project — Standard .gitignore
+# ============================================
+
+# --- Go Routine & Middleware Binaries ---
+**/routines/**/routine
+**/middleware/**/middleware
+*.exe
+*.exe~
+
+# --- Go Module Cache ---
+**/pkg/mod/**
+
+# --- Flow Artifacts ---
+**/flows/**/versions/*/runs/**
+**/flows/**/versions/experiments/**
+
+# --- JS/TS Build Artifacts (js-libs, web-components) ---
+node_modules/
+**/js-libs/**/dist/
+**/web-components/**/dist/
+bun.lock
+.dist/
+
+# --- Python Artifacts ---
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# --- Environment & Secrets ---
+.env
+.env.*
+!.env.example
+
+# --- Agent Logs ---
+.agent_logs/
+
+# --- Editor & OS ---
+*.backup
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# --- SQLite Databases ---
+*.db
+*.db-journal
+*.db-wal
+
+# ============================================
+# Project-specific ignores below this line
+# ============================================

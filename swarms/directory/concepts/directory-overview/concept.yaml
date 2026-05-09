@@ -1,0 +1,15 @@
+id: directory-overview
+name: Directory Overview
+shortDescription: Landing doc for /hackathon/directory — what the product is, three audiences served simultaneously, member roster with one-line purposes, and pointers to deeper concepts
+content: concept.md
+tags:
+  - directory
+  - overview
+  - landing
+relatedConcepts:
+  - /hackathon/directory/magazine-architecture
+  - /hackathon/directory/map-goals-doc
+  - /hackathon/directory/sector-blurbs
+  - /hackathon/api
+  - /hackathon/resources
+  - /hackathon/ui-shared

@@ -1,0 +1,9 @@
+name: resources-quiz-flow
+description: Multi-step founder-context quiz — four questions (stage, service need, industry, demographics) rendered one at a time with a progress bar. Emits quiz-complete with a normalized answers object that the page turns into a filter state for the result list. Variant-private to /hackathon/variants/resources-quiz.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js
+  dataModels:
+    - project: hackathon
+      model: resource

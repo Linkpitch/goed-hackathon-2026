@@ -1,0 +1,8 @@
+name: map-share-controls
+description: Share / QR / presenter-toggle button row for the Directory full map. Copies the host-supplied URL to clipboard, renders a QR-code modal of the same URL, and emits a presenter-toggle intent. Pure presentational — host owns URL state and pushState.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js
+  external:
+    - npm:qrcode-svg

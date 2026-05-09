@@ -1,0 +1,6 @@
+name: posture-chip-grid
+description: Five identity-by-posture chips for the Resources Navigator (posture + chat variant). Single-select, with a peer "Just Exploring" chip preceded by an "or" divider, and a public pulseChip(key) method for animating LLM-driven state changes.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js

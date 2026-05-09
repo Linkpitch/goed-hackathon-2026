@@ -1,0 +1,108 @@
+uri: /hackathon/directory
+name: Directory
+description: |
+  Canonical, production-shape Startup Directory for the Utah Startup
+  State hackathon build. Lives directly under /hackathon as a sibling of
+  /hackathon/api, /hackathon/ui-shared, /hackathon/admin, and
+  /hackathon/variants. **Not** another variant — this is the real
+  thing. The directory variants under /hackathon/variants/directory-*
+  remain as design exploration; this swarm is the promoted shape from
+  that family.
+
+  ## Purpose
+
+  The Directory is a publication, not a list. It serves three audiences
+  simultaneously without forcing them to self-identify:
+
+    - The international investor (cold) lands and absorbs the ecosystem
+      in 30 seconds — scale, density, vibrance.
+    - The investor doing diligence (warm) filters down to thesis in two
+      clicks via Browse.
+    - The Utah founder finds adjacent companies, peers, hiring targets,
+      and program alumni cohorts.
+
+  All on one URL.
+
+  ## Shape
+
+  - Magazine homepage at /directory — stacked editorial sections drawn
+    from live queries against /hackathon/api.
+  - Section pages — /directory/sectors/:sector, /directory/cities/:city,
+    /directory/programs/:program (where :program is a resource slug —
+    cross-link to the Resources Navigator), /directory/outcomes,
+    /directory/companies/:slug, /directory/browse, /directory/map.
+  - No /directory/claim page — claim/add flows are already served by
+    /hackathon/startup/new and the existing claim API. The Directory
+    just links into them.
+
+  ## Planned members (created by separate child specs)
+
+  Web pages:
+    - index — magazine homepage
+    - sectors-page
+    - cities-page
+    - programs-page
+    - outcomes-page
+    - company-detail-page
+    - browse-page
+    - map-page
+
+  Section components (homepage editorial blocks):
+    - featured-hero-rotation
+    - by-the-numbers-strip
+    - startup-card-row
+    - sector-spotlight-block
+    - programs-row
+    - mini-map-embed
+
+  Map components:
+    - full-map
+    - map-share-controls
+    - detail-page-mini-map
+
+  Detail components:
+    - company-detail-header
+    - company-photo-gallery
+    - company-programs-chips
+
+  Browse components:
+    - browse-filter-rail
+    - browse-grid
+
+  Concepts:
+    - magazine-architecture
+    - map-goals-doc
+    - sector-blurbs
+    - directory-overview
+
+  ## Dependencies (informational, not declared)
+
+  - /hackathon/ui-shared — theme tokens, page shell, state components,
+    and the new hackathon-startup-card component.
+  - /hackathon/api — list-startups, get-startup, list-resources,
+    get-resource, the new list-startup-stats routine, and the updated
+    list-startups (city + acquisition + sort params).
+
+  ## Data caveats (load-bearing)
+
+  - Photo coverage is sparse — most rows have logo only. Magazine
+    sections must look good at low photo coverage AND scale up
+    gracefully.
+  - Only ~63 of 220 startups have any programs_attended entries.
+    Program pages will be sparse for most programs. Plan for graceful
+    empty states, not "127 alumni" hero numbers.
+  - lat_lng_precision flags imprecise pins (city-jittered,
+    state-fallback). Map UI must distinguish them — don't lie at high
+    zoom.
+  - verification_status is mostly imported or scraped. Don't stamp
+    UNVERIFIED everywhere — treat verified as an upgrade signal, not an
+    audit warning.
+
+  ## Acquisitions / outcomes scope
+
+  Acquisition recency comes from parsing status_note text or from
+  funding_last_round_year when company_status='acquired'. A first-class
+  acquired_year field is a deferred data-model extension (per planning
+  instruction). The outcomes section and /directory/outcomes ship using
+  best-effort inference from existing fields and accept some sort
+  imprecision.

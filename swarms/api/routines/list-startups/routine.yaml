@@ -1,0 +1,133 @@
+name: list-startups
+path: /hackathon/api/list-startups
+description: |
+  Filterable, paginated list of startups for the Startup Directory.
+  Supports closed-enum filters (sector, stage, employees, verification_status),
+  free-text query, funding range, programs_attended cross-link filter, and
+  pagination. Public — no auth required.
+executionMode: ephemeral
+execute: ./routine
+timeout: 30s
+build:
+  windows: go build -o routine.exe main.go
+  unix: go build -o routine main.go
+swarm:
+  dependencies:
+    - /webapp-core/database/execute-query
+devWebComponent:
+  file: web-component.js
+  name: list-startups
+toolDefinition:
+  name: list_startups
+  description: |
+    List startups in the hackathon directory with closed-enum filters and free-text search.
+    All inputs are optional. Use this for directory views and search.
+
+    Filters:
+      q                   — free text on name, description
+      sector              — array of: b2b-software, bio-medtech, consumer, energy, fintech, marketplaces, security
+      stage               — array of: bootstrapped, pre-seed, seed, series-a, series-b, series-c, series-d-plus
+      employees           — array of: 2-10, 11-50, 51-200, 201-500, 501-1000, 1000-5000
+      is_hiring           — boolean
+      funding_min_usd     — integer (>= filter on funding_total_usd)
+      funding_max_usd     — integer (<= filter on funding_total_usd)
+      has_funding         — boolean (funding_total_usd IS NOT NULL when true)
+      verification_status — array of: imported, scraped, verified
+      company_status      — array of: active, acquired, shutdown.
+                            DEFAULT BEHAVIOR: when omitted or empty, results are
+                            implicitly filtered to company_status = 'active'.
+                            Pass an explicit list to include acquired/shutdown rows.
+      program_id          — narrows to startups whose programs_attended jsonb contains {resource_id: <id>}
+      city                — case-insensitive equality on city column. Caller passes
+                            a normalized value; garbage city values won't match.
+      min_funding_year    — integer (>= filter on funding_last_round_year)
+      max_funding_year    — integer (<= filter on funding_last_round_year)
+      has_photo           — boolean (photo_gallery non-empty when true)
+      claimed_only        — boolean (true → only startups with an active owner claim)
+      sort                — one of: name_asc (default), funding_year_desc,
+                            funding_total_desc, acquired_recency.
+                            All sorts use name ASC as a tie-breaker for stable pagination.
+      limit               — int (default 50, max 500)
+      offset              — int (default 0)
+
+    Returns: { startups: [<Startup>], total: int, limit: int, offset: int }
+    Errors: 400 on invalid enum values, invalid sort, or limit > 500.
+  inputSchema:
+    type: object
+    properties:
+      q:
+        type: string
+        description: Free text matched (case-insensitive) against name and description.
+      sector:
+        type: array
+        items: { type: string, enum: [b2b-software, bio-medtech, consumer, energy, fintech, marketplaces, security] }
+      stage:
+        type: array
+        items: { type: string, enum: [bootstrapped, pre-seed, seed, series-a, series-b, series-c, series-d-plus] }
+      employees:
+        type: array
+        items: { type: string, enum: ["2-10", "11-50", "51-200", "201-500", "501-1000", "1000-5000"] }
+      is_hiring:
+        type: boolean
+      funding_min_usd:
+        type: integer
+      funding_max_usd:
+        type: integer
+      has_funding:
+        type: boolean
+      verification_status:
+        type: array
+        items: { type: string, enum: [imported, scraped, verified] }
+      company_status:
+        type: array
+        description: |
+          Filter by lifecycle status. When omitted or empty, results are
+          implicitly filtered to company_status = 'active'. Pass an explicit
+          list (e.g. ["active", "acquired"]) to include other statuses.
+        items: { type: string, enum: [active, acquired, shutdown] }
+      program_id:
+        type: string
+        description: Resource ID to filter by membership in programs_attended.
+      city:
+        type: string
+        description: |
+          Case-insensitive equality match on the city column. Caller is
+          responsible for passing a normalized / slug-like value; the routine
+          does not consult any city allowlist. Garbage city values present in
+          the data ("Utah", "UT 84043") simply won't match any legit query.
+      min_funding_year:
+        type: integer
+        description: Lower bound on funding_last_round_year.
+      max_funding_year:
+        type: integer
+        description: Upper bound on funding_last_round_year.
+      has_photo:
+        type: boolean
+        description: |
+          When true, only startups whose photo_gallery has at least one entry.
+          When false, only startups with a NULL or empty photo_gallery.
+      claimed_only:
+        type: boolean
+        description: |
+          When true, only startups that have at least one active (non-revoked)
+          owner claim in startup_owner_claims.
+      sort:
+        type: string
+        enum: [name_asc, funding_year_desc, funding_total_desc, acquired_recency]
+        description: |
+          Result ordering. Defaults to name_asc when omitted (preserving the
+          historical default). acquired_recency is best-effort: it parses the
+          first 4-digit year out of status_note and falls back to
+          funding_last_round_year. All sorts use name ASC as a final
+          tie-breaker for stable pagination.
+      limit:
+        type: integer
+        description: Max results (default 50, max 500).
+        default: 50
+      offset:
+        type: integer
+        description: Pagination offset (default 0).
+        default: 0
+dataModels:
+  - project: hackathon
+    model: startup

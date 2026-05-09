@@ -1,0 +1,28 @@
+uri: /hackathon/variants/resources-posture
+name: Resources Navigator — Posture Variant
+description: |
+  Identity-first posture variant. Five tall, breathable posture chips above the
+  fold — Just Starting / Growing / Raising / Scaling / Just Exploring — each
+  mapped to a hand-curated resource bundle. Below the fold, a deterministic
+  result list re-renders from the selected chip. No chat, no faceted sidebar:
+  pure chip-driven discovery, with "Just Exploring" as both the default state
+  and a peer chip for founders who don't have a posture yet.
+
+  This is the chips-without-chat half of a paired A/B test. The sibling variant
+  (resources-posture-chat) layers structured-state chat on top of the same
+  shape; this swarm exists to isolate whether posture chips alone are enough.
+  Full design rationale: ../resources-plan/brainstorming/the-plan.md.
+
+  Planned members (scaffolded separately):
+    - index web page at www/index.html — hosts the posture-chip state and
+      result list, persists selected posture to localStorage.
+    - posture-chip-grid web component — five tall single-select chips with
+      label + one-line subhead, "Just Exploring" rendered as a peer chip.
+    - resource-result-list web component — deterministic result cards
+      rendered from the active posture bundle (defaults to Just Exploring).
+    - variant.yaml declaring {kind: resources, name: "Resources Posture",
+      description, owner_email}.
+
+  Dependencies (informational, not declared):
+    - /hackathon/ui-shared (theme tokens + page shell)
+    - /hackathon/api (resources data)

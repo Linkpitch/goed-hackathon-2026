@@ -1,0 +1,335 @@
+executions:
+  /hackathon/admin:
+    status: complete
+    creatorInstanceId: 7joUVh4lHe4DY7CzDrEwRlEeM6T2IVMM
+    startedAt: "2026-05-09T01:43:13Z"
+    updatedAt: "2026-05-09T01:55:12Z"
+  /hackathon/admin-user:
+    status: complete
+    creatorInstanceId: YXdWjrb3jDoKwTy46HdgQDeGZHRqwSyl
+    startedAt: "2026-05-09T01:33:00Z"
+    updatedAt: "2026-05-09T01:40:09Z"
+  /hackathon/admin/admins:
+    status: complete
+    creatorInstanceId: sNvdmpJB6bIxoCvu6cT0i4d8G60BffA3
+    startedAt: "2026-05-09T02:30:56Z"
+    updatedAt: "2026-05-09T02:51:10Z"
+  /hackathon/admin/index:
+    status: complete
+    creatorInstanceId: sNvdmpJB6bIxoCvu6cT0i4d8G60BffA3
+    startedAt: "2026-05-09T02:30:56Z"
+    updatedAt: "2026-05-09T02:51:10Z"
+  /hackathon/admin/middleware/admin-required:
+    status: complete
+    creatorInstanceId: O3uWvyaLfARaz6FxmO6fxLLKvv0VLjTF
+    startedAt: "2026-05-09T02:15:47Z"
+    updatedAt: "2026-05-09T02:30:19Z"
+  /hackathon/admin/resources:
+    status: complete
+    creatorInstanceId: sNvdmpJB6bIxoCvu6cT0i4d8G60BffA3
+    startedAt: "2026-05-09T02:30:56Z"
+    updatedAt: "2026-05-09T02:51:10Z"
+  /hackathon/admin/resources/edit:
+    status: complete
+    creatorInstanceId: sNvdmpJB6bIxoCvu6cT0i4d8G60BffA3
+    startedAt: "2026-05-09T02:30:56Z"
+    updatedAt: "2026-05-09T02:51:10Z"
+  /hackathon/admin/startups:
+    status: complete
+    creatorInstanceId: sNvdmpJB6bIxoCvu6cT0i4d8G60BffA3
+    startedAt: "2026-05-09T02:30:56Z"
+    updatedAt: "2026-05-09T02:51:10Z"
+  /hackathon/admin/startups/claims:
+    status: complete
+    creatorInstanceId: sNvdmpJB6bIxoCvu6cT0i4d8G60BffA3
+    startedAt: "2026-05-09T02:30:56Z"
+    updatedAt: "2026-05-09T02:51:10Z"
+  /hackathon/admin/startups/edit:
+    status: complete
+    creatorInstanceId: sNvdmpJB6bIxoCvu6cT0i4d8G60BffA3
+    startedAt: "2026-05-09T02:30:56Z"
+    updatedAt: "2026-05-09T02:51:10Z"
+  /hackathon/api:
+    status: complete
+    creatorInstanceId: fwreBjbvi9vsibfDnpgK16YJ4ZJ8Hn92
+    startedAt: "2026-05-09T01:43:13Z"
+    updatedAt: "2026-05-09T01:55:12Z"
+  /hackathon/api/add-admin:
+    status: complete
+    creatorInstanceId: dJFLVS4I53vCd1bskUc1bqwjGKKx5ZBj
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/api/api:
+    status: complete
+    creatorInstanceId: uDHCdMxTIGHYPVF2xy6kH0IBoePN5rsh
+    startedAt: "2026-05-09T02:15:47Z"
+    updatedAt: "2026-05-09T02:30:19Z"
+  /hackathon/api/claim-startup:
+    status: complete
+    creatorInstanceId: J36SZq9QS5gVSZCD1p5fR2F7Iu8H69sO
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/api/create-resource:
+    status: complete
+    creatorInstanceId: tp9ewGDiFXUgCP7bSl9cWJCiVeSgLmWP
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/api/create-startup:
+    status: complete
+    creatorInstanceId: J36SZq9QS5gVSZCD1p5fR2F7Iu8H69sO
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/api/deactivate-admin:
+    status: complete
+    creatorInstanceId: dJFLVS4I53vCd1bskUc1bqwjGKKx5ZBj
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/api/delete-resource:
+    status: complete
+    creatorInstanceId: tp9ewGDiFXUgCP7bSl9cWJCiVeSgLmWP
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/api/directory-search-agent:
+    status: complete
+    creatorInstanceId: 5Q6Xg7LDv9atC7og0If7Gtjtamg5Pyii
+    startedAt: "2026-05-09T02:30:56Z"
+    updatedAt: "2026-05-09T02:51:10Z"
+  /hackathon/api/get-resource:
+    status: complete
+    creatorInstanceId: tp9ewGDiFXUgCP7bSl9cWJCiVeSgLmWP
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/api/get-startup:
+    status: complete
+    creatorInstanceId: J36SZq9QS5gVSZCD1p5fR2F7Iu8H69sO
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/api/list-admins:
+    status: complete
+    creatorInstanceId: dJFLVS4I53vCd1bskUc1bqwjGKKx5ZBj
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/api/list-my-startups:
+    status: complete
+    creatorInstanceId: J36SZq9QS5gVSZCD1p5fR2F7Iu8H69sO
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/api/list-resources:
+    status: complete
+    creatorInstanceId: tp9ewGDiFXUgCP7bSl9cWJCiVeSgLmWP
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/api/list-startup-claims:
+    status: complete
+    creatorInstanceId: Ih4gsO6cK5VxKy7KlrotsPoRdadA60JG
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/api/list-startups:
+    status: complete
+    creatorInstanceId: J36SZq9QS5gVSZCD1p5fR2F7Iu8H69sO
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/api/promote-claim-to-primary:
+    status: complete
+    creatorInstanceId: Ih4gsO6cK5VxKy7KlrotsPoRdadA60JG
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/api/resources-search-agent:
+    status: complete
+    creatorInstanceId: 5Q6Xg7LDv9atC7og0If7Gtjtamg5Pyii
+    startedAt: "2026-05-09T02:30:56Z"
+    updatedAt: "2026-05-09T02:51:10Z"
+  /hackathon/api/revoke-startup-claim:
+    status: complete
+    creatorInstanceId: Ih4gsO6cK5VxKy7KlrotsPoRdadA60JG
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/api/update-resource:
+    status: complete
+    creatorInstanceId: tp9ewGDiFXUgCP7bSl9cWJCiVeSgLmWP
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/api/update-startup:
+    status: complete
+    creatorInstanceId: J36SZq9QS5gVSZCD1p5fR2F7Iu8H69sO
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/api/upload-startup-asset:
+    status: complete
+    creatorInstanceId: Ih4gsO6cK5VxKy7KlrotsPoRdadA60JG
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/hackathon-overview:
+    status: complete
+    creatorInstanceId: 6GQ0tIxBB1ogigxU8Oc9cnyIVPjkNHWT
+    startedAt: "2026-05-09T02:30:56Z"
+    updatedAt: "2026-05-09T02:51:10Z"
+  /hackathon/login:
+    status: complete
+    creatorInstanceId: Wr7DJbN1yeOtxFCaXSA6d2bOm6uVMyWQ
+    startedAt: "2026-05-09T02:30:56Z"
+    updatedAt: "2026-05-09T02:51:10Z"
+  /hackathon/my-startups:
+    status: complete
+    creatorInstanceId: Wr7DJbN1yeOtxFCaXSA6d2bOm6uVMyWQ
+    startedAt: "2026-05-09T02:30:56Z"
+    updatedAt: "2026-05-09T02:51:10Z"
+  /hackathon/resource:
+    status: complete
+    creatorInstanceId: WZMGaSqdfTy3EPaGSKPPOWV3hQGPD1UG
+    startedAt: "2026-05-09T01:33:00Z"
+    updatedAt: "2026-05-09T01:40:09Z"
+  /hackathon/startup:
+    status: complete
+    creatorInstanceId: rOxzavnyz9NxMvN16sYO1lq1ywrmrG0Y
+    startedAt: "2026-05-09T01:33:00Z"
+    updatedAt: "2026-05-09T01:40:09Z"
+  /hackathon/startup-owner-claim:
+    status: complete
+    creatorInstanceId: kDdasy90Z3CdIGM8nEBZZZwYYnKE4t4D
+    startedAt: "2026-05-09T01:33:00Z"
+    updatedAt: "2026-05-09T01:40:09Z"
+  /hackathon/startup/edit:
+    status: complete
+    creatorInstanceId: Wr7DJbN1yeOtxFCaXSA6d2bOm6uVMyWQ
+    startedAt: "2026-05-09T02:30:56Z"
+    updatedAt: "2026-05-09T02:51:10Z"
+  /hackathon/startup/new:
+    status: complete
+    creatorInstanceId: Wr7DJbN1yeOtxFCaXSA6d2bOm6uVMyWQ
+    startedAt: "2026-05-09T02:30:56Z"
+    updatedAt: "2026-05-09T02:51:10Z"
+  /hackathon/startup/view:
+    status: complete
+    creatorInstanceId: Wr7DJbN1yeOtxFCaXSA6d2bOm6uVMyWQ
+    startedAt: "2026-05-09T02:30:56Z"
+    updatedAt: "2026-05-09T02:51:10Z"
+  /hackathon/tasks/directory-enrichment-scraper:
+    status: complete
+    creatorInstanceId: O7qr0gIK8kIvddhU0dLrha6JlM5gvUAJ
+    startedAt: "2026-05-09T02:15:47Z"
+    updatedAt: "2026-05-09T02:30:19Z"
+  /hackathon/tasks/initial-data-import:
+    status: complete
+    creatorInstanceId: 8T0favD9YM6R3YdOqmYr0VaUqtJ1yYJ8
+    startedAt: "2026-05-09T02:15:47Z"
+    updatedAt: "2026-05-09T02:30:19Z"
+  /hackathon/tasks/postgres-migrations:
+    status: complete
+    creatorInstanceId: b5ZGsdrTspes470jCQc09ysV3KH2w8Qr
+    startedAt: "2026-05-09T01:43:13Z"
+    updatedAt: "2026-05-09T01:55:12Z"
+  /hackathon/tasks/setup-webapp-core:
+    status: complete
+    startedAt: "2026-05-09T01:30:41Z"
+    updatedAt: "2026-05-09T01:32:44Z"
+  /hackathon/ui-shared:
+    status: complete
+    creatorInstanceId: M7tamDCFkzHEDZdZlL8wk6DQfp6nQc9x
+    startedAt: "2026-05-09T01:43:13Z"
+    updatedAt: "2026-05-09T01:55:12Z"
+  /hackathon/ui-shared/hackathon-empty-state:
+    status: complete
+    creatorInstanceId: XSm6hQUTXUJUuVR5tJr9rIFfQ3ZUfPfM
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/ui-shared/hackathon-error-state:
+    status: complete
+    creatorInstanceId: XSm6hQUTXUJUuVR5tJr9rIFfQ3ZUfPfM
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/ui-shared/hackathon-funding-panel:
+    status: complete
+    creatorInstanceId: TJ57uot9PONXB8HWIaCWtBNkftFIDDzl
+    startedAt: "2026-05-09T02:15:47Z"
+    updatedAt: "2026-05-09T02:30:19Z"
+  /hackathon/ui-shared/hackathon-loading-state:
+    status: complete
+    creatorInstanceId: XSm6hQUTXUJUuVR5tJr9rIFfQ3ZUfPfM
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/ui-shared/hackathon-magic-link-form:
+    status: complete
+    creatorInstanceId: SYnhnW67q3aQPzHabfsV823cZXpFmONK
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/ui-shared/hackathon-page-shell:
+    status: complete
+    creatorInstanceId: SYnhnW67q3aQPzHabfsV823cZXpFmONK
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/ui-shared/hackathon-site-footer:
+    status: complete
+    creatorInstanceId: SYnhnW67q3aQPzHabfsV823cZXpFmONK
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/ui-shared/hackathon-site-header:
+    status: complete
+    creatorInstanceId: SYnhnW67q3aQPzHabfsV823cZXpFmONK
+    startedAt: "2026-05-09T01:56:12Z"
+    updatedAt: "2026-05-09T02:15:27Z"
+  /hackathon/ui-shared/hackathon-startup-form:
+    status: complete
+    creatorInstanceId: BilBkzctnK1sKZrbBTh7vqVrqX9R0aJi
+    startedAt: "2026-05-09T02:15:47Z"
+    updatedAt: "2026-05-09T02:30:19Z"
+  /hackathon/variants:
+    status: complete
+    creatorInstanceId: ACCz0F9MlcLIb2FCFKPb471qywSH1KmK
+    startedAt: "2026-05-09T01:43:13Z"
+    updatedAt: "2026-05-09T01:55:12Z"
+  /hackathon/variants/directory-funding-bubbles:
+    status: complete
+    creatorInstanceId: pnt93UEn2W6XjmIWiGwUnH5lm9vIrXa7
+    startedAt: "2026-05-09T02:30:56Z"
+    updatedAt: "2026-05-09T02:51:10Z"
+  /hackathon/variants/directory-funding-bubbles/funding-bubble-chart:
+    status: complete
+    creatorInstanceId: 3ATJaEsq3Bm8uQABGXXmbNjQ4MQpq1or
+    startedAt: "2026-05-09T02:51:21Z"
+    updatedAt: "2026-05-09T03:13:06Z"
+  /hackathon/variants/directory-funding-bubbles/index:
+    status: complete
+    creatorInstanceId: 3ATJaEsq3Bm8uQABGXXmbNjQ4MQpq1or
+    startedAt: "2026-05-09T02:51:21Z"
+    updatedAt: "2026-05-09T03:13:06Z"
+  /hackathon/variants/index:
+    status: complete
+    creatorInstanceId: B3g2vjt2dAO4c894V4Gm8C9VtQDsSylh
+    startedAt: "2026-05-09T02:30:56Z"
+    updatedAt: "2026-05-09T02:51:10Z"
+  /hackathon/variants/list-variants:
+    status: complete
+    creatorInstanceId: X2fMGA2FXgzCzM7QlSdsnxfgc797KAFo
+    startedAt: "2026-05-09T02:30:56Z"
+    updatedAt: "2026-05-09T02:51:10Z"
+  /hackathon/variants/resources-quiz:
+    status: complete
+    creatorInstanceId: pnt93UEn2W6XjmIWiGwUnH5lm9vIrXa7
+    startedAt: "2026-05-09T02:30:56Z"
+    updatedAt: "2026-05-09T02:51:10Z"
+  /hackathon/variants/resources-quiz/index:
+    status: complete
+    creatorInstanceId: S1uFoYUe5HPP6qFbgxk0HV5qm8iHbogw
+    startedAt: "2026-05-09T02:51:21Z"
+    updatedAt: "2026-05-09T03:13:06Z"
+  /hackathon/variants/resources-quiz/resources-quiz-flow:
+    status: complete
+    creatorInstanceId: S1uFoYUe5HPP6qFbgxk0HV5qm8iHbogw
+    startedAt: "2026-05-09T02:51:21Z"
+    updatedAt: "2026-05-09T03:13:07Z"
+  /hackathon/variants/resources-quiz/resources-result-list:
+    status: complete
+    creatorInstanceId: S1uFoYUe5HPP6qFbgxk0HV5qm8iHbogw
+    startedAt: "2026-05-09T02:51:21Z"
+    updatedAt: "2026-05-09T03:13:07Z"
+  /hackathon/variants/variant-generator:
+    status: complete
+    creatorInstanceId: iakZPvHdyGSoKyn0CyMiE5V1WgkSo7zX
+    startedAt: "2026-05-09T02:30:56Z"
+    updatedAt: "2026-05-09T02:51:10Z"
+  /hackathon/variants/variant-pattern:
+    status: complete
+    creatorInstanceId: 6GQ0tIxBB1ogigxU8Oc9cnyIVPjkNHWT
+    startedAt: "2026-05-09T02:30:56Z"
+    updatedAt: "2026-05-09T02:51:10Z"

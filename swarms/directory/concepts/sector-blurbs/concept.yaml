@@ -1,0 +1,11 @@
+id: sector-blurbs
+name: Sector Blurbs
+shortDescription: Editorial copy — one ~50-word paragraph per sector, imported by sector-spotlight-block and the sectors section page. PLACEHOLDER first-pass; refresh quarterly
+content: concept.md
+tags:
+  - directory
+  - editorial
+  - placeholder
+relatedConcepts:
+  - /hackathon/directory/magazine-architecture
+  - /hackathon/directory/directory-overview

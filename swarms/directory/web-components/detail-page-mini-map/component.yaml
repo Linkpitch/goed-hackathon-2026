@@ -1,0 +1,8 @@
+name: detail-page-mini-map
+description: Small map with a single pin showing a startup's HQ location on its detail page. Honors lat_lng_precision — precise pin for null, faded pin + 600m radius circle for city-jittered, hides the map entirely for state-fallback. MapLibre GL JS with the OpenFreeMap dark style.
+dependencies:
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/ui-shared/theme.js
+  external:
+    - npm:maplibre-gl

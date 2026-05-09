@@ -1,0 +1,14 @@
+name: programs-row
+description: Horizontal-scrolling row of program-alumni summary cards for the Directory homepage. v1 uses runtime discovery (list-resources of accelerators/incubators/equity → list-startups per program for alumni count) cached module-scoped; replace with a dedicated aggregate routine when one ships. Hides itself when fewer than 3 viable programs are found.
+dependencies:
+  routines:
+    - /hackathon/api/list-resources
+    - /hackathon/api/list-startups
+  libs:
+    - /alera/shared-js/lit.js
+    - /hackathon/api/api.js
+  dataModels:
+    - project: hackathon
+      model: resource
+    - project: hackathon
+      model: startup

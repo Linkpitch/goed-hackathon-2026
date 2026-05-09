@@ -1,0 +1,8 @@
+{
+  "name": "map-share-controls",
+  "version": "1.0.0",
+  "dependencies": {
+    "lit": "^3.0.0",
+    "qrcode-svg": "^1.1.0"
+  }
+}

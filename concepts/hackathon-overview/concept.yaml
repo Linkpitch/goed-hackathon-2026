@@ -1,0 +1,11 @@
+id: hackathon-overview
+name: Hackathon Overview
+shortDescription: One-page guide to the /hackathon project — what we built, for whom, and where each piece lives.
+content: concept.md
+tags:
+  - architecture
+  - hackathon
+  - overview
+relatedConcepts:
+  - /hackathon/variants/variant-pattern
+  - /alera/swarms/swarm

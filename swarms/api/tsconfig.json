@@ -1,0 +1,1 @@
+{"compilerOptions":{"experimentalDecorators":true,"paths":{"webapp-core--webapp-core":["../../../webapp-core/js-libs/webapp-core/src/index.ts"]},"useDefineForClassFields":false}}

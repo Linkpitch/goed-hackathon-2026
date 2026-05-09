@@ -1,0 +1,33 @@
+name: update-resource
+path: /hackathon/api/update-resource
+description: |
+  Admin-only patch of a resource by id. Accepts a partial payload of
+  any writable fields on the /hackathon/resource data model.
+  Validates enums and bumps updated_at on every successful patch.
+  Admin gating is enforced upstream by the
+  /hackathon/admin/admin-required middleware.
+executionMode: ephemeral
+execute: ./routine
+timeout: 30s
+build:
+  windows: go build -o routine.exe .
+  unix: go build -o routine .
+devWebComponent:
+  file: web-component.js
+  name: update-resource
+swarm:
+  dependencies:
+    - /webapp-core/database/execute-query
+    - /hackathon/admin/admin-required
+  # Wired here so the public /hackathon/api/* traversal also runs the admin
+  # gate; the /hackathon/admin/** traversal already covers it via swarm-level
+  # wiring in /hackathon/admin/swarm.yaml.
+  middleware:
+    routines:
+      - name: admin-required
+        path: /hackathon/admin/admin-required
+        routes:
+          - /**
+dataModels:
+  - project: hackathon
+    model: resource

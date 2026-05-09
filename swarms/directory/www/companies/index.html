@@ -1,0 +1,595 @@
+---
+title: Company — Utah Startup State
+description: Public company profile in the Utah Startup Directory. Magazine-aesthetic detail page with photo gallery, funding panel, programs cross-link chips, and an embedded mini-map.
+raw: true
+dependencies:
+  libs:
+    - /hackathon/api/api.js
+    - /hackathon/ui-shared/theme.js
+    - /webapp-core/webapp-core.js
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/ui-shared/hackathon-loading-state.js
+    - /hackathon/ui-shared/hackathon-error-state.js
+    - /hackathon/ui-shared/hackathon-funding-panel.js
+    - /hackathon/directory/company-detail-header.js
+    - /hackathon/directory/company-photo-gallery.js
+    - /hackathon/directory/company-programs-chips.js
+    - /hackathon/directory/detail-page-mini-map.js
+  external:
+    - https://unpkg.com/vue@3/dist/vue.global.prod.js
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Company — Utah Startup State</title>
+  <meta name="description" content="Public company profile in the Utah Startup Directory.">
+
+  <meta name="webapp-core-app" content="hackathon">
+
+  {{ .dependenciesImportMap }}
+
+  <!-- Theme tokens are injected by /hackathon/ui-shared/theme.js's applyTheme() side effect on load. -->
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg, #0D192D);
+      color: var(--text, #ffffff);
+      font-family: var(--font-family-base, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+      font-size: var(--font-size-base, 18px);
+      line-height: var(--line-height-base, 1.6);
+      min-height: 100vh;
+    }
+    [v-cloak] { display: none; }
+
+    .back-link {
+      display: inline-block;
+      margin: 0 0 16px;
+      color: var(--text-muted, #a8b2d1);
+      font-size: 0.875rem;
+      text-decoration: none;
+    }
+    .back-link:hover { color: var(--brand-green, #11DF81); }
+
+    /* ------- Section helpers -------
+       This page is intentionally structured as a magazine spread —
+       full-bleed gallery hero, generous vertical rhythm between
+       editorial blocks, no boxy meta-grid. Distinct from the
+       founder-edit /hackathon/startup/view page (which uses
+       eyebrow/box meta panels and a styled CTA card). */
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 56px;
+    }
+    @media (max-width: 720px) {
+      .stack { gap: 40px; }
+    }
+    .section-eyebrow {
+      display: block;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--brand-green, #11DF81);
+      margin: 0 0 12px;
+    }
+
+    /* ------- Description (long form) ------- */
+    .description {
+      font-size: 1.0625rem;
+      line-height: 1.65;
+      color: var(--text, #ffffff);
+      margin: 0;
+      max-width: 760px;
+      white-space: pre-line;
+    }
+
+    /* ------- Hiring panel (inline; not a styled box, in keeping
+                with the magazine aesthetic) ------- */
+    .hiring-panel {
+      max-width: 760px;
+    }
+    .hiring-panel-line {
+      font-size: 1.0625rem;
+      color: var(--text, #ffffff);
+      margin: 0 0 12px;
+    }
+    .hiring-panel-line strong {
+      color: var(--brand-green, #11DF81);
+      font-weight: 700;
+    }
+    .hiring-panel a {
+      color: var(--brand-green, #11DF81);
+      font-weight: 600;
+      text-decoration: underline;
+      text-decoration-thickness: 3px;
+      text-underline-offset: 4px;
+      font-size: 0.95rem;
+    }
+    .hiring-panel a:hover { color: var(--brand-green-light, #A3F0AE); }
+
+    /* ------- Editorial meta row (founded / employees / website / linkedin)
+       Inline pairs, not a boxy grid. */
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 32px 56px;
+      max-width: 760px;
+    }
+    .meta-pair {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .meta-pair .meta-label {
+      text-transform: uppercase;
+      font-size: 0.7rem;
+      letter-spacing: 0.16em;
+      font-weight: 700;
+      color: var(--text-muted, #a8b2d1);
+    }
+    .meta-pair .meta-value {
+      font-size: 1rem;
+      color: var(--text, #ffffff);
+    }
+    .meta-pair a.meta-value {
+      color: var(--brand-green, #11DF81);
+      font-weight: 600;
+      text-decoration: underline;
+      text-decoration-thickness: 3px;
+      text-underline-offset: 4px;
+    }
+    .meta-pair a.meta-value:hover { color: var(--brand-green-light, #A3F0AE); }
+
+    /* ------- Status banner (acquired / shutdown only) ------- */
+    .status-banner {
+      max-width: 760px;
+      padding: 16px 20px;
+      border-radius: 12px;
+      border: 1px solid;
+      font-size: 0.9375rem;
+      line-height: 1.5;
+    }
+    .status-banner .status-title {
+      display: block;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      font-size: 0.75rem;
+      margin-bottom: 4px;
+    }
+    .status-banner.is-acquired {
+      border-color: rgba(168, 178, 209, 0.35);
+      background: rgba(168, 178, 209, 0.06);
+      color: var(--text, #ffffff);
+    }
+    .status-banner.is-acquired .status-title {
+      color: var(--text-muted, #a8b2d1);
+    }
+    .status-banner.is-shutdown {
+      border-color: rgba(214, 95, 95, 0.45);
+      background: rgba(214, 95, 95, 0.08);
+      color: var(--text, #ffffff);
+    }
+    .status-banner.is-shutdown .status-title {
+      color: #d65f5f;
+    }
+
+    /* ------- Quiet text-link claim affordance.
+       Per spec Q4: NOT a styled CTA card. The founder-edit
+       /hackathon/startup/view page renders a pill-button CTA card;
+       this magazine version intentionally renders a plain inline
+       text link to keep the visual tone editorial and quiet. */
+    .quiet-claim {
+      max-width: 760px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border, #374355);
+      color: var(--text-muted, #a8b2d1);
+      font-size: 0.9375rem;
+    }
+    .quiet-claim a {
+      color: var(--brand-green, #11DF81);
+      font-weight: 600;
+      text-decoration: underline;
+      text-decoration-thickness: 3px;
+      text-underline-offset: 4px;
+    }
+    .quiet-claim a:hover { color: var(--brand-green-light, #A3F0AE); }
+  </style>
+</head>
+<body>
+  <hackathon-page-shell current-page="directory">
+    <div id="app" v-cloak>
+
+      <!-- Loading -->
+      <div v-if="state === 'loading'">
+        <hackathon-loading-state variant="skeleton" lines="6"></hackathon-loading-state>
+      </div>
+
+      <!-- Not found (404 from get-startup) — clean, no retry. -->
+      <hackathon-error-state
+        v-else-if="state === 'notfound'"
+        title="Company not found"
+        :message="notFoundMessage"
+      ></hackathon-error-state>
+
+      <!-- Other errors — retryable. -->
+      <hackathon-error-state
+        v-else-if="state === 'error'"
+        title="Couldn&apos;t load this company"
+        :message="errorMessage"
+        retryable
+        @retry-click="load"
+      ></hackathon-error-state>
+
+      <!-- Loaded -->
+      <template v-else-if="state === 'ready' && startup">
+        <a class="back-link" href="/hackathon/directory/browse">← Browse all companies</a>
+
+        <div class="stack">
+          <!-- 1. Header band: logo, name, sector chip, stage chip,
+                  city, hiring badge. The component owns this layout. -->
+          <company-detail-header :startup="startup"></company-detail-header>
+
+          <!-- 2. Photo gallery. Component renders nothing when
+                  photo_gallery is empty. Don't wrap in a section eyebrow
+                  — this is the full-bleed visual moment. -->
+          <company-photo-gallery
+            v-if="hasGallery"
+            :photos="startup.photo_gallery"
+          ></company-photo-gallery>
+
+          <!-- 3. Description (long-form). -->
+          <section v-if="startup.description">
+            <span class="section-eyebrow">About</span>
+            <p class="description">{{ startup.description }}</p>
+          </section>
+
+          <!-- 4. Funding panel from ui-shared. The component renders
+                  nothing when funding_total_usd is absent — guard here
+                  too so the section eyebrow doesn't dangle alone. -->
+          <section v-if="startup.funding_total_usd">
+            <span class="section-eyebrow">Funding</span>
+            <hackathon-funding-panel
+              :funding-total-usd="startup.funding_total_usd"
+              :last-round-series="startup.funding_last_round_series || ''"
+              :last-round-year="startup.funding_last_round_year || null"
+            ></hackathon-funding-panel>
+          </section>
+
+          <!-- 5. Hiring panel. Per the founder view's existing logic:
+                  only render when the company is active, is_hiring is
+                  true, AND a job_postings_url exists. is_hiring with no
+                  URL is worse UX than not surfacing it at all. -->
+          <section v-if="showHiring" class="hiring-panel">
+            <span class="section-eyebrow">Hiring</span>
+            <p class="hiring-panel-line">
+              <strong v-if="openPositionsLabel">{{ openPositionsLabel }}</strong>
+              <span v-else>This company is hiring.</span>
+            </p>
+            <a
+              :href="startup.job_postings_url"
+              target="_blank"
+              rel="noopener"
+            >See open roles ↗</a>
+          </section>
+
+          <!-- 6. Programs attended — chips that link to
+                  /hackathon/directory/programs/{resource_slug}. The
+                  component handles slug resolution per its own spec
+                  and renders nothing when programs_attended is empty. -->
+          <section v-if="hasPrograms">
+            <span class="section-eyebrow">Programs attended</span>
+            <company-programs-chips
+              :programs="startup.programs_attended"
+            ></company-programs-chips>
+          </section>
+
+          <!-- 7. Editorial meta row: founded year, employees, website,
+                  LinkedIn. Inline pairs, not a boxed grid. -->
+          <section v-if="hasMetaRow">
+            <span class="section-eyebrow">At a glance</span>
+            <div class="meta-row">
+              <div v-if="startup.founded_year" class="meta-pair">
+                <span class="meta-label">Founded</span>
+                <span class="meta-value">{{ startup.founded_year }}</span>
+              </div>
+              <div v-if="employeesLabel" class="meta-pair">
+                <span class="meta-label">Employees</span>
+                <span class="meta-value">{{ employeesLabel }}</span>
+              </div>
+              <div v-if="startup.website" class="meta-pair">
+                <span class="meta-label">Website</span>
+                <a class="meta-value" :href="startup.website" target="_blank" rel="noopener">{{ websiteLabel }}</a>
+              </div>
+              <div v-if="startup.linkedin_url" class="meta-pair">
+                <span class="meta-label">LinkedIn</span>
+                <a class="meta-value" :href="startup.linkedin_url" target="_blank" rel="noopener">linkedin.com/company →</a>
+              </div>
+            </div>
+          </section>
+
+          <!-- 8. Status banner — only for acquired / shutdown. Active
+                  and unknown statuses render no banner (forward-compat:
+                  the company_status vocabulary will grow). -->
+          <div
+            v-if="statusBanner"
+            class="status-banner"
+            :class="statusBanner.cssClass"
+            role="status"
+          >
+            <span class="status-title">{{ statusBanner.title }}</span>
+            {{ statusBanner.body }}
+          </div>
+
+          <!-- 9. Detail-page mini-map. Component respects
+                  lat_lng_precision per its own spec:
+                    null            → precise pin
+                    'city-jittered' → softer / approximate styling
+                    'state-fallback'→ may hide entirely
+                  We additionally guard at the page level for
+                  null lat/lng so we don't render a map of nothing. -->
+          <section v-if="hasGeo">
+            <span class="section-eyebrow">Where they’re based</span>
+            <detail-page-mini-map
+              :lat="startup.lat"
+              :lng="startup.lng"
+              :precision="startup.lat_lng_precision || null"
+            ></detail-page-mini-map>
+          </section>
+
+          <!-- 10. Claim/edit affordance — a quiet text link, not a CTA
+                   card (per spec Q4). Three cases:
+                     a) is_claimed_by_me            → Edit your profile →
+                     b) unclaimed (claim_count === 0) → Claim this profile →
+                     c) claimed by someone else     → render nothing
+                          (per spec Q5 — confirmed). -->
+          <div v-if="claimLink" class="quiet-claim">
+            <span v-if="claimLink.kind === 'edit'">
+              Editing this profile?
+              <a :href="claimLink.href">Edit your profile →</a>
+            </span>
+            <span v-else>
+              Work here?
+              <a :href="claimLink.href">Claim this profile →</a>
+            </span>
+          </div>
+        </div>
+      </template>
+    </div>
+  </hackathon-page-shell>
+
+  <!-- Vue (production build). Front matter declares it under
+       dependencies.external for the dep graph; this <script> tag is
+       what actually loads it before the inline module below runs. -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+
+  <script type="module">
+    import { applyTheme } from '/hackathon/ui-shared/theme.js';
+    applyTheme();
+  </script>
+  <script type="module" src="/webapp-core/webapp-core.js"></script>
+
+  <!-- Custom-element bundles. Declaring them in front matter feeds
+       the import map and dep graph but does NOT load them — these
+       <script type="module"> tags are what register the elements. -->
+  <script type="module" src="/hackathon/ui-shared/hackathon-page-shell.js"></script>
+  <script type="module" src="/hackathon/ui-shared/hackathon-loading-state.js"></script>
+  <script type="module" src="/hackathon/ui-shared/hackathon-error-state.js"></script>
+  <script type="module" src="/hackathon/ui-shared/hackathon-funding-panel.js"></script>
+  <script type="module" src="/hackathon/directory/company-detail-header.js"></script>
+  <script type="module" src="/hackathon/directory/company-photo-gallery.js"></script>
+  <script type="module" src="/hackathon/directory/company-programs-chips.js"></script>
+  <script type="module" src="/hackathon/directory/detail-page-mini-map.js"></script>
+
+  <script type="module">
+    import api, { HackathonApiError } from '/hackathon/api/api.js';
+
+    const { createApp } = Vue;
+
+    // Parse the slug from /hackathon/directory/companies/<slug>.
+    // The project swarm.yaml urlRewrite delivers every such request
+    // to this index.html.
+    function slugFromPathname() {
+      const ROUTE_PREFIX = '/hackathon/directory/companies/';
+      let p = window.location.pathname;
+      if (!p.startsWith(ROUTE_PREFIX)) return '';
+      p = p.slice(ROUTE_PREFIX.length).replace(/^\/+|\/+$/g, '');
+      return p.split('/')[0] || '';
+    }
+
+    const app = createApp({
+      data() {
+        return {
+          state:           'loading',  // 'loading' | 'ready' | 'notfound' | 'error'
+          startup:         null,
+          claimCount:      0,
+          isClaimedByMe:   false,
+          errorMessage:    '',
+          notFoundMessage: '',
+        };
+      },
+      computed: {
+        slug() { return slugFromPathname(); },
+        hasGallery() {
+          return Array.isArray(this.startup && this.startup.photo_gallery)
+              && this.startup.photo_gallery.length > 0;
+        },
+        hasPrograms() {
+          return Array.isArray(this.startup && this.startup.programs_attended)
+              && this.startup.programs_attended.length > 0;
+        },
+        hasMetaRow() {
+          if (!this.startup) return false;
+          return Boolean(
+            this.startup.founded_year ||
+            this.employeesLabel ||
+            this.startup.website ||
+            this.startup.linkedin_url
+          );
+        },
+        hasGeo() {
+          return Boolean(
+            this.startup &&
+            typeof this.startup.lat === 'number' &&
+            typeof this.startup.lng === 'number'
+          );
+        },
+        employeesLabel() {
+          if (!this.startup) return '';
+          // Prefer the exact count when present; fall back to bucket.
+          if (this.startup.employees_count) {
+            return `${this.startup.employees_count} employees`;
+          }
+          if (this.startup.employees) {
+            return `${this.startup.employees} employees`;
+          }
+          return '';
+        },
+        websiteLabel() {
+          if (!this.startup || !this.startup.website) return '';
+          // Best-effort short form: drop scheme + trailing slash.
+          try {
+            const u = new URL(this.startup.website);
+            return u.hostname.replace(/^www\./, '') + ' →';
+          } catch (e) {
+            // Some rows have malformed website blobs (per data caveats);
+            // show as-is in that case.
+            return this.startup.website;
+          }
+        },
+        companyStatus() {
+          return (this.startup && this.startup.company_status) || '';
+        },
+        statusBanner() {
+          // Only acquired / shutdown render banners. Active and any
+          // future / unknown values render none (forward-compat as
+          // the vocabulary grows).
+          const status = this.companyStatus;
+          const note = (this.startup && this.startup.status_note) || '';
+          if (status === 'acquired') {
+            return {
+              cssClass: 'is-acquired',
+              title: 'Acquired.',
+              body: note || 'This company has been acquired.',
+            };
+          }
+          if (status === 'shutdown') {
+            return {
+              cssClass: 'is-shutdown',
+              title: 'No longer operating.',
+              body: note || 'This company has shut down.',
+            };
+          }
+          return null;
+        },
+        showHiring() {
+          // Same logic as the founder view: surface the hiring panel
+          // only when the company is active, is_hiring is true, AND a
+          // careers URL exists. Without a URL we'd be advertising jobs
+          // we can't deliver.
+          return Boolean(
+            this.startup &&
+            this.startup.is_hiring &&
+            this.startup.job_postings_url &&
+            this.companyStatus === 'active'
+          );
+        },
+        openPositionsLabel() {
+          if (!this.startup) return '';
+          const n = this.startup.open_positions_count;
+          if (typeof n === 'number' && n > 0) {
+            return `${n} open ${n === 1 ? 'role' : 'roles'}`;
+          }
+          return '';
+        },
+        // Three-case claim affordance per spec:
+        //   a) is_claimed_by_me  → edit
+        //   b) unclaimed         → claim
+        //   c) claimed by someone else → null (no affordance)
+        // Per spec Q6: trust is_claimed_by_me from get-startup; do not
+        // do an extra auth.me() call. The flag is already gated on
+        // both auth + active claim by the routine.
+        claimLink() {
+          if (!this.startup) return null;
+          const slug = encodeURIComponent(this.startup.slug || this.startup.id);
+
+          if (this.isClaimedByMe) {
+            return {
+              kind: 'edit',
+              href: `/hackathon/startup/${slug}/edit`,
+            };
+          }
+          if (this.claimCount === 0) {
+            // Send to the create/claim entry point. The existing
+            // /hackathon/startup/new flow handles both new-profile
+            // creation and the email-domain claim of an existing row
+            // by website domain match.
+            return {
+              kind: 'claim',
+              href: '/hackathon/startup/new',
+            };
+          }
+          // Claimed by someone else — render nothing (Q5).
+          return null;
+        },
+      },
+      methods: {
+        async load() {
+          this.state = 'loading';
+          this.errorMessage = '';
+          this.notFoundMessage = '';
+
+          const slug = this.slug;
+          if (!slug) {
+            this.state = 'notfound';
+            this.notFoundMessage = 'No company slug in the URL.';
+            return;
+          }
+
+          try {
+            const out = await api.startups.get({ slug });
+            this.startup       = out.startup;
+            this.claimCount    = typeof out.claim_count === 'number' ? out.claim_count : 0;
+            this.isClaimedByMe = !!out.is_claimed_by_me;
+            this.state         = 'ready';
+          } catch (e) {
+            console.error('[directory/companies] load failed:', e);
+            if (e instanceof HackathonApiError && e.status === 404) {
+              this.state = 'notfound';
+              this.notFoundMessage = `We couldn't find a company with slug "${this.slug}".`;
+              return;
+            }
+            this.errorMessage = (e && e.message)
+              ? e.message
+              : 'Something went wrong loading this company.';
+            this.state = 'error';
+          }
+        },
+      },
+      mounted() {
+        this.load();
+      },
+    });
+
+    // Custom elements: the hackathon-* family from ui-shared, plus the
+    // unprefixed directory components (company-detail-header,
+    // company-photo-gallery, company-programs-chips,
+    // detail-page-mini-map).
+    app.config.compilerOptions.isCustomElement = (tag) => {
+      return tag.startsWith('hackathon-')
+        || tag === 'company-detail-header'
+        || tag === 'company-photo-gallery'
+        || tag === 'company-programs-chips'
+        || tag === 'detail-page-mini-map';
+    };
+    app.mount('#app');
+  </script>
+</body>
+</html>

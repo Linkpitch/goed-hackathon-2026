@@ -1,0 +1,106 @@
+---
+title: Sign in — Utah Startup State
+description: Magic-link sign-in for founders. Receive a one-time link by email; no password required.
+dependencies:
+  components:
+    - /hackathon/ui-shared/hackathon-page-shell.js
+    - /hackathon/ui-shared/hackathon-magic-link-form.js
+  libs:
+    - /hackathon/ui-shared/theme.js
+    - /webapp-core/webapp-core.js
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign in — Utah Startup State</title>
+  <meta name="description" content="Magic-link sign-in for founders. Receive a one-time link by email; no password required.">
+
+  <meta name="webapp-core-app" content="hackathon">
+
+  <!--
+    The /hackathon/ui-shared.js bundle is fully self-contained — it inlines
+    Lit and the theme tokens — so no import map is required when loading
+    via the swarm bundle. We load the individual component bundles below
+    so the page only pays for what it uses, and we provide a dependency
+    import map for that case.
+  -->
+  {{ .dependenciesImportMap }}
+
+  <!-- Theme tokens are injected by /hackathon/ui-shared/theme.js's applyTheme() side effect on load. -->
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg, #0D192D);
+      color: var(--text, #ffffff);
+      font-family: var(--font-family-base, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+      font-size: var(--font-size-base, 18px);
+      line-height: var(--line-height-base, 1.6);
+      min-height: 100vh;
+    }
+
+    .login-stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 24px;
+      min-height: calc(100vh - 200px);
+    }
+  </style>
+</head>
+<body>
+  <hackathon-page-shell>
+    <section class="login-stage" id="login-stage">
+      <hackathon-magic-link-form id="login-form"></hackathon-magic-link-form>
+    </section>
+  </hackathon-page-shell>
+
+  <!--
+    Load the page-shell, the magic-link form, and the theme as side-effect
+    modules. The shell auto-pulls in <hackathon-site-header> and
+    <hackathon-site-footer>, and webapp-core is loaded so the api lib's
+    auth wiring is available for any header chrome that wants it.
+  -->
+  <script type="module">
+    import { applyTheme } from '/hackathon/ui-shared/theme.js';
+    applyTheme();
+  </script>
+  <script type="module" src="/webapp-core/webapp-core.js"></script>
+  <script type="module" src="/hackathon/ui-shared/hackathon-page-shell.js"></script>
+  <script type="module" src="/hackathon/ui-shared/hackathon-magic-link-form.js"></script>
+
+  <script type="module">
+    // Forward ?redirect_uri=... from the URL onto the magic-link form so the
+    // verify link delivers the user back to wherever they were headed.
+    // Whitelist same-origin paths only — refuse off-site redirects.
+    // Default landing page after successful auth: /hackathon/my-startups.
+    const DEFAULT_POST_AUTH_REDIRECT = '/hackathon/my-startups';
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get('redirect_uri') || '';
+    let redirect = DEFAULT_POST_AUTH_REDIRECT;
+    if (raw && raw.startsWith('/') && !raw.startsWith('//')) {
+      redirect = raw;
+    }
+
+    const form = document.getElementById('login-form');
+    if (form && redirect) {
+      form.setAttribute('redirect-uri', redirect);
+    }
+
+    // The form already swaps to its "Check your inbox" success state inline
+    // on `magic-link-sent` — the page just renders it. We listen here only
+    // to keep an audit trace in the console for hackathon-week debugging.
+    if (form) {
+      form.addEventListener('magic-link-sent', (e) => {
+        console.info('[login] magic link sent to', e?.detail?.email);
+      });
+      form.addEventListener('magic-link-error', (e) => {
+        console.warn('[login] magic-link send failed:', e?.detail?.message);
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+{
+  "id": "2660",
+  "slug": "suazo-business-center",
+  "title": "Suazo Business Center",
+  "short_description": "Bilingual nonprofit business center serving Latino and underserved Utah entrepreneurs with advising, training, and CDFI lending.",
+  "long_description": "The Suazo Business Center is a bilingual (Spanish/English) nonprofit serving Latino and economically disadvantaged entrepreneurs across Utah. Services include 1:1 business advising, basic-to-advanced business courses, expert workshops, and access to capital via its CDFI-certified lending program. Suazo operates three centers (Salt Lake City HQ, Ogden, and St. George) and is one of Utah's most important resources for first-generation founders building generational wealth.",
+  "primary_service": "ecosystem-org",
+  "service_type": ["ecosystem-org", "mentorship", "training", "funding-loan", "marketing-sales"],
+  "target_stage": [],
+  "target_demographics": ["latino", "minority"],
+  "industry_focus": ["retail-ecommerce", "service-trades"],
+  "geographic_scope": "statewide",
+  "regions_served": [],
+  "counties_served": [],
+  "cities_served": ["Salt Lake City", "Ogden", "St. George"],
+  "address": "960 W 1700 S, Salt Lake City, UT 84104",
+  "lat": null,
+  "lng": null,
+  "link": null,
+  "application_url": "https://suazocenter.org/",
+  "application_type": "inquiry",
+  "email": "getintouch@suazocenter.org",
+  "phone": "+1-801-521-1709",
+  "is_free": false,
+  "fee_summary": "Many advising services and workshops free; some courses tuition-based; loans via CDFI program",
+  "deadlines": "Rolling advising and lending; courses run on cohort schedules",
+  "eligibility_summary": "Open to Latino and underserved/economically disadvantaged Utah entrepreneurs at any stage; bilingual (Spanish/English) services.",
+  "key_offerings": [
+    {
+      "text": "1:1 business advising (bilingual)",
+      "when": null
+    },
+    {
+      "text": "Basic, intermediate, and advanced business courses",
+      "when": null
+    },
+    {
+      "text": "Workshops on specialized topics",
+      "when": null
+    },
+    {
+      "text": "CDFI-certified small business lending",
+      "when": {
+        "goals": ["get-loan"]
+      }
+    },
+    {
+      "text": "Locations in SLC, Ogden, and St. George",
+      "when": null
+    }
+  ],
+  "funding_amount_range": "",
+  "funding_type": [],
+  "tags": [],
+  "goals_served": ["learn-business-basics", "get-loan", "find-customers"],
+  "verification_status": "verified",
+  "verification_notes": "Verified via suazocenter.org 2026-05. Confirmed three locations, phone, email, Spanish/English programming, CDFI lending.",
+  "source_added_by": null,
+  "notable_alumni": null,
+  "alumni_source_url": null,
+  "alumni_check_notes": null,
+  "programs_attended": null,
+  "description_original": "",
+  "communities_original": "",
+  "industries_original": "",
+  "locations_original": "",
+  "topics_original": "",
+  "deleted_at": null,
+  "created_at": "2026-05-08T00:00:00Z",
+  "updated_at": "2026-05-08T00:00:00Z"
+}
